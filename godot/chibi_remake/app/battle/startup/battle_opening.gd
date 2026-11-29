@@ -115,12 +115,14 @@ func _build_build_types() -> void:
 			break
 	# 通用建造规则（FUN_00428810 两组掩码）：第一页 9 项 + 第二页 船坞/箭楼/大旗/城门。
 	# 第二页掩码 bit3 从不清零 → 城门无额外前置；bit4/bit6 恒清零 = 16180/16186 不是建造项。
-	for kind in [0,10,4,2,23,12,6,14,8,18,26,20,16]:
+	var menu_types := [0, 10, 4, 2, 23, 12, 14, 6, 8, 20, 18, 26, 16]
+	for slot in range(menu_types.size()):
+		var kind: int = menu_types[slot]
 		var bid: int = kind + variant if kind < 16 or kind == 18 else kind
 		var meta: Dictionary = battle.map_data.units.get(str(bid), {})
 		if meta.is_empty() or world.entity_factory._sheet_ref_for(bid, battle.player_owner) == "": continue
 		var costs: Array = meta.get("costs", [0, 0, 0])
-		WorldInputs.append_to_build_types(battle, {"unit": bid, "name": str(meta.get("name", "?")), "gold": float(costs[0]), "wood": float(costs[1]), "food": float(costs[2]), "stone": float(meta.get("costStone", 0))})
+		WorldInputs.append_to_build_types(battle, {"unit": bid, "menu_slot": slot, "name": str(meta.get("name", "?")), "gold": float(costs[0]), "wood": float(costs[1]), "food": float(costs[2]), "stone": float(meta.get("costStone", 0))})
 	print("build types: ", battle.build_types)
 
 func _load_officers() -> void:

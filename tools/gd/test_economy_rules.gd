@@ -121,7 +121,7 @@ func run() -> void:
  for map_id in ["chibil1","chibic1"]:
   open_battle(map_id)
   var variant := 0 if map_id=="chibil1" else 1
-  assert(b.build_types.size()==12)
+  assert(b.build_types.map(func(option): return int(option.menu_slot)).slice(0, 9) == range(9))
   var confirmed:Dictionary={30:[400,50,50,0],32:[600,0,100,100],36:[800,100,200,100],45:[500,100,100,50],38:[1200,0,200,200],37:[1600,200,400,200],39:[1000,200,200,100]}
   for uid in confirmed:
    var c:Array=confirmed[uid]
@@ -284,7 +284,10 @@ func limits() -> void:
  assert(b.world.economy.player_resources()==cash)
  var hq:Dictionary=b.units.filter(func(u):return int(u.owner)==b.player_owner and int(u.unit)==0)[0]
  while b.world.production._army_count(b.player_owner)<200:assert(b.world.entity_factory._spawn_unit(30,b.player_owner,500,2200,true))
- assert(not b.world.entity_factory._spawn_unit(30,b.player_owner,500,2200) and not b.world.production._queue_train(b.player_owner,hq,30))
- assert(b.world.economy.player_resources()==cash,"capacity rejection cannot spend resources")
- print("ECONOMY LIMIT PASS 20 commanders / 200 objects / no cost on rejected commands")
+ assert(not b.world.entity_factory._spawn_unit(30,b.player_owner,500,2200),"spawn rejected at 200 objects")
+ var queued:bool=b.world.production._queue_train(b.player_owner,hq,30)
+ assert(queued,"orders stay available at the cap; the spawn is what waits for a slot")
+ assert(b.world.economy.player_resources()!=cash,"accepted order pays its cost")
+ assert(b.world.production._cancel_training(hq),"queued order can be cancelled")
+ print("ECONOMY LIMIT PASS 20 commanders / 200 objects / cap rejects spawn but keeps orders")
  b.free()

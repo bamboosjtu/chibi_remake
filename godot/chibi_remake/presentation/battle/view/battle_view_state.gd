@@ -4,6 +4,7 @@ const PROXY_FIELDS := ["chrome", "worker_button", "join_button", "command_catalo
 const HudMetrics = preload("res://presentation/battle/hud/hud_metrics.gd")
 
 const CMD_PAGE := 6
+const BUILD_PAGE := 9
 
 var chrome: Control
 

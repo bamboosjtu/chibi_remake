@@ -88,7 +88,7 @@ func _run() -> void:
 			view.command_model._apply_cmd_page()
 			for i in range(view.cmd_buttons.size()):
 				var idx: int = p * 6 + i
-				if idx >= n:
+				if i >= 6 or idx >= n:
 					assert(not (view.cmd_buttons[i] as Button).visible, "越界槽应隐藏")
 					continue
 				var btn: Button = view.cmd_buttons[i]
@@ -158,7 +158,7 @@ func _run() -> void:
 		view.command_model._apply_cmd_page()
 		for i in range(view.cmd_buttons.size()):
 			var idx: int = p * 6 + i
-			if idx >= pspecs.size():
+			if i >= 6 or idx >= pspecs.size():
 				assert(not (view.cmd_buttons[i] as Button).visible)
 			else:
 				assert((view.cmd_buttons[i] as Button).visible)

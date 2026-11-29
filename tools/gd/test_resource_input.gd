@@ -79,14 +79,38 @@ func run() -> void:
 		assert(battle.world.world_orders.cmd_pending_kind() == ["move", "attack"][i])
 	battle.world.world_orders._clear_pending()
 	click_at(view.art_buttons[3].btn.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-	assert(view.build_menu and battle.build_types.size() == 12 and view.cmd_page_count == 2)
+	assert(view.build_menu and battle.build_types.size() == 13 and view.cmd_page_count == 2)
 	assert(battle.build_types[0].gold == 30 and battle.build_types[0].food == 1000 and battle.build_types[0].stone == 500)
-	for page in range(view.cmd_page_count):
-		for btn in view.cmd_buttons:
-			if btn.visible:
-				assert(btn.icon != null and btn.text == "" and view.back_button.visible)
-				assert(btn.tooltip_text == "" and str(btn.get_meta("build_hint", "")) != "", "建筑说明统一显示在左下，不重复浮窗")
-		if page < view.cmd_page_count-1: click_at(view.cmd_next.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	var expected := [0, 10, 4, 2, 23, 12, 14, 6, 8, 20, 18, 26, 16]
+	var seen := 0
+	var pg_count: int = view.cmd_page_count
+	for page in range(pg_count):
+		assert(view.cmd_page == page)
+		for slot in range(9):
+			var btn: Button = view.cmd_buttons[slot]
+			var index: int = page * 9 + slot
+			var is_option: bool = index < expected.size() and battle.build_types.any(func(opt): return int(opt.unit) == expected[index])
+			assert(btn.visible == is_option, "建造格 %d 不应因为缺项而移动" % index)
+			if not is_option:
+				continue
+			assert(btn.get_global_rect().end.y <= view.back_button.get_global_rect().position.y)
+			assert(btn.icon != null and btn.text == "" and view.back_button.visible)
+			assert(btn.tooltip_text == "" and str(btn.get_meta("build_hint", "")) != "", "建筑说明统一显示在左下，不重复浮窗")
+			assert(int(battle.build_types[seen].unit) == expected[index])
+			assert(btn.get_meta("build_hint").begins_with(battle.build_types[seen].name))
+			seen += 1
+		if page == 0:
+			assert(not view.cmd_buttons[8].disabled, "二吕进犯开局可选车兵所")
+		if page < pg_count-1:
+			click_at(view.cmd_next.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	assert(seen == battle.build_types.size())
+	assert(view.cmd_next.disabled and not view.cmd_prev.disabled)
+	click_at(view.cmd_prev.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	assert(view.cmd_page == 0)
+	click_at(view.cmd_buttons[8].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	assert(battle.world.world_orders.cmd_pending_kind() == "build" and int(battle.cmd_pending_data.unit) == 8)
+	battle.world.world_orders._clear_pending()
+	click_at(view.art_buttons[3].btn.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 	click_at(view.back_button.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 	assert(not view.build_menu and view.art_buttons[0].btn.visible)
 	# 仅选队长，从图标落地粮仓，验证缺失建筑定义确实能生成并由麾下施工。
@@ -152,5 +176,5 @@ func run() -> void:
 	assert(battle.saver.apply_snapshot(snapshot))
 	snapshot.simulation.contentRevision = "unknown"
 	assert(not battle.saver.apply_snapshot(snapshot))
-	print("BUILD INPUT PASS 12 buildings, HD icons, paging/back, costs; command order move/attack; current identity required")
+	print("BUILD INPUT PASS 13 buildings, 9-slot grid, catapult workshop, HD icons, paging/back, costs; command order move/attack; current identity required")
 	battle.free(); done = true; quit()

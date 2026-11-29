@@ -79,10 +79,12 @@ func recruitment_portrait(unit_id: int) -> Texture2D:
 	if not _recruitment_portraits.has(cell):
 		var texture := _texture(str(entry.texture))
 		if texture == null: return null
-		var size := texture.get_size() * 0.5
+		var grid := Vector2i(int(entry.grid[0]), int(entry.grid[1]))
+		if cell >= grid.x * grid.y: return null
+		var size := texture.get_size() / Vector2(grid)
 		var portrait := AtlasTexture.new()
 		portrait.atlas = texture
-		portrait.region = Rect2(Vector2(cell % 2, floori(cell / 2.0)) * size, size)
+		portrait.region = Rect2(Vector2(cell % grid.x, floori(float(cell) / grid.x)) * size, size)
 		portrait.filter_clip = true
 		_recruitment_portraits[cell] = portrait
 	return _recruitment_portraits[cell]

@@ -63,13 +63,21 @@ func run() -> void:
 	current_scene = b
 	game.pending_load = true
 	game.pending_load_slot = 1
+	var enemy_officers := 0
+	var remnant: Dictionary = {}
 	for unit in b.units:
-		if int(unit.owner) != b.player_owner and int(unit.owner) != 0:
-			unit.alive = is_same(unit, enemy)
-	enemy.die_t = -1.0
+		if int(unit.owner) == b.player_owner or int(unit.owner) == 0: continue
+		if not unit.get("officer", {}).is_empty():
+			enemy_officers += 1
+		elif not bool(unit.is_building) and remnant.is_empty():
+			remnant = unit
+		unit.alive = false
+	assert(enemy_officers > 0 and not remnant.is_empty(), "fixture needs enemy officers and a regular soldier")
+	remnant.alive = true
+	remnant.die_t = -1.0
 	b.world.campaign._check_end()
-	assert(b.game_end == 0 and not flow.panel.visible and not b.view.end_label.visible, "surviving enemy prevents transition")
-	enemy.alive = false
+	assert(b.game_end == 0 and not flow.panel.visible and not b.view.end_label.visible, "an ordinary soldier still prevents transition after all enemy officers are gone")
+	remnant.alive = false
 	b.world.campaign._check_end()
 	assert(b.game_end == 1 and not flow.panel.visible and not b.view.end_label.visible and paused, "normal victory queues a silent transition")
 	var tick: int = b.sim_tick
@@ -78,6 +86,13 @@ func run() -> void:
 	await process_frame;await process_frame;await process_frame
 	b=current_scene
 	assert(b!=null and b.map_id=="chibil2" and game.current_map=="chibil2")
+	var next_intro: CanvasLayer = b.view.event_view
+	if FileAccess.file_exists("res://media/videos/LIU2.mp4") and "--no-intro" not in OS.get_cmdline_user_args():
+		assert(paused and next_intro.active and next_intro.media_path == "res://media/videos/LIU2.mp4")
+		next_intro._finish_media()
+		assert(not next_intro.active and b.view.briefing.is_open)
+	if b.view.briefing.is_open:
+		b.view.briefing.close()
 	assert(not paused and not game.pending_load and game.pending_load_slot==0 and b.game_end==0)
 	b.set_process(false);b.cli_mode=true
 	assert(b.gold==float(b.map_data.scenario.sides[0].resources[0]))

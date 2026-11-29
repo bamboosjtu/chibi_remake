@@ -193,7 +193,7 @@ func _sync_building_work(u: Dictionary) -> void:
 		work_icon.material = null if recruitment != null else portrait.material
 		work_icon.show()
 		work_badge.text = "%d人" % int(capacity)
-		work_badge.show()
+		work_badge.visible = recruitment == null
 		progress_bar.show()
 		progress_bar.value = 100.0 * (1.0 - float(training.t) / maxf(1.0, float(capacity)))
 	var research: Dictionary = work.research

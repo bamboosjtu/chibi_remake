@@ -347,7 +347,7 @@ func _build_command_controls(ui: CanvasLayer) -> void:
 	_ui.cmd_buttons.clear()
 	_ui.cmd_actions.clear()
 	_ui.cmd_view.clear()
-	for i in range(6):
+	for i in range(UIState.BUILD_PAGE):
 		var b: Button = _mk_button(ui, 14.0)
 		b.pressed.connect(_dep_command_actions._on_cmd.bind(i))
 		b.visible = false

@@ -14,7 +14,6 @@ const CMD_HOT_NAMES = preload("res://simulation/definitions/battle_config.gd").J
 
 const CMD_FORM_NAMES = preload("res://simulation/definitions/battle_config.gd").FORM_NAMES
 
-const CMD_PAGE := 6
 var _refresh_selection: Dictionary={}
 var _refreshing := false
 var _refresh_jimou: Array=[]
@@ -293,7 +292,8 @@ func _refresh_cmd_art_core() -> void:
 	var active_specs: Array=_panel_specs()
 	var jimou_indices: Array = _jimou_indices()
 	if _ui.art_sub != "": active_specs = _submenu_specs()
-	_ui.command_panel=_ui.command_catalog.configure(active_specs if active else _ui.cmd_capsules.slice(_ui.cmd_page*CMD_PAGE,(_ui.cmd_page+1)*CMD_PAGE))
+	var page_size: int = _dep_command_model.cmd_page_size()
+	_ui.command_panel=_ui.command_catalog.configure(active_specs if active else _ui.cmd_capsules.slice(_ui.cmd_page*page_size,(_ui.cmd_page+1)*page_size))
 	var specs_now: Array = _panel_specs()
 	for e in _ui.art_buttons:
 		var tr2: TextureRect = e.btn
@@ -410,7 +410,7 @@ func _handle_cmd_key(k: InputEvent) -> bool:
 			return true
 		if k is InputEventKey and k.keycode >= KEY_1 and k.keycode <= KEY_6:
 			var slot := int(k.keycode) - int(KEY_1)
-			var idx := _ui.cmd_page * CMD_PAGE + slot
+			var idx := _ui.cmd_page * UIState.CMD_PAGE + slot
 			if idx < _ui.cmd_capsules.size() and bool((_ui.cmd_capsules[idx] as Dictionary).get("enabled", false)):
 				_dep_command_actions._on_cmd(slot)          # 与按钮同一路径：槽位动作 + 页内偏移
 				return true

@@ -8,7 +8,7 @@ var _dep_command_art: Object
 var _dep_hud_build: Object
 var _dep_hud_layout: Object
 var _dep_selection_info: Object
-const CMD_PAGE := 6
+
 
 func _init(data: UIState, node: Node2D) -> void:
 	_ui = data
@@ -53,13 +53,17 @@ func _refresh_cmd_panel() -> void:
 			var bopt0: Dictionary = bts0[bi]
 			var reason: String = _ui.host.queries.commands.building_block_reason(int(bopt0.unit))
 			var bok0: bool = _dep_selection_info._can_afford(bopt0) and reason == ""
-			specs.append({
+			# 没有可用模型的建筑保留空槽，不移动后面的建筑。
+			var slot: int = int(bopt0.get("menu_slot", bi))
+			while specs.size() <= slot:
+				specs.append({})
+			specs[slot] = {
 				"text": "建造 %s   %s" % [str(bopt0.get("name", "?")), _dep_selection_info._cost_text(bopt0)],
 				"enabled": bok0,
 				"tip": "%s · %s。选择后点击空地开始建造。%s" % [str(bopt0.name), _dep_selection_info._cost_text(bopt0), "" if bok0 else (reason if reason != "" else "资源不足。")],
 				"icon": _ui.host.remaster_art.unit_icon(int(bopt0.unit)),
 				"act": _dep_command_actions._act_build.bind(bi),
-			})
+			}
 		_apply_cmd_specs(specs, "建造：选择要盖的建筑，然后点地图上的空地")
 		return
 	if sel.is_empty():
@@ -148,21 +152,24 @@ func _append_production_specs(specs: Array, b: Dictionary) -> void:
 	# 建造是**工兵的命令**（原版建造菜单 16139 在工人面板上）：这里不再放建造条目，
 	# 选中工兵后用面板第 4 格「建造」下单（main._build_site_at → 工地 HP=0）。
 
+func cmd_page_size() -> int:
+	return UIState.BUILD_PAGE if _ui.build_menu and not _ui.officer_pick else UIState.CMD_PAGE
+
 func _apply_cmd_specs(specs: Array, hint: String) -> void:
 	_ui.cmd_capsules = specs
 	# 清单变化才回第一页：update_panel 以 10Hz 重放同一清单，不能每次把页码归零。
 	# 签名 = 尺寸 + 首尾文本，足以识别列表身份变化（同名同尾的旧清单视为同一页序）。
-	var sig := "%d|%s|%s" % [
-		specs.size(),
+	var sig := "%d|%d|%s|%s" % [
+		cmd_page_size(), specs.size(),
 		str((specs[0] as Dictionary).get("text", "")) if specs.size() > 0 else "",
 		str((specs[specs.size() - 1] as Dictionary).get("text", "")) if specs.size() > 0 else ""]
 	if sig != _ui.cmd_spec_sig:
 		_ui.cmd_spec_sig = sig
 		_ui.cmd_page = 0
-	_ui.cmd_page_count = maxi(1, ceili(float(specs.size()) / float(CMD_PAGE)))
+	_ui.cmd_page_count = maxi(1, ceili(float(specs.size()) / float(cmd_page_size())))
 	_ui.cmd_page = mini(_ui.cmd_page, _ui.cmd_page_count - 1)
 	_apply_cmd_page()
-	# 分页按钮：多于六项才出现；两端在首页/末页禁用（几何永远在场，可见性才稳定）
+	# 分页按钮：清单超出当前面板容量才出现；两端在首页/末页禁用（几何永远在场，可见性才稳定）
 	var paging := _ui.cmd_page_count > 1
 	_ui.cmd_prev.visible = paging and _ui.cmd_prev != null
 	_ui.cmd_next.visible = paging and _ui.cmd_next != null
@@ -190,12 +197,13 @@ func _cancel_work_spec(building: Dictionary) -> Dictionary:
 func _apply_cmd_page() -> void:
 	if _ui.cmd_buttons.is_empty():
 		return
-	var start := _ui.cmd_page * CMD_PAGE
-	var end: int = mini((_ui.cmd_page + 1) * CMD_PAGE, _ui.cmd_capsules.size())
+	var page_size := cmd_page_size()
+	var start := _ui.cmd_page * page_size
+	var end := mini(start + page_size, _ui.cmd_capsules.size())
 	for i in range(_ui.cmd_buttons.size()):
 		var btn: Button = _ui.cmd_buttons[i]
 		var idx: int = start + i
-		if idx >= end:
+		if idx >= end or (_ui.cmd_capsules[idx] as Dictionary).is_empty():
 			btn.visible = false
 			_ui.cmd_actions[i] = Callable()
 			_ui.cmd_view[i] = false
@@ -205,59 +213,82 @@ func _apply_cmd_page() -> void:
 		btn.icon = sp.get("icon", null)
 		btn.expand_icon = true
 		_ui.command_catalog.decorate_sale(btn, bool(sp.get("sale", false)))
-		var icon_width := int(28 * _ui.ui_scale)
-		var production := bool(sp.get("production", false))
-		var progress_badge := btn.get_node_or_null("ProductionProgress") as Label
-		if progress_badge != null: progress_badge.hide()
-		var icon_command := bool(sp.get("icon_command", false))
-		# The icon atlas is optional art: without it `art_buttons` stays empty and the
-		# text layout below is the documented fallback. Never index the slots blindly.
-		if (_ui.build_menu or production or icon_command) and i < _ui.art_buttons.size():
-			var slot: Control = _ui.art_buttons[i].btn
-			_dep_hud_layout._place_left(btn, slot.position.x, slot.position.y, slot.size.x, slot.size.y)
-			btn.text = ""
-			btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			icon_width = int(slot.size.x - 4 * _ui.ui_scale)
-			if icon_command and str(sp.get("badge", "")) != "":
-				if progress_badge == null:
-					progress_badge = _dep_hud_build._mk_label(btn, 9, _ui.c_gold, HORIZONTAL_ALIGNMENT_CENTER)
-					progress_badge.name = "ProductionProgress"
-				progress_badge.text = str(sp.badge)
-				progress_badge.position = Vector2(0, slot.size.y - 12 * _ui.ui_scale)
-				progress_badge.size = Vector2(slot.size.x, 12 * _ui.ui_scale)
-				if progress_badge.get_theme_font_size("font_size") != maxi(8, int(9 * _ui.ui_scale)):
-					progress_badge.add_theme_font_size_override("font_size", maxi(8, int(9 * _ui.ui_scale)))
-				progress_badge.show()
-			if production:
-				var disabled_color := Color(0.55, 0.55, 0.55) if bool(sp.get("recruitment_portrait", false)) else Color.WHITE
-				if btn.get_theme_color("icon_disabled_color") != disabled_color:
-					btn.add_theme_color_override("icon_disabled_color", disabled_color)
-				if progress_badge == null:
-					progress_badge = _dep_hud_build._mk_label(btn, 9, _ui.c_gold, HORIZONTAL_ALIGNMENT_CENTER)
-					progress_badge.name = "ProductionProgress"
-				progress_badge.text = str(sp.get("progress_label", ""))
-				progress_badge.position = Vector2(0, slot.size.y - 12 * _ui.ui_scale)
-				progress_badge.size = Vector2(slot.size.x, 12 * _ui.ui_scale)
-				if progress_badge.get_theme_font_size("font_size") != maxi(8, int(9 * _ui.ui_scale)):
-					progress_badge.add_theme_font_size_override("font_size", maxi(8, int(9 * _ui.ui_scale)))
-				progress_badge.show()
-		else:
-			var vp := surface.get_viewport_rect().size
-			var s := _ui.ui_scale
-			var x := vp.x - 138 * s
-			_dep_hud_layout._place_left(btn, x + (i % 2) * 67 * s, vp.y - 153.5 * s + (i / 2) * 28 * s, 65 * s, 26 * s)
-			btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var icon_width := _place_cmd_button(btn, sp, i)
 		if btn.get_theme_constant("icon_max_width") != icon_width:
 			btn.add_theme_constant_override("icon_max_width", icon_width)
 		btn.disabled = not bool(sp.enabled)
-		btn.set_meta("build_hint", str(sp.get("hover", sp.tip if _ui.build_menu or icon_command else "")))
-		btn.tooltip_text = "" if _ui.build_menu or icon_command else str(sp.tip)
+		btn.set_meta("build_hint", str(sp.get("hover", sp.tip if _ui.build_menu or bool(sp.get("icon_command", false)) else "")))
+		btn.tooltip_text = "" if _ui.build_menu or bool(sp.get("icon_command", false)) else str(sp.tip)
 		btn.visible = true
-		if bool(sp.enabled):
-			_ui.cmd_actions[i] = sp.act
-		else:
-			_ui.cmd_actions[i] = Callable()
+		_ui.cmd_actions[i] = sp.act if bool(sp.enabled) else Callable()
 		_ui.cmd_view[i] = true
+
+func _place_cmd_button(btn: Button, sp: Dictionary, i: int) -> int:
+	var icon_width := int(28 * _ui.ui_scale)
+	var production := bool(sp.get("production", false))
+	var icon_command := bool(sp.get("icon_command", false))
+	var progress_badge := btn.get_node_or_null("ProductionProgress") as Label
+	if progress_badge != null: progress_badge.hide()
+	# The icon atlas is optional art: without it `art_buttons` stays empty and the
+	# text layout below is the documented fallback. Never index the slots blindly.
+	if _ui.build_menu and not _ui.officer_pick:
+		var rect := _build_slot_rect(i)
+		_dep_hud_layout._place_left(btn, rect.position.x, rect.position.y, rect.size.x, rect.size.y)
+		if btn.icon != null: btn.text = ""
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		return maxi(1, int(rect.size.x - 4 * _ui.ui_scale))
+	if (production or icon_command) and i < _ui.art_buttons.size():
+		var slot: Control = _ui.art_buttons[i].btn
+		_dep_hud_layout._place_left(btn, slot.position.x, slot.position.y, slot.size.x, slot.size.y)
+		btn.text = ""
+		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		icon_width = int(slot.size.x - 4 * _ui.ui_scale)
+		if icon_command and str(sp.get("badge", "")) != "":
+			if progress_badge == null:
+				progress_badge = _dep_hud_build._mk_label(btn, 9, _ui.c_gold, HORIZONTAL_ALIGNMENT_CENTER)
+				progress_badge.name = "ProductionProgress"
+			progress_badge.text = str(sp.badge)
+			progress_badge.position = Vector2(0, slot.size.y - 12 * _ui.ui_scale)
+			progress_badge.size = Vector2(slot.size.x, 12 * _ui.ui_scale)
+			if progress_badge.get_theme_font_size("font_size") != maxi(8, int(9 * _ui.ui_scale)):
+				progress_badge.add_theme_font_size_override("font_size", maxi(8, int(9 * _ui.ui_scale)))
+			progress_badge.show()
+		if production:
+			var disabled_color := Color(0.55, 0.55, 0.55) if bool(sp.get("recruitment_portrait", false)) else Color.WHITE
+			if btn.get_theme_color("icon_disabled_color") != disabled_color:
+				btn.add_theme_color_override("icon_disabled_color", disabled_color)
+			if progress_badge == null:
+				progress_badge = _dep_hud_build._mk_label(btn, 9, _ui.c_gold, HORIZONTAL_ALIGNMENT_CENTER)
+				progress_badge.name = "ProductionProgress"
+			progress_badge.text = str(sp.get("progress_label", ""))
+			progress_badge.position = Vector2(0, slot.size.y - 12 * _ui.ui_scale)
+			progress_badge.size = Vector2(slot.size.x, 12 * _ui.ui_scale)
+			if progress_badge.get_theme_font_size("font_size") != maxi(8, int(9 * _ui.ui_scale)):
+				progress_badge.add_theme_font_size_override("font_size", maxi(8, int(9 * _ui.ui_scale)))
+			if not bool(sp.get("recruitment_portrait", false)):
+				progress_badge.show()
+		return icon_width
+	var vp := surface.get_viewport_rect().size
+	var s := _ui.ui_scale
+	var x := vp.x - 138 * s
+	_dep_hud_layout._place_left(btn, x + (i % 2) * 67 * s, vp.y - 153.5 * s + (i / 2) * 28 * s, 65 * s, 26 * s)
+	btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return icon_width
+
+func _build_slot_rect(slot: int) -> Rect2:
+	# Keep all nine hit targets above the pager, including in a short window.
+	var s := _ui.ui_scale
+	var gap := 2.0 * s
+	var vp := surface.get_viewport_rect().size
+	var width := 132.0 * s
+	var footer_y := _ui.back_button.position.y
+	var top := maxf(0.0, footer_y - 132.0 * s)
+	if _ui._topbar_original and _ui.classic_panel != null:
+		top = maxf(top, _ui.classic_panel.position.y + _ui.classic_panel.size.y + gap)
+	var cell := clampf((footer_y - top - 3.0 * gap) / 3.0, 8.0 * s, (width - 2.0 * gap) / 3.0)
+	var grid := 3.0 * cell + 2.0 * gap
+	var origin := Vector2(vp.x - 138.0 * s + (width - grid) * 0.5, footer_y - gap - grid)
+	return Rect2(origin + Vector2(slot % 3, floori(float(slot) / 3.0)) * (cell + gap), Vector2(cell, cell))
 
 func _on_cmd_page(dir: int) -> bool:
 	if _ui.cmd_buttons.is_empty() or _ui.cmd_page_count <= 1:

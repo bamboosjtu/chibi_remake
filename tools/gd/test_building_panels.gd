@@ -55,7 +55,7 @@ func run() -> void:
 	b.selected = [hq]; assert(b.world.production._queue_train(b.player_owner, hq, 30))
 	b.trainings[0].t = 60
 	await capture("hq-training")
-	assert(panel.work_icon.visible and panel.work_badge.text == "100人" and panel.progress_bar.value == 40)
+	assert(panel.work_icon.visible and not panel.work_badge.visible and panel.progress_bar.value == 40)
 	assert(b.view.cmd_capsules.size() == 1)
 	assert(panel.work_icon.texture == b.remaster_art.recruitment_portrait(30))
 	b.world.production._cancel_training(hq)
@@ -67,7 +67,7 @@ func run() -> void:
 	b.selected = [barracks]; assert(b.world.production._queue_train(b.player_owner, barracks, 32))
 	b.trainings[0].t = 50
 	await capture("barracks-training")
-	assert(panel.work_icon.visible and panel.work_badge.text == "100人" and panel.progress_bar.value == 50)
+	assert(panel.work_icon.visible and not panel.work_badge.visible and panel.progress_bar.value == 50)
 	b.world.production._cancel_training(barracks)
 	assert(b.world.entity_factory._spawn_unit(18, b.player_owner, 1100, 1600, true))
 	var site: Dictionary = b.units.back(); site.site = true; site.hp = site.maxhp * 0.25
@@ -139,7 +139,13 @@ func _verify_recruitment_portraits(hq: Dictionary) -> bool:
 		b.player_tech.level = 1 if bid == 6 else 3
 		await capture("recruitment-%d-full" % bid)
 		for i in range(ids.size()):
-			var variant: Texture2D = b.remaster_art.recruitment_portrait(ids[i])
+			var variant: AtlasTexture = b.remaster_art.recruitment_portrait(ids[i])
+			assert(variant != null)
+			if i > 0:
+				assert(not separate_regions.has(variant.region), "original training tiers have distinct source frames")
+				separate_regions[variant.region] = true
+			var badge := b.view.cmd_buttons[i].get_node_or_null("ProductionProgress") as Label
+			assert(badge == null or not badge.visible, "original artwork already contains its capacity label")
 			assert(b.view.cmd_buttons[i].icon == variant)
 			assert(b.view.cmd_capsules[i].progress_label.begins_with(str([100,200,500,1000][i])))
 		if bid == 6:
@@ -156,7 +162,7 @@ func _verify_recruitment_portraits(hq: Dictionary) -> bool:
 			assert(b.player_commands.apply_tick(b.sim_tick + 1) == 1)
 			await capture("recruitment-6-training")
 			assert(b.view.classic_panel.work_icon.texture == b.remaster_art.recruitment_portrait(37))
-			assert(b.view.classic_panel.work_badge.text.begins_with("200"))
+			assert(not b.view.classic_panel.work_badge.visible, "progress artwork already contains the 200 label")
 			b.world.production._cancel_training(building)
 		b.player_tech.level = tier
 	assert(b.remaster_art.recruitment_portrait(34) == null and b.remaster_art.recruitment_portrait(40) == null)

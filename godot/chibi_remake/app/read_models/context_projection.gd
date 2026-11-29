@@ -39,7 +39,7 @@ func options(data: Object) -> Array:
 	var result := []
 	for source in data.build_types:
 		var row := {}
-		for field in ["unit","name","gold","wood","food","stone"]:
+		for field in ["unit","menu_slot","name","gold","wood","food","stone"]:
 			if source.has(field): row[field] = source[field]
 		result.append(row)
 	metrics.optionBuilds += 1
