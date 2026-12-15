@@ -105,6 +105,12 @@ func run() -> void:
 	var stored_member: Dictionary=find(people[0]);b.selected=[stored_member];b.world.command_groups._cmd_watch();b.world.command_groups._cmd_rest()
 	assert(stored_member.state=="boarded" and stored_member.attached)
 	var extra:=find(people[16]);b.selected=[extra]
+	b.control_groups = {1:people.slice(0,16)}
+	extra.group_officer = 51
+	b.world.officer_teams._auto_assign_new_team(51)
+	assert(b.control_groups[1] == people.slice(0,16) and b.control_groups[2] == [extra.uid])
+	extra.group_officer = -1
+	b.control_groups.erase(2)
 	assert(b.world.transport_orders._order_board(ship)==0 and not b.world.transport_orders._attach_to_ship(extra,ship))
 	assert(not b.world.transport_orders._attach_to_ship(find(people[0]),ship) and ship.carry_n==16)
 	var foreign:=spawn(47,b.nav.anchor_of(sea.x,sea.y),int(b.world.ai_economy.ai_owners()[0]))

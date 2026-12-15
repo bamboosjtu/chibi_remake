@@ -209,7 +209,7 @@ func _auto_assign_new_team(officer_index: int) -> void:
 			CommandState.set_control_groups_entry(battle, n, old)
 			return
 	for n in range(1, 10):
-		if _dep_command_groups._group_units(n).is_empty():
+		if _dep_command_groups._group_units(n, true).is_empty():
 			CommandState.set_control_groups_entry(battle, n, ids)
 			return
 

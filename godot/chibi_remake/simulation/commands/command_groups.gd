@@ -25,12 +25,12 @@ var _dep_world_orders: Object
 func _init(data: State) -> void:
 	battle = data
 
-func _group_units(n: int) -> Array:
+func _group_units(n: int, include_passengers := false) -> Array:
 	var out: Array = []
 	var ids: Array = battle.control_groups.get(n, [])
 	if ids.is_empty():return out
 	for u in battle.units:
-		if int(u.uid) in ids and u.alive and u.die_t<0 and int(u.owner)==battle.player_owner and not bool(u.get("attached",false)):
+		if int(u.uid) in ids and u.alive and u.die_t<0 and int(u.owner)==battle.player_owner and (include_passengers or not bool(u.get("attached",false))):
 			out.append(u)
 	return out
 
