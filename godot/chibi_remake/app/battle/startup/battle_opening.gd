@@ -115,7 +115,7 @@ func _build_build_types() -> void:
 			break
 	# 通用建造规则（FUN_00428810 两组掩码）：第一页 9 项 + 第二页 船坞/箭楼/大旗/城门。
 	# 第二页掩码 bit3 从不清零 → 城门无额外前置；bit4/bit6 恒清零 = 16180/16186 不是建造项。
-	var menu_types := [0, 10, 4, 2, 23, 12, 14, 6, 8, 20, 18, 26, 16]
+	var menu_types := Config.BUILD_MENU_KINDS
 	for slot in range(menu_types.size()):
 		var kind: int = menu_types[slot]
 		var bid: int = kind + variant if kind < 16 or kind == 18 else kind

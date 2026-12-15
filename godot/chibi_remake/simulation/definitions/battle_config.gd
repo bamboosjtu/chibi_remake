@@ -23,6 +23,7 @@ const SIM_HZ := 30.0
 ## 单位类型分组（DATA.EXP 类型号）：帅帐、城门成对出现，大旗单值。
 const HQ_TYPES := [0, 1]
 const GATE_TYPES := [16, 17]
+const BUILD_MENU_KINDS := [0, 10, 4, 2, 23, 12, 14, 6, 8, 20, 18, 26, 16]
 const FLAG_TYPE := 26
 
 const SIM_DT := 1.0 / 30.0

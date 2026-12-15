@@ -34,7 +34,7 @@ func _init(data: State) -> void:
 func building_block_reason(bid: int, owner: int = -1) -> String:
 	if owner < 0: owner = battle.player_owner
 	var kind := bid - bid % 2 if bid < 20 else bid
-	if kind not in [0,2,4,6,8,10,12,14,18,20,23,26]: return "此建筑不可建造"
+	if kind not in Config.BUILD_MENU_KINDS: return "此建筑不可建造"
 	if owner == battle.player_owner and battle.cheat_build_any: return ""
 	# 每组中任一阵营版本均可；组与组之间为“同时满足”。
 	# 第二页箭楼前置尚未逐位证实，继续沿用木材场，避免凭空扩张。

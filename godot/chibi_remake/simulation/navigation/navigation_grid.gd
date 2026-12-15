@@ -308,7 +308,10 @@ func register_gate(gate: Dictionary) -> void:
 	var center := cell_of_px(float(gate.ax), float(gate.ay))
 	var cells: Array[Vector2i] = []
 	var passage := gate_passage(center)
-	if passage.is_empty():
+	if not bool(gate.get("map_object", true)):
+		# A newly placed gate must leave its validated construction edges accessible.
+		cells.assign(building_footprint(int(gate.unit), Vector2(gate.ax, gate.ay), float(gate.w)))
+	elif passage.is_empty():
 		for dx in range(-1, 2):
 			for dy in range(-1, 2):
 				cells.append(center + Vector2i(dx, dy))

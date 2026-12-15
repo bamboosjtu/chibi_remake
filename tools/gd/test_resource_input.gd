@@ -105,6 +105,12 @@ func run() -> void:
 			click_at(view.cmd_next.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 	assert(seen == battle.build_types.size())
 	assert(view.cmd_next.disabled and not view.cmd_prev.disabled)
+	assert(not view.cmd_buttons[3].disabled)
+	click_at(view.cmd_buttons[3].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	assert(battle.world.world_orders.cmd_pending_kind() == "build" and int(battle.cmd_pending_data.unit) == 16)
+	battle.world.world_orders._clear_pending()
+	click_at(view.art_buttons[3].btn.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	click_at(view.cmd_next.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 	click_at(view.cmd_prev.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 	assert(view.cmd_page == 0)
 	click_at(view.cmd_buttons[8].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
@@ -169,11 +175,35 @@ func run() -> void:
 		for worker in builders: battle.world.unit_actions._step_unit(worker, 1.0/30.0)
 		if not bool(sites[0].site): break
 	assert(not bool(sites[0].site) and sites[0].hp == sites[0].maxhp)
+	battle.selected = [captain]
+	var gate_opt: Dictionary = battle.build_types[12]
+	var gate_pos := Vector2.ZERO
+	for dx in range(-9,10):
+		var at: Vector2 = battle.nav.anchor_of(origin.x+dx,origin.y+5)
+		if battle.world.construction_orders.build_placement_at(at,gate_opt).valid:
+			gate_pos = at
+			break
+	assert(gate_pos != Vector2.ZERO)
+	var gold: float = battle.gold
+	assert(battle.world.construction_orders._build_site_at(gate_pos, gate_opt))
+	var gate: Dictionary = battle.units.back()
+	assert(gate.unit == 16 and gate.site and battle.gold == gold - gate_opt.gold)
+	for step in range(4000):
+		# The route crosses an existing automatic gate. Keep its normal tick phase.
+		battle.world.battle_simulation._update_gates()
+		for worker in builders: battle.world.unit_actions._step_unit(worker,battle.SIM_DT)
+		if not gate.site: break
+	assert(not gate.site and battle.nav.gates.has(gate))
 	# 加入建筑定义不应破坏上一正式版的同关卡存档；未知版本仍必须拒绝。
 	var game := root.get_node("Game")
 	assert(game.save_game(battle.units, battle.world.economy.player_resources(), battle.scene_controller._save_extra()))
 	var snapshot: Dictionary = game.load_save()
+	var gate_uid: int = gate.uid
 	assert(battle.saver.apply_snapshot(snapshot))
+	gate = battle.world.spatial_index.unit_by_uid(gate_uid)
+	assert(not gate.site and battle.nav.gates.has(gate))
+	battle.world.combat._kill(gate)
+	assert(not battle.nav.gates.has(gate))
 	snapshot.simulation.contentRevision = "unknown"
 	assert(not battle.saver.apply_snapshot(snapshot))
 	print("BUILD INPUT PASS 13 buildings, 9-slot grid, catapult workshop, HD icons, paging/back, costs; command order move/attack; current identity required")
