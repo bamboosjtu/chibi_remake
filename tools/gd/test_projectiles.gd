@@ -122,4 +122,16 @@ func run() -> void:
 			for tick in range(10):b.world.battle_simulation._sim_step(b.SIM_DT)
 			assert(b.projectiles.active.is_empty() and find(int(replacement.uid)).hp==100000-damage)
 	print("PROJECTILE SPEED PASS four speeds x30-144fps / first34 launch / tick40 travel96 / one arrival by50")
+	# An earlier hidden worker must not consume a stone. A later mobile body
+	# occupies the impact cell even when its anchor is two rows away.
+	while not b.units.is_empty(): b.world.battle_simulation._free_unit_at(b.units.size()-1)
+	var landing := Vector2i(25, 122)
+	var hidden := spawn(30, enemy_owner, b.nav.anchor_of(25,122))
+	var large := spawn(41, enemy_owner, b.nav.anchor_of(25,124))
+	hidden.site_inside_uid = 999
+	var life: float = large.hp
+	var worker_life: float = hidden.hp
+	assert(landing in b.world.interaction_paths._footprint_cells(large))
+	b.world.combat._projectile_arrived({"kind":"stone","sourceUid":-1,"attackCents":15000,"a":25,"b":122,"tx":hidden.ax,"ty":hidden.ay})
+	assert(large.hp < life and hidden.hp == worker_life)
 	done=true;b.queue_free();await process_frame;quit(0)

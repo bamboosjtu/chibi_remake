@@ -64,7 +64,8 @@ func _projectile_arrived(effect: Dictionary) -> void:
 		var cell := Vector2i(int(effect.a),int(effect.b))
 		for target in battle.units:
 			if not target.alive or target.die_t >= 0 or target.get("attached",false): continue
-			if _dep_movement._cell_of_px(target.ax,target.ay) != cell and cell not in target.get("occupied_cells",[]): continue
+			if int(target.get("site_inside_uid", -1)) >= 0: continue
+			if cell not in _dep_interaction_paths._footprint_cells(target): continue
 			var defence := roundi(preload("res://simulation/definitions/combat_rules.gd").defence(target,true)*100.0)
 			var damage := float(maxi(1,int(float(int(effect.attackCents)-defence)/100.0)))
 			_apply_hit(target,damage,int(effect.sourceUid)); break

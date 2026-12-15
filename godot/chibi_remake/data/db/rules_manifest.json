@@ -16,7 +16,7 @@
     "res://simulation/cheats/cheat_session.gd": "f7393df01abb34265ae9ceb167a93bcb0e556a62029c50e550fb863be5af55ae",
     "res://simulation/combat/abilities.gd": "fe7b01e458b0125693ce7d5717d4d3064ec5065ba84f1c5c2ee86461c2f81870",
     "res://simulation/combat/animation_rules.gd": "71b5f6f1bf3705a92d33edc3f1384133a271b9d0437d415f9b4bdf0eeb9e545f",
-    "res://simulation/combat/combat.gd": "f20362e6291ec19aaf12c178b4de7e513aa3292bd61e1443d6db91da2bf1ce7f",
+    "res://simulation/combat/combat.gd": "14f07a3679f7130e2a8410f4d2edb8a951b6c6fc3c940556f68ddcd14466e775",
     "res://simulation/combat/combat_state.gd": "599d399659f8d36581d9c1322aedc82986a47a8214909e4d7862ed47ff34ec7d",
     "res://simulation/combat/engagement.gd": "6980cbab6014b6c9b0c7167b566de3c6b7d1ee55776964f7b3ebd20c9aec49f0",
     "res://simulation/combat/fire_fields.gd": "7dac14dbc82dcfb93e46acfc0f5da3b712ef062ec7d86c33dceed7a3a22d50d0",
