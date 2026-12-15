@@ -61,9 +61,9 @@ func reference(name: String, file: String) -> Dictionary:
 	return JSON.parse_string(FileAccess.get_file_as_string(directory))
 
 func catalog_contract() -> void:
-	var meta := reference("meta","cheats")
+	var meta := reference("00-meta","cheats")
 	assert(meta.activation.code=="eternal" and meta.activation.requiredPrefix=="etern" and int(meta.activation.matchLength)==5)
-	var magics := reference("magics","magics")
+	var magics := reference("30-magics","magics")
 	assert(magics.skills.size()==9)
 	for skill in magics.skills:
 		assert(Config.JIMOU_NAMES[int(skill.order)]==str(skill.name))
@@ -71,7 +71,7 @@ func catalog_contract() -> void:
 	for level in range(10):
 		var mask := int(Config.JIMOU_LV_MASK[mini(level,Config.JIMOU_LV_MASK.size()-1)])
 		assert(mask==([0,1,385,449,457,463,495,511,511,511][level]))
-	var formations := reference("formation","formations")
+	var formations := reference("20-formation","formations")
 	assert(formations.formations.size()==10)
 	for row in formations.formations:
 		var index := int(row.index)-1
