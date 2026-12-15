@@ -27,6 +27,11 @@ func run() -> void:
 	battle.set_process(false); battle.cli_mode = true; battle.ai = null
 	assert(battle.player_owner == 3)
 	var a := spawn(32,1); var b := spawn(32,2); var human := spawn(32,3)
+	var before_board: int = battle.world.technology._combat_member_count(3)
+	human.attached = true
+	assert(battle.world.technology._combat_member_count(3) == before_board - 1)
+	human.attached = false
+	assert(battle.world.technology._combat_member_count(3) == before_board)
 	var worker := spawn(30,1); var building := spawn(2,1)
 	var towers: Array = [spawn(18,1),spawn(19,1)]
 	var corpse := spawn(32,1); battle.world.combat._kill(corpse,{})

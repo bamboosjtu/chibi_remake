@@ -236,6 +236,7 @@ func _player_unit_count() -> int:
 func _combat_member_count(owner: int) -> int:
 	var n := 0
 	for u in battle.units:
+		if u.get("attached",false): continue
 		if bool(u.get("alive", false)) and u.die_t < 0 and not bool(u.is_building) and not _is_harvester_unit(u) and float(u.get("attack",0)) > 0 and u.get("officer", {}).is_empty() and int(u.get("owner", -1)) == owner:
 			n += 1
 	return n

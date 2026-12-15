@@ -89,7 +89,7 @@
     "res://simulation/session/session_state.gd": "4380ebb2ce4b6b634d6b609c7f7b8d0a00ea7c81d59f6e509b3508fdccd52455",
     "res://simulation/state/battle_state.gd": "a39bb272747856b2f0b0f6a52e6f8a39340aead00b897aac4c71f2fd463d7321",
     "res://simulation/state/battle_state_fields.gd": "cf720e17df0695db1baea384ce3b9a179647e31a5b7f0f732b0553b9eef22110",
-    "res://simulation/technology/technology.gd": "62d17779490007f8925e942d098b9b5a53b8307a938ce23341fc3a1f422675e0",
+    "res://simulation/technology/technology.gd": "1882f76a23def652396efcbd93e8cd7b6c27f89920068bef7353afddb7526f22",
     "res://simulation/technology/technology_state.gd": "65def32b6d41e1ef393800bfb3de9f3f0179dd6d3e3fc0894f530c076a969a67",
     "res://simulation/transport/manifest_state.gd": "ceff399ec7f74be1bcd1329b70858a667573afe6c359899d6750deeeae5ba2b9",
     "res://simulation/transport/transport_orders.gd": "5fe2685758f215c12883b2a1edbd6d66b6557fbef313d45edb2c414455489d3e",
