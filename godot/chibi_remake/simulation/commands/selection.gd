@@ -31,7 +31,7 @@ func _own_object_at(pos: Vector2) -> Dictionary:
 	if not u.is_empty():
 		return u
 	for o in battle.units:
-		if not bool(o.get("alive", false)) or bool(o.is_building) == false or int(o.get("owner", -1)) != battle.player_owner:
+		if not _on_field(o) or not bool(o.is_building) or int(o.get("owner", -1)) != battle.player_owner:
 			continue
 		var cx := float(o.ax)
 		var cy := float(o.ay) - float(o.h) * 0.5
@@ -61,14 +61,14 @@ func _enemy_at(pos: Vector2) -> Dictionary:
 			best = u
 	return best
 
+func _on_field(u: Dictionary) -> bool:
+	return u.alive and u.die_t < 0 and not u.get("attached", false) and int(u.get("site_inside_uid", -1)) < 0
+
 func _player_at(pos: Vector2) -> Dictionary:
 	var best: Dictionary = {}
 	var bd := 40.0
 	for u in battle.units:
-		if not u.alive or u.owner != battle.player_owner or u.die_t >= 0.0:
-			continue
-		if bool(u.get("attached", false)) or int(u.get("site_inside_uid", -1)) >= 0:
-			continue                    # 装载中的单位不在图上，不可点选/作为目标
+		if u.owner != battle.player_owner or not _on_field(u): continue
 		var d := pos.distance_to(Vector2(u.ax, u.ay - u.h * 0.5))
 		if (bool(u.is_building) and _building_hit(u,pos)) or (not bool(u.is_building) and d < bd):
 			bd = d
@@ -98,10 +98,7 @@ func _select_box(rect: Rect2, add: bool) -> void:
 	if not add:
 		battle.selected.clear()
 	for u in battle.units:
-		if not u.alive or u.owner != battle.player_owner or u.is_building:
-			continue
-		if bool(u.get("attached", false)) or int(u.get("site_inside_uid", -1)) >= 0:
-			continue                    # 装载中的单位不参与框选
+		if u.owner != battle.player_owner or u.is_building or not _on_field(u): continue
 		if rect.has_point(Vector2(u.ax, u.ay - 8)):
 			if not (u in battle.selected):
 				battle.selected.append(u)
@@ -112,7 +109,7 @@ func _hover_unit(pos: Vector2) -> Dictionary:
 	var best: Dictionary = {}
 	var bd := 36.0
 	for u in battle.units:
-		if not u.alive or int(u.get("site_inside_uid", -1)) >= 0 or (int(u.owner) != battle.player_owner and not _visibility.is_visible(Vector2(u.ax, u.ay))):
+		if not _on_field(u) or (int(u.owner) != battle.player_owner and not _visibility.is_visible(Vector2(u.ax, u.ay))):
 			continue
 		var d := pos.distance_to(Vector2(u.ax, u.ay - u.h * 0.5))
 		if (bool(u.is_building) and _building_hit(u,pos)) or (not bool(u.is_building) and d < bd):

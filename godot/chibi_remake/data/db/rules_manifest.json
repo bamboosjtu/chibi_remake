@@ -26,7 +26,7 @@
     "res://simulation/commands/command_policy.gd": "2f0bf90f5e1d801f5b1b75d0159e2a1381c686ed523081523e52039a54b332d0",
     "res://simulation/commands/command_state.gd": "f2b92410d1d3b3435aad809c248720ab2187c97cea4dc18ad5dfc41ebfc79900",
     "res://simulation/commands/player_commands.gd": "b0346ce79cf77edb8e5e50d4497493166295a1b92550a8512fecbe17d8d52874",
-    "res://simulation/commands/selection.gd": "9a9ea05abb3ac3ed8396721797584d55ed795f98e4b7e3f4e9b6574e04c95f97",
+    "res://simulation/commands/selection.gd": "e1bdba746a52cca3d7f089a2cc0a82a3a3a7938604651224688fe594d9a44285",
     "res://simulation/commands/world_orders.gd": "d928b053a0a3e2726600a053e796a65172b328a3c447a21af97218d8fffc8270",
     "res://simulation/construction/construction_interior.gd": "1bb2431122bc494e51331776550a4c13d5a3a2062b27d89742019f274fdb5187",
     "res://simulation/construction/construction_orders.gd": "eb3b11074d184757d89c195bd3751d3d251fa04f8a76af736fa747bc22c8195d",

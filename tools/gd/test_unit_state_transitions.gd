@@ -172,7 +172,15 @@ func any_to_death() -> void:
 	install([soldier])
 	var cell: Vector2i=sim.nav.cell_of_px(soldier.ax,soldier.ay)
 	assert(sim.world.spatial_index._cell_unit(cell,-1,0).uid==soldier.uid)
+	var point_on_body := Vector2(soldier.ax, soldier.ay - soldier.h * 0.5)
+	assert(is_same(sim.world.selection._hover_unit(point_on_body),soldier))
+	soldier.attached = true
+	assert(sim.world.selection._hover_unit(point_on_body).is_empty())
+	soldier.attached = false
 	sim.world.combat._kill(soldier)
+	sim.world.selection._select_box(Rect2(soldier.ax-5,soldier.ay-13,10,10),false)
+	assert(sim.world.battle_simulation.battle.selected.is_empty())
+	assert(sim.world.selection._hover_unit(point_on_body).is_empty())
 	assert(float(soldier.die_t)>=0.0,"Kill starts the death sequence")
 	assert(sim.world.spatial_index._cell_unit(cell,-1,0).is_empty(),"Death frees the floor cell immediately")
 	sim.world.battle_simulation._finish_death(soldier)
