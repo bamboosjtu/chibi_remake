@@ -31,6 +31,20 @@ func run() -> void:
 	var target:=spawn(32,enemy_owner,Vector2(1160,1500))
 	var archer_uid: int=archer.uid;var target_uid: int=target.uid
 	target.hp=1000;target.maxhp=1000;target.base_maxhp=1000
+	# A target entering a work site leaves the battlefield on both backends.
+	var kernel = preload("res://simulation/native/math_kernel.gd")
+	var original: bool = kernel.force_script
+	for script_only in [false, true]:
+		kernel.force_script = script_only
+		archer.state = "attack"
+		archer.target = target
+		target.site_inside_uid = 999
+		b.world.battle_simulation._place_unit(target)
+		b.world.unit_actions._step_unit(archer, b.SIM_DT)
+		assert(archer.state == "idle" and archer.target == null and b.projectiles.active.is_empty())
+		target.site_inside_uid = -1
+		b.world.battle_simulation._place_unit(target)
+	kernel.force_script = original
 	var damage: float=b.world.combat._damage(archer,target)
 	b.world.combat._fire_attack(archer,target)
 	assert(target.hp==1000 and b.projectiles.active.size()==1)

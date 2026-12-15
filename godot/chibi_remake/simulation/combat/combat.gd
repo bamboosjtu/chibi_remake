@@ -211,7 +211,7 @@ func _profile_time(key: String, at: int) -> int:
 func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 	var phase:=ProfileClock.now(profile_enabled)
 	var raw_target = u.target
-	if not (raw_target is Dictionary) or not raw_target.alive or raw_target.die_t >= 0 or raw_target.get("attached",false) or not _dep_spatial_index._contains_unit(raw_target):
+	if not (raw_target is Dictionary) or not raw_target.alive or raw_target.die_t >= 0 or raw_target.get("attached",false) or int(raw_target.get("site_inside_uid",-1)) >= 0 or not _dep_spatial_index._contains_unit(raw_target):
 		_dep_command_groups._cancel_unit_command(u)
 	else:
 		if profile_enabled:phase=_profile_time("validTarget",phase)

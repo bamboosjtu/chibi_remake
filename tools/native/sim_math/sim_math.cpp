@@ -700,7 +700,8 @@ class ChibiSimulationMath : public RefCounted {
         if (raw.get_type() != Variant::DICTIONARY)
             return -1;
         Dictionary t = raw;
-        if (!boolean(t, k.alive) || double(t.get(k.die_t, -1.0)) >= 0 || boolean(t, k.attached))
+        if (!boolean(t, k.alive) || double(t.get(k.die_t, -1.0)) >= 0 ||
+            boolean(t, k.attached) || integer(t, k.site, -1) >= 0)
             return -1;
         int64_t uid = integer(t, k.uid, -1);
         Variant owner = owners.get(uid, Variant());
