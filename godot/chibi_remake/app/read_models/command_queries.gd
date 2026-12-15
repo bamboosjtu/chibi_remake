@@ -37,7 +37,7 @@ func cursor_targets(point: Vector2, mode: String) -> Dictionary:
 			result.attack = not target.is_empty()
 			result.neutral = not target.is_empty() and int(target.owner) == 0
 			result.neutral_allowed = data.world.world_orders._selected_has_nonworker_attacker()
-		"transport": result.resource = not data.world.harvest_orders._resource_at(point).is_empty() or not data.world.harvest_orders._resource_at(point+Vector2(0,15)).is_empty()
+		"transport": result.resource = not data.world.harvest_orders.player_resource_at(point).is_empty()
 		"join":
 			var own: Dictionary = data.world.selection._own_object_at(point)
 			result.join = not own.is_empty() and not data.world.command_groups._commander_for(own).is_empty()

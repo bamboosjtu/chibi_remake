@@ -284,5 +284,11 @@ func _ensure_worker_team(worker: Dictionary) -> bool:
 func _order_resource(worker: Dictionary, source: Dictionary) -> bool:
 	host.world.command_groups._cancel_unit_command(worker)
 	if not _ensure_worker_team(worker): return false
+	# The deposit may start beyond the army's sight. Supply temporary vision
+	# for the click, then remove this source before checking the return trip.
+	var scout := {"uid":host.next_uid,"owner":host.player_owner,"unit":30,"alive":true,
+		"is_building":false,"ax":source.ax,"ay":source.ay,"vision":4}
+	host.world.visibility.update(host.units + [scout], host.player_owner)
 	host.world.world_orders._order_context(Vector2(float(source.ax),float(source.ay)-float(source.h)*0.5))
+	host.world.visibility.update(host.units, host.player_owner)
 	return true

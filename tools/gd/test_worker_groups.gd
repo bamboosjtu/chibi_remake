@@ -39,6 +39,15 @@ func _run() -> void:
 				source.stock = 20000.0; source.stock_max = 20000.0
 		else:
 			target.stock = 20000.0; target.stock_max = 20000.0
+		# Some deposits are outside the opening fog. Scout them before issuing
+		# the order, then remove the scout to exercise retained resource memory.
+		var point := Vector2(target.ax, target.ay)
+		if not battle.visibility.is_visible(point):
+			var scout := {"uid":9000, "owner":battle.player_owner, "unit":30, "alive":true,
+				"is_building":false, "ax":point.x, "ay":point.y, "vision":4}
+			battle.visibility.update(battle.units + [scout], battle.player_owner)
+			battle.visibility.update(battle.units, battle.player_owner)
+			assert(battle.visibility.is_explored(point))
 		var before: Dictionary = battle.world.economy.player_resources()
 		battle.world.world_orders._order_context(Vector2(target.ax, target.ay - minf(20, target.h * 0.5)))
 		for w in workers:

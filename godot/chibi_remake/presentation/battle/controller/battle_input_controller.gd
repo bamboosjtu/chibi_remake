@@ -59,7 +59,7 @@ func _battle_input(event: InputEvent) -> void:
 					_view_hud()
 				else:
 					# 工人队左键资源也可下采集令；资源本身不可选中，不能清空选择。
-					var rclick = _dep_harvest_orders._resource_at(world_pos)
+					var rclick = _dep_harvest_orders.player_resource_at(world_pos)
 					if rclick.is_empty() or bool(rclick.get("is_building", false)) or not node.actions.allows_context(16138):
 						node.actions.select_at(world_pos, add)
 					else:

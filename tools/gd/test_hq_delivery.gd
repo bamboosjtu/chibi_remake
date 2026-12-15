@@ -31,7 +31,13 @@ func _run() -> void:
 	var tree: Dictionary = trees[0]
 	var click := Vector2(float(tree.ax), float(tree.ay) - minf(20.0, float(tree.h) * 0.5))
 	assert(not b.world.harvest_orders._resource_at(click).is_empty(), "点击位置应命中木材")
+	var forest: Dictionary = b.world.harvest_orders._resource_at(click)
+	var scout := {"uid":9001,"owner":b.player_owner,"unit":30,"alive":true,"is_building":false,
+		"ax":forest.ax,"ay":forest.ay,"vision":4}
+	b.visibility.update(b.units + [scout], b.player_owner)
+	assert(is_same(b.world.harvest_orders.player_resource_at(click),forest))
 	b.world.world_orders._order_context(click)
+	b.visibility.update(b.units, b.player_owner)
 	var clicked_patch := {}
 	for cell in b.world.harvest_orders._resource_patch_cells(tree): clicked_patch[cell] = true
 	for worker in workers:

@@ -100,6 +100,10 @@ func is_visible(pos: Vector2) -> bool:
 	var x := floori(pos.x / CELL.x); var y := floori(pos.y / CELL.y)
 	return x >= 0 and y >= 0 and x < width and y < height and current[y * width + x] != 0
 
+func is_explored(pos: Vector2) -> bool:
+	var x := floori(pos.x / CELL.x); var y := floori(pos.y / CELL.y)
+	return x >= 0 and y >= 0 and x < width and y < height and explored[y * width + x] != 0
+
 func snapshot() -> String:
 	return Marshalls.raw_to_base64(explored)
 

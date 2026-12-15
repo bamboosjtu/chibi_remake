@@ -45,7 +45,7 @@ func _execute_order_context(pos: Vector2) -> void:
 	if not site.is_empty() and bool(site.get("site", false)) and _command_rules.allows_context(16139):
 		_dep_construction_orders._order_build(site)
 		return
-	var resource: Dictionary = _dep_harvest_orders._resource_at(pos)
+	var resource: Dictionary = _dep_harvest_orders.player_resource_at(pos)
 	if not resource.is_empty() and _command_rules.allows_context(16138):
 		_dep_harvest_orders._order_gather(resource)
 		return
@@ -73,7 +73,7 @@ func _execute_order_at(pos: Vector2) -> void:
 		_attack_selected(neutral)
 		return
 	# 右键点在资源点上、且选中里有工人 → 采集/运输（优先于"走过去"）
-	var robj: Dictionary = _dep_harvest_orders._resource_at(pos)
+	var robj: Dictionary = _dep_harvest_orders.player_resource_at(pos)
 	if not robj.is_empty() and _command_rules.allows_context(16138):
 		_dep_harvest_orders._order_gather(robj)
 		return
@@ -101,7 +101,7 @@ func _resolve_pending(pos: Vector2) -> void:
 				_clear_pending()
 				_dep_construction_orders._order_build(site)
 				return
-			var robj: Dictionary = _dep_harvest_orders._resource_at(pos)
+			var robj: Dictionary = _dep_harvest_orders.player_resource_at(pos)
 			if robj.is_empty():
 				_effects.feedback("运输需要点资源点（铁矿／民居／树林／粮堆）")
 				return
@@ -235,7 +235,7 @@ func _context_mode(pos: Vector2, use_pending := true) -> int:
 	if use_pending and kind != "": return int(modes.get(kind,2))
 	var site: Dictionary = _dep_selection._own_object_at(pos)
 	if not site.is_empty() and bool(site.get("site",false)) and _command_rules.allows_context(16139):return 8
-	if not _dep_harvest_orders._resource_at(pos).is_empty() and _command_rules.allows_context(16138): return 7
+	if not _dep_harvest_orders.player_resource_at(pos).is_empty() and _command_rules.allows_context(16138): return 7
 	return 1 if not _dep_selection._attack_target_at(pos).is_empty() and _command_rules.allows_context(16131) else 2
 
 func submit_point_order(pos: Vector2, context: bool) -> int:
@@ -253,7 +253,7 @@ func submit_point_order(pos: Vector2, context: bool) -> int:
 			if target.get("site", false): kind = "continue_build"
 			else:
 				kind = "gather"
-				target = _dep_harvest_orders._resource_at(pos)
+				target = _dep_harvest_orders.player_resource_at(pos)
 		"board": target = _dep_transport_orders._own_ship_at(pos)
 		"jimou":
 			parameter = battle.jimou_pending
@@ -269,7 +269,7 @@ func submit_point_order(pos: Vector2, context: bool) -> int:
 			actors = [leader]
 		"":
 			var site: Dictionary = _dep_selection._own_object_at(pos)
-			var resource: Dictionary = _dep_harvest_orders._resource_at(pos)
+			var resource: Dictionary = _dep_harvest_orders.player_resource_at(pos)
 			var enemy: Dictionary = _dep_selection._enemy_at(pos)
 			if not context and not enemy.is_empty() and _command_rules.allows_context(16131):
 				kind = "attack"; target = enemy

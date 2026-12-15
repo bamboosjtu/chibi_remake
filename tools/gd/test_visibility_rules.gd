@@ -62,6 +62,23 @@ func run() -> void:
 	root.get_node("Game").current_map = "chibil1"
 	var b: Node2D = load("res://main.tscn").instantiate(); root.add_child(b)
 	b.set_process(false); b.cli_mode = true; b.ai = null
+	var orders = b.world.harvest_orders
+	var building: Dictionary = b.units.filter(func(u): return u.unit == 24)[0]
+	var click := Vector2(building.ax, building.ay - building.h * 0.5)
+	assert(is_same(orders._resource_at(click), building))
+	var sight = b.world.visibility
+	sight.setup(Vector2(b.map_data.terrainW,b.map_data.terrainH))
+	assert(orders.player_resource_at(click).is_empty())
+	var scout := source(9000)
+	scout.ax = building.ax; scout.ay = building.ay
+	sight.update([scout],1)
+	assert(is_same(orders.player_resource_at(click),building))
+	sight.update([],1)
+	assert(is_same(orders.player_resource_at(click),building))
+	building.owner = 3
+	assert(orders.player_resource_at(click).is_empty())
+	building.owner = 0
+	sight.update(b.units, b.player_owner)
 	var hero: Dictionary = b.units.filter(func(u):return u.owner == b.player_owner and b.world.command_groups._is_hero_unit(u))[0]
 	var enemy: Dictionary = b.units.filter(func(u):return u.owner != 0 and u.owner != b.player_owner and not u.is_building)[0]
 	for unit in b.units: b.world.command_groups._cancel_unit_command(unit)

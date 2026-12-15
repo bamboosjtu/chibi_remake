@@ -4,6 +4,7 @@ const CommandState = preload("res://simulation/commands/command_state.gd")
 const UnitPath = preload("res://simulation/movement/unit_path.gd")
 const NavRuntime = preload("res://simulation/navigation/nav.gd")
 var _nav: NavRuntime
+var _visibility: RefCounted
 const EffectsRuntime = preload("res://simulation/ports/battle_events.gd")
 var _effects: EffectsRuntime
 var _economy: RefCounted
@@ -361,6 +362,15 @@ func _remove_decor(obj: Dictionary) -> void:
 	_nav.clear_resource(_dep_spatial_index._unit_cell(obj))
 	battle.resource_revision += 1
 
+# Raw spatial queries also serve benchmarks. Player targeting must respect fog.
+func player_resource_at(pos: Vector2) -> Dictionary:
+	var target := _resource_at(pos)
+	if target.is_empty(): return {}
+	var point := Vector2(target.ax, target.ay)
+	if _visibility.is_visible(point): return target
+	if int(target.owner) == 0 and _visibility.is_explored(point): return target
+	return {}
+
 func _resource_at(pos: Vector2) -> Dictionary:
 	# 饰物（树/粮）：44×60 精灵矩形判定（点树冠也算，比格中心宽容）。
 	var best_dec: Dictionary = {}
@@ -396,3 +406,4 @@ func bind_dependencies(world: Object) -> void:
 	_economy = world.economy
 	_effects = world.effects
 	_nav = world.nav
+	_visibility = world.visibility
