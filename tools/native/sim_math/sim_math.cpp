@@ -443,7 +443,7 @@ class ChibiSimulationMath : public RefCounted {
         for (int64_t i = 0; i < units.size(); ++i) {
             Dictionary u = units[i];
             if (!boolean(u, k.alive) || double(u.get(k.die_t, -1.0)) >= 0 ||
-                integer(u, "owner") != player || boolean(u, k.attached) ||
+                integer(u, "owner") != player || boolean(u, k.attached) || integer(u, k.site, -1) >= 0 ||
                 (boolean(u, k.building) && boolean(u, "site")))
                 continue;
             String key = u.has(k.uid) ? String("u") + String::num_int64(integer(u, k.uid))

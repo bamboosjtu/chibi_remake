@@ -25,6 +25,13 @@ func run() -> void:
 	assert(fog.revision == revision and fog.reveals[center] == 2)
 	first.alive = false; fog.update([first,second],1)
 	assert(fog.current[center] == 1 and fog.reveals[center] == 1)
+	for update in [fog.update, fog.update_script]:
+		second.site_inside_uid = 12
+		update.call([first,second],1)
+		assert(fog.current[center] == 0 and fog.reveals[center] == 0 and fog.explored[center] == 1)
+		second.site_inside_uid = -1
+		update.call([first,second],1)
+		assert(fog.current[center] == 1 and fog.reveals[center] == 1)
 	second.attached = true; fog.update([first,second],1)
 	assert(fog.current[center] == 0 and fog.reveals[center] == 0 and fog.explored[center] == 1)
 	for step in range(30):

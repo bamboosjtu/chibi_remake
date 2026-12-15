@@ -78,7 +78,7 @@ func update_script(units: Array, player: int) -> void:
 	var changed := false
 	for i in range(units.size()):
 		var unit: Dictionary = units[i]
-		if not unit.alive or float(unit.get("die_t", -1)) >= 0 or int(unit.owner) != player or unit.get("attached", false): continue
+		if not unit.alive or float(unit.get("die_t", -1)) >= 0 or int(unit.owner) != player or unit.get("attached", false) or int(unit.get("site_inside_uid", -1)) >= 0: continue
 		# 已建成建筑也提供视野（箭楼/城门/民居/基地）；工地不提供。
 		if unit.is_building and bool(unit.get("site", false)): continue
 		var key := "u%d" % int(unit.uid) if unit.has("uid") else "i%d" % i
