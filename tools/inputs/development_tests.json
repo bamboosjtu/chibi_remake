@@ -117,13 +117,6 @@
       "args": []
     },
     {
-      "script": "test_unload_state",
-      "markers": [
-        "UNLOAD STATE PASS active+phase saved / new move order keeps unloading / identical continuation / malformed snapshots rejected"
-      ],
-      "args": []
-    },
-    {
       "script": "test_unit_collision",
       "markers": [
         "UNIT COLLISION PASS cells=",

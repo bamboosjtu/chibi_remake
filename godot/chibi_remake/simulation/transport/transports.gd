@@ -132,6 +132,10 @@ static func integer(value: Variant, minimum: int=0) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value)==floorf(float(value)) and float(value)>=minimum and float(value)<=2147483647
 
 func valid_snapshot(ids: Dictionary) -> bool:
+	return valid_records(ids)
+
+## World-independent admission for both save files and candidate worlds.
+static func valid_records(ids: Dictionary) -> bool:
 	var totals:={}
 	for uid in ids:
 		var unit: Dictionary=ids[uid];var state: Dictionary=unit.simulation

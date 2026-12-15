@@ -1,6 +1,7 @@
 {
   "description": "CPU-only hosted save gate. Overlay of required release tests; no LFS art or export templates.",
   "tests": [
+    {"script":"test_unload_state","markers":["UNLOAD STATE PASS"],"args":["--noview"]},
     {
       "script": "test_save_roundtrip",
       "markers": [

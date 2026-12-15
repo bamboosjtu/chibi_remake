@@ -52,7 +52,7 @@ func _snapshot() -> void:
 	var ship: Dictionary = source.duplicate(true); ship.uid = 1000; ship.unit = 47
 	ship.carry_n = 99; ship.carry_hp = 999.; ship.loaded = false; ship.group_officer = -1
 	var passenger: Dictionary = source.duplicate(true); passenger.uid = 1001
-	passenger.attached = true; passenger.aboard_uid = 1000; passenger.hp = 200.; passenger.state = "boarded"
+	passenger.attached = true; passenger.aboard_uid = 1000; passenger.hp = 87.; passenger.state = "boarded"
 	var corpse: Dictionary = passenger.duplicate(true); corpse.uid = 1002; corpse.die_t = 0.; corpse.state = "dead"
 	battle.units = [ship,passenger,corpse]; battle.next_uid = 1003; battle.selected = []
 	var before: Array = battle.units.duplicate(true)
@@ -61,7 +61,10 @@ func _snapshot() -> void:
 	var saved: Dictionary = game.snapshot(battle.units,battle.world.economy.player_resources(),extra)
 	assert(battle.units == before,"Canonical serialization cannot repair the live world")
 	var fields: Dictionary = saved.units[0].simulation
-	assert(fields.carry_n == 1 and fields.carry_hp == 200. and fields.loaded)
+	assert(fields.carry_n == 1 and fields.carry_hp == 87. and fields.loaded)
 	assert(saved.units[2].simulation.aboard_uid == -1 and corpse.aboard_uid == 1000)
 	assert(game.is_valid_save(saved),"The projected manifest remains a valid current archive")
+	passenger.hp = float(passenger.maxhp) + 1
+	assert(not game.is_valid_save(game.snapshot(battle.units,battle.world.economy.player_resources(),extra)),
+		"A carrier manifest with impossible passenger HP must not replace a usable save")
 	battle.scene.ready_to_save = false; battle.free()

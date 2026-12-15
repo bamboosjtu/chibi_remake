@@ -1,6 +1,7 @@
 {
  "description": "Required candidate gate: menu/save slots, core interaction and state continuity; verify_candidate also requires all maps and deterministic baselines.",
  "tests": [
+  {"script":"test_unload_state","markers":["UNLOAD STATE PASS"],"args":["--noview"]},
   {
    "script": "test_battle_interaction",
    "markers": [

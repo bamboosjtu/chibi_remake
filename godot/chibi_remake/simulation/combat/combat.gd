@@ -143,6 +143,8 @@ func _kill(u: Dictionary, by: Dictionary = {}) -> void:
 		ManifestState.set_carry_n(u, 0)
 		ManifestState.set_carry_hp(u, 0.0)
 		ManifestState.set_loaded(u, false)
+		ManifestState.set_unload_active(u, false)
+		ManifestState.set_unload_t(u, 0)
 	if bool(u.get("attached",false)):
 		var carrier: Dictionary=_transports.ship_for(u)
 		if not carrier.is_empty():

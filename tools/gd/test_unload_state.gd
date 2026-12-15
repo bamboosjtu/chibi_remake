@@ -115,6 +115,26 @@ func run() -> void:
 	assert(after_load == without_load, "R03: 读档前后继续相同 tick 必须得到相同载员与位置\nA=%s\nB=%s" % [str(without_load), str(after_load)])
 	assert(int(find(ship_uid).carry_n) == 0, "R03: 两名载员都应在 16 tick 内落位")
 
+	# Snapshot both sides of a lethal hit while unloading, including a move order.
+	assert(b.saver.apply_snapshot(payload))
+	ship = find(ship_uid)
+	b.world.combat._apply_hit(ship, float(ship.hp) + 1.0, -1)
+	assert(not ship.unload_active and ship.unload_t == 0)
+	var sunk := snapshot()
+	assert(b.saver.apply_snapshot(sunk))
+	var stale: Dictionary = sunk.duplicate(true)
+	var wreck: Dictionary = stale.units.filter(func(u):return int(u.uid)==ship_uid)[0]
+	wreck.simulation.unload_active = true
+	stale.erase("checksum")
+	stale.checksum = game.save_checksum(stale)
+	assert(not game.is_valid_save(stale) and not game.can_rotate_save(stale))
+	# Simulate an old writer leaving a structurally valid but unusable primary.
+	var file := FileAccess.open(game.save_slot_path(0), FileAccess.WRITE)
+	file.store_string(JSON.stringify(stale, "", true, true))
+	file.close()
+	assert(game.repository.read_slot(0).source == "backup")
+	assert(b.session_actions.load_slot(0).ok)
+	assert(find(ship_uid).unload_active)
 	# 坏结构必须在交换世界前拒绝：非船拥有卸载状态、负相位、非布尔标志。
 	var identity: Dictionary = b.units[0]
 	for mode in range(3):
