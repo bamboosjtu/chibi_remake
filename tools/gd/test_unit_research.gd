@@ -54,7 +54,8 @@ func run() -> void:
 	for id in [27,28,29,31,33,35,50,51,52]:assert(not producible.has(id))
 	print("UNIT DATA PASS 26 canonical types /17 production costs / map-only civilians / reserved types remain outside menus")
 	var hq:=spawn(0,Vector2i(37,55));var civilian:=spawn(27,Vector2i(41,58))
-	assert(civilian.hp==100 and civilian.attack==0 and civilian.atk_range==0 and b.world.technology._is_worker_unit(civilian))
+	assert(civilian.hp==100 and civilian.attack==0 and civilian.atk_range==0 and b.world.technology._is_harvester_unit(civilian))
+	assert(not b.world.technology._is_worker_unit(civilian))
 	b.map_data.decor=[[42,58,2]];b.map_data.walkable[42*120+58]=0;b.map_data.terrainWalkable=b.map_data.walkable.duplicate();b.terrain_base=b.map_data.terrainWalkable.duplicate()
 	b.world.harvest_orders._build_decor_targets();b.nav.rebuild_buildings(b.units)
 	var grain:Dictionary=b.decor_cells["42_58"];b.food=0;b.selected=[civilian]

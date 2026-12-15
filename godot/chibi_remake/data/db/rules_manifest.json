@@ -30,7 +30,7 @@
     "res://simulation/commands/world_orders.gd": "d928b053a0a3e2726600a053e796a65172b328a3c447a21af97218d8fffc8270",
     "res://simulation/construction/construction_interior.gd": "1bb2431122bc494e51331776550a4c13d5a3a2062b27d89742019f274fdb5187",
     "res://simulation/construction/construction_orders.gd": "eb3b11074d184757d89c195bd3751d3d251fa04f8a76af736fa747bc22c8195d",
-    "res://simulation/construction/construction_roster.gd": "0e1739a06fb46c0d2226429394e4f44cd0bb7edf3ff03e17f84e1d00a854c1a0",
+    "res://simulation/construction/construction_roster.gd": "b3b43da8d1e519b3394754f6b85bd68c80e821967788fbf007d005cf294bd745",
     "res://simulation/construction/work_state.gd": "9b0595ffd010f756051297bbf67f8eec09b4f25a0786fa03c10f0b05ac40e5f5",
     "res://simulation/core/battle_clock.gd": "b2225815cd2d126160d06bd7198b00f76f8fdda61f044534b174b300918329fe",
     "res://simulation/core/profile_clock.gd": "8ad6616fdee256bfabcc39e8c53f91b417007ff5b527cdd7dd1ebae97dc1a4a5",

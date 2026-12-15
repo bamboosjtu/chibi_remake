@@ -33,6 +33,6 @@ func construction_workers(commander: Dictionary) -> Array:
 	for member: Dictionary in members(int(commander.owner), int(commander.officer.index)):
 		if member.is_building or member == commander: continue
 		count += 1
-		if count > Balance.team_max_members() or not Roles.is_worker(int(member.unit)): return []
+		if count > Balance.team_max_members() or not Roles.can_harvest(int(member.unit)): return []
 		if Rules.can_build(member) and not member.get("attached", false): workers.append(member)
 	return workers
