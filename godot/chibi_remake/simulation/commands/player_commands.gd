@@ -89,7 +89,7 @@ func clear() -> void:
 	_slots = 0
 
 func _eligible(unit: Dictionary, owner: int) -> bool:
-	return bool(unit.get("alive",false)) and float(unit.get("die_t",-1)) < 0 and int(unit.get("owner",-1)) == owner
+	return bool(unit.get("alive",false)) and float(unit.get("die_t",-1)) < 0 and int(unit.get("owner",-1)) == owner and not unit.get("attached", false)
 
 func _feedback(message: String) -> void:
 	var battle: State = _state.get_ref() if _state != null else null

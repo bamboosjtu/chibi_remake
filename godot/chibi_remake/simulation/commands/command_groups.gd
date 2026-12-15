@@ -218,7 +218,7 @@ func _command_units(actors = null) -> Array:
 func _return_selected_cargo(actors = null) -> bool:
 	var count:=0
 	for worker in battle.selected if actors == null else actors:
-		if not _dep_technology._is_harvester_unit(worker) or float(worker.get("carry",0))<=0:continue
+		if worker.get("attached",false) or not _dep_technology._is_harvester_unit(worker) or float(worker.get("carry",0))<=0:continue
 		var resource=worker.get("gather_obj")
 		_cancel_unit_command(worker)
 		ResourceState.set_gather_obj(worker, resource);worker.state="deliver";count+=1

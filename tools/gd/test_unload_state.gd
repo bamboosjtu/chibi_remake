@@ -80,6 +80,8 @@ func run() -> void:
 	var people: Array = []
 	for i in range(2):
 		var worker := spawn(30, b.nav.anchor_of(land.x, land.y))
+		worker.carry = 50.0
+		worker.carry_kind = "food"
 		people.append(int(worker.uid))
 		assert(b.world.transport_orders._attach_to_ship(worker, ship))
 	assert(int(ship.carry_n) == 2 and ship.loaded)
@@ -115,6 +117,15 @@ func run() -> void:
 	assert(after_load == without_load, "R03: 读档前后继续相同 tick 必须得到相同载员与位置\nA=%s\nB=%s" % [str(without_load), str(after_load)])
 	assert(int(find(ship_uid).carry_n) == 0, "R03: 两名载员都应在 16 tick 内落位")
 
+	# Same-map reload must not select a now-boarded worker from the former world.
+	b.selected = [find(people[0])]
+	assert(b.session_actions.load_slot(0).ok)
+	assert(b.selected.is_empty())
+	var passenger := find(people[0])
+	assert(b.world.player_commands.submit("return_cargo", [passenger]) == 0)
+	assert(not b.world.command_groups._return_selected_cargo([passenger]))
+	assert(passenger.attached and passenger.state == "boarded" and passenger.carry == 50.0)
+	assert(b.saver.apply_snapshot(snapshot()))
 	# Snapshot both sides of a lethal hit while unloading, including a move order.
 	assert(b.saver.apply_snapshot(payload))
 	ship = find(ship_uid)

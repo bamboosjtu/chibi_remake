@@ -55,7 +55,8 @@ func load_slot(slot: int) -> Dictionary:
 		return {"ok":false,"error":_battle.scene.saver.last_load_error}
 	if not cross_map:
 		for unit in _battle.state.units:
-			if int(unit.uid) in selection: CommandState.add_selection(_battle.state, unit)
+			if int(unit.uid) in selection and unit.alive and unit.die_t < 0 and not unit.get("attached", false):
+				CommandState.add_selection(_battle.state, unit)
 	return {"ok":true,"cross_map":cross_map,"source":_battle.scene.saver.last_load_source}
 
 static func pause(owner: Node, reason: String) -> int:
