@@ -78,28 +78,28 @@ func _form_hero_unit(u: Dictionary, idx: int, actors = null) -> bool:
 func _order_disband(actors = null) -> int:
 	var selection_unchanged: bool = actors == null or battle.selected == actors
 	var leaders: Array = []
+	var members: Array = []
 	var detached := 0
 	for unit in battle.selected if actors == null else actors:
 		if not battle.units.any(func(current): return is_same(current,unit)): continue
 		if unit.alive and unit.die_t<0 and int(unit.owner)==battle.player_owner and unit.get("officer",{}).is_empty() and int(unit.get("group_officer",-1))>=0:
-			unit.group_officer=-1
-			if unit.state=="build":_dep_command_groups._cancel_unit_command(unit)
-			detached+=1
+			members.append(unit)
 		if unit.alive and unit.die_t<0 and not bool(unit.get("attached",false)) and unit.owner == battle.player_owner and not (unit.get("officer", {}) as Dictionary).is_empty():
 			leaders.append(unit)
 	for leader in leaders:
 		var position := battle.units.find_custom(func(current): return int(current.uid)==int(leader.uid) and is_same(current,leader))
 		if position < 0: continue
-		var idx := int(leader.officer.index)
-		for member in battle.units:
-			if member.alive and member.owner == leader.owner and int(member.get("group_officer", -1)) == idx:
-				member["group_officer"] = -1        # 成员回到"未编组"，可再次组建
-		_dep_battle_simulation._clear_control_group_for(int(leader.uid))
+		# Unassign while the complete original team is still identifiable.
 		_unassign_officer(leader)
 		if battle.jimou_caster == leader:
 			_dep_abilities._reset_jimou()
 		UnitLifecycle.set_alive(leader, false)
 		_dep_battle_simulation._free_unit_at(position)
+	for member in members:
+		if int(member.group_officer) >= 0:
+			member.group_officer = -1
+			detached += 1
+		if member.state == "build": _dep_command_groups._cancel_unit_command(member)
 	if selection_unchanged: CommandState.replace_selection(battle, [])
 	if not leaders.is_empty():
 		_effects.feedback("部队已解散（%d 队），成员保留，可重新组建" % leaders.size())

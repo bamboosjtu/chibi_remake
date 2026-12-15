@@ -77,7 +77,7 @@
     "res://simulation/officers/officer_pool.gd": "f53be3cbade458c1bbcdc383b42e042cebe75e1b83c533b89b6811cea0202a33",
     "res://simulation/officers/officer_progression.gd": "753ed35f77d513cba388c93aa94d3c72a60b9f110c0d04327aaa66c44eb1b6fc",
     "res://simulation/officers/officer_state.gd": "1d8a302bf456ebc90a90c9f2a6a18f217a4f5f6e88c6b8f091b7f425518f7d12",
-    "res://simulation/officers/officer_teams.gd": "0736040d26de50289d1bbf7e240ade3124eb850fd1d5b3157e89dcbfe2c4c9c0",
+    "res://simulation/officers/officer_teams.gd": "546e4ef32f78990d47d3212e368781527cce27e3a14db775f2e7ff70bfa860c0",
     "res://simulation/ports/battle_events.gd": "a734741764d6de60ee54530f2791c0ddcca196e480f6ba3dd1249f6f69c4ab5b",
     "res://simulation/production/production.gd": "12fbb7e8fc05bdb6ed5315adeb42511fa80ef5f8c0b28e73071846442cf1483b",
     "res://simulation/production/training_queue.gd": "8244b0d694dc7844f08213ef1d2f81d7a12aacf24be2b54fc7a030be5916c30b",

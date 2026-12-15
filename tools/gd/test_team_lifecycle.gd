@@ -23,6 +23,13 @@ func _run() -> void:
 	var unrelated:Dictionary=b.units.filter(func(u):return int(u.owner)==b.player_owner and u.is_building)[0]
 	b.control_groups[2]=members.map(func(u):return int(u.uid))
 	b.control_groups[3]=[int(hero.uid),int(unrelated.uid)]
+	var before: Dictionary = root.get_node("Game").snapshot(b.units, b.world.economy.player_resources(), b.scene_controller._save_extra())
+	var leader_uid: int = hero.uid
+	assert(b.world.officer_teams._order_disband([members[0],hero]) > 0)
+	assert(not b.control_groups.has(1) and not b.control_groups.has(2))
+	assert(b.control_groups[3] == [int(unrelated.uid)])
+	assert(b.saver.apply_snapshot(before))
+	hero = b.world.spatial_index.unit_by_uid(leader_uid)
 	b.world.combat._kill(hero)
 	assert(hero.die_t==0 and hero.alive,"check actual lethal-hit tick, before death animation ends")
 	assert(b.world.command_groups.control_group_size(1)==0 and b.world.command_groups.control_group_size(2)==0 and not b.world.command_groups._group_recall(1))
