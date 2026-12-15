@@ -170,7 +170,9 @@ func _kill(u: Dictionary, by: Dictionary = {}) -> void:
 	if not (u.get("officer", {}) as Dictionary).is_empty():
 		_dep_officer_teams._unassign_officer(u)
 	UnitLifecycle.set_die_t(u, 0.0)
-	if u.is_building: _construction.release_site(u)
+	if u.is_building:
+		UnitLifecycle.release_footprint(u, _nav)
+		_construction.release_site(u)
 	u.state = "dead"
 	u.target = null
 	_dep_spatial_index._index_forget(u)               # R13：尸体不再阻挡落点/不再被索敌

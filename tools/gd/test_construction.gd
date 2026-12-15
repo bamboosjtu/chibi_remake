@@ -23,6 +23,25 @@ func run() -> void:
 	b.set_process(false); b.cli_mode = true; b.ai = null
 	for unit in b.units: b.world.command_groups._cancel_unit_command(unit); unit.hold = true
 	var hq: Dictionary = b.units.filter(func(u): return u.owner == b.player_owner and int(u.unit) in [0,1])[0]
+	for kind in [0, 1]:
+		var location := Vector2(hq.ax + 380, hq.ay)
+		var tent: Dictionary = b.world.construction_orders._place_building(b.player_owner, kind, location, true)
+		var cells: Array = tent.occupied_cells.duplicate()
+		assert(cells.size() == 9 and b.world.construction_orders._cancel_site(tent))
+		assert(b.nav.can_place(cells))
+		var rebuilt: Dictionary = b.world.construction_orders._place_building(b.player_owner, kind, Vector2(tent.ax, tent.ay), false, [], true)
+		assert(not rebuilt.is_empty())
+		for i in range(30):
+			if tent.alive: b.world.combat._die_step(tent, b.SIM_DT)
+		b.world.battle_simulation._prune_dead()
+		assert(not tent.alive and not b.nav.can_place(cells))
+		b.world.combat._apply_hit(rebuilt, rebuilt.hp + 1, -1)
+		b.nav.rebuild_buildings(b.units)
+		assert(b.nav.can_place(cells))
+		for i in range(30):
+			if rebuilt.alive: b.world.combat._die_step(rebuilt, b.SIM_DT)
+		b.world.battle_simulation._prune_dead()
+		assert(not rebuilt.alive)
 	var site: Dictionary = b.world.construction_orders._place_building(3, 11, Vector2(hq.ax + 300, hq.ay), true)
 	assert(not site.is_empty())
 	var independent: Dictionary = b.units.filter(func(u): return int(u.owner) == b.player_owner and int(u.unit) == 30)[0]

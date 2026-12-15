@@ -20,11 +20,16 @@ static func initialize_record(unit: Dictionary, apply_technology: Callable) -> v
 	preload("res://simulation/movement/locomotion.gd").ensure(unit)
 	apply_technology.call(unit)
 
+static func release_footprint(unit: Dictionary, nav: Object) -> void:
+	var cells: Array = unit.get("occupied_cells", [])
+	if cells.is_empty(): return
+	nav.occupy(cells, -1)
+	IndexState.set_occupied_cells(unit, [])
+
 static func remove_at(battle: Object, i: int, nav: Object, spatial_index: Object, effects: Object) -> void:
 	if i < 0 or i >= battle.units.size(): return
 	var u: Dictionary = battle.units[i]
-	if u.has("occupied_cells"):
-		nav.occupy(u.occupied_cells, -1)
+	release_footprint(u, nav)
 	spatial_index._index_forget(u)
 	spatial_index._target_forget(u)
 	IndexState.erase_from_foot_cache(battle, int(u.get("uid", -1)))

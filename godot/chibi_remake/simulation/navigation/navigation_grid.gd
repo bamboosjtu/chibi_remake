@@ -361,7 +361,7 @@ func rebuild_buildings(units: Array) -> void:
 	for id in _grid_state.resource_cells:
 		_grid_state.astar.set_point_disabled(int(id),_land_terrain_blocked(int(id)))
 	for u in units:
-		if bool(u.is_building) and bool(u.alive):
+		if bool(u.is_building) and bool(u.alive) and float(u.get("die_t", -1)) < 0:
 			# The terrain supplies the arch passage; the live gate controls its closure.
 			if int(u.unit) == 16 or int(u.unit) == 17:
 				register_gate(u)
