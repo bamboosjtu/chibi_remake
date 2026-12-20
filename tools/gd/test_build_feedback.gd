@@ -59,6 +59,7 @@ func run() -> void:
 	b.world.world_orders._resolve_pending(chosen.anchor)
 	assert(b.world.world_orders.cmd_pending_kind() == "" and b.units.size() == count)
 	assert(captain.has("planned_build") and b.selected == [captain])
+	assert(b.feedback_text.contains("「%s」" % option.name))
 	assert(b.world.economy.player_resources() == before)
 	for tick in 600:
 		for u in [captain] + workers: b.world.unit_actions._step_unit(u,b.SIM_DT)
@@ -66,6 +67,7 @@ func run() -> void:
 		if b.units.size() > count: break
 		assert(b.world.economy.player_resources() == before)
 	assert(b.units.size() == count + 1 and not captain.has("planned_build") and b.selected.is_empty())
+	assert(b.feedback_text.contains("「%s」" % option.name), b.feedback_text)
 	var site: Dictionary = b.units.back()
 	assert(Vector2(site.ax, site.ay).is_equal_approx(chosen.anchor) and site.occupied_cells == chosen.cells)
 	b.view.construction_preview.update_at(chosen.anchor)

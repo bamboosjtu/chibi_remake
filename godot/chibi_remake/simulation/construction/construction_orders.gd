@@ -221,7 +221,10 @@ func _build_site_at(pos: Vector2, opt: Dictionary, actors = null, arriving := {}
 	if blocked != "":
 		_effects.feedback(blocked)
 		return false
-	if not battle.build_types.any(func(entry): return int(entry.unit) == bid): return false
+	# The saved march plan carries a unit ID and destination, without a display name.
+	var option_index := battle.build_types.find_custom(func(entry): return int(entry.unit) == bid)
+	if option_index < 0: return false
+	var building_name := str(battle.build_types[option_index].name)
 	var workers: Array = _dep_command_groups._selected_construction_workers(actors)
 	if arriving_uid >= 0:
 		workers = workers.filter(func(w): return w in assigned)
@@ -233,7 +236,7 @@ func _build_site_at(pos: Vector2, opt: Dictionary, actors = null, arriving := {}
 	var site := _place_building(battle.player_owner, bid, pos, true, workers, true, arriving_uid)
 	if site.is_empty():
 		_economy.refund(battle.player_owner, cost, 100)
-		_effects.feedback("这里放不下「%s」" % str(opt.get("name", "?")))
+		_effects.feedback("这里放不下「%s」" % building_name)
 		return false
 	site["build_cost"] = cost
 	if arriving_uid >= 0:
@@ -250,7 +253,7 @@ func _build_site_at(pos: Vector2, opt: Dictionary, actors = null, arriving := {}
 		_construction.order_commander(site, workers, arriving_uid)
 		if actors == null or battle.selected == actors:
 			CommandState.replace_selection(battle, [])
-	_effects.feedback("开工：「%s」工地已放下，%d 名工人前往建造" % [str(opt.get("name", "?")), n])
+	_effects.feedback("「%s」开工，%d 名工人前往施工" % [building_name, n])
 	return true
 
 func _complete_site(site: Dictionary) -> void:
