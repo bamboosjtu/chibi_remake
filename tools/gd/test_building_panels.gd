@@ -45,20 +45,36 @@ func run() -> void:
 	for i in range(6): assert(b.view.cmd_buttons[i].visible and b.view.cmd_buttons[i].icon != null and b.view.cmd_buttons[i].text == "")
 	assert(is_equal_approx(b.view.cmd_buttons[0].position.y, b.view.cmd_buttons[2].position.y))
 	assert(b.world.technology._start_tech(12))
+	assert(b.view.cmd_capsules.size() == 1, "starting work should replace the sale buttons immediately")
 	for tick in range(80): b.world.technology._process_tech(b.SIM_DT)
 	await capture("bank-selling")
 	assert(panel.work_icon.visible and panel.progress_bar.visible and panel.progress_bar.value == 40)
 	assert(b.view.cmd_capsules.size() == 1 and b.view.cmd_buttons[0].icon != null)
 	b.view.command_actions._on_cmd(0); b.player_commands.apply_tick(b.sim_tick + 1)
 	assert(not b.world.technology.tech_research_active())
+	assert(b.view.cmd_capsules.size() == 6 and not panel.work_icon.visible)
+	assert(b.world.technology._start_tech(12))
+	for tick in range(200): b.world.technology._process_tech(b.SIM_DT)
+	assert(b.view.cmd_capsules.size() == 6 and not panel.work_icon.visible, "sale completed between HUD refreshes")
 	var hq: Dictionary = b.units.filter(func(u): return int(u.unit) == 0 and int(u.owner) == b.player_owner)[0]
 	b.selected = [hq]; assert(b.world.production._queue_train(b.player_owner, hq, 30))
+	assert(panel.work_icon.visible and b.view.cmd_capsules.size() == 1)
 	b.trainings[0].t = 60
 	await capture("hq-training")
 	assert(panel.work_icon.visible and panel.work_badge.visible and panel.work_badge.text=="100人" and panel.progress_bar.value == 40)
 	assert(b.view.cmd_capsules.size() == 1)
 	assert(panel.work_icon.texture == b.remaster_art.recruitment_portrait(30))
 	b.world.production._cancel_training(hq)
+	assert(not panel.work_icon.visible and b.view.cmd_capsules[0].get("production",false))
+	# Click the same square again as soon as the previous worker appears.
+	for batch in 3:
+		b.view.command_actions._on_cmd(0)
+		b.player_commands.apply_tick(b.sim_tick + 1)
+		assert(b.trainings.size() == 1 and b.trainings[0].unit == 30)
+		b.trainings[0].t = 1
+		b.world.production._process_trainings(b.SIM_DT)
+		assert(b.trainings.is_empty() and not panel.work_icon.visible)
+		assert(b.view.cmd_capsules[0].get("production",false), "a stale cancel action swallowed the next recruit")
 	if not (await _verify_recruitment_portraits(hq)):
 		quit(1)
 		return

@@ -93,6 +93,8 @@ func _queue_train(owner: int, building: Dictionary, uid: int) -> bool:
 	if not _economy.pay(owner, cost): return false
 	var hp := int(meta.hp)
 	battle.trainings.append({"b": building, "unit": uid, "t": float(hp), "cost": cost, "owner": owner, "ticks": true})
+	# The same square switches between recruit and cancel. Refresh before the next input.
+	if building in battle.selected: _effects.visual("update_panel")
 	return true
 
 func _order_train(unit_id: int, actors: Array) -> bool:
@@ -121,6 +123,7 @@ func _cancel_training(building: Dictionary) -> bool:
 			_economy.refund(int(tr.get("owner", building.owner)), tr.get("cost", {}))
 			if _ai != null: _ai.slots.cancelled(tr); _ai.naval.cancelled(tr)
 			battle.trainings.remove_at(i)
+			if building in battle.selected: _effects.visual("update_panel")
 			return true
 	return false
 
@@ -139,6 +142,7 @@ func _process_trainings(_delta: float) -> void:
 		if _dep_entity_factory._spawn_unit(int(tr.unit), owner, float(b.ax), float(b.ay)):
 			if _ai != null: _ai.slots.completed(tr,battle.units.back()); _ai.naval.completed(tr,battle.units.back())
 			battle.trainings.remove_at(i)
+			if b in battle.selected: _effects.visual("update_panel")
 			if owner == battle.player_owner: _effects.feedback("训练完成：%s" % _dep_campaign._unit_name(int(tr.unit)))
 
 func bind_dependencies(world: Object) -> void:

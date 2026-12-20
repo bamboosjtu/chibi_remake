@@ -270,6 +270,7 @@ func _queue_research(owner: int, building: Dictionary, idx: int, ai_dispatch := 
 	var cost := tech_cost(idx)
 	if not _economy.pay(owner,cost): return false
 	battle.research_jobs.append({"buildingUid":int(building.uid),"owner":owner,"tech":idx,"t":0,"cost":cost})
+	if building in battle.selected: _effects.visual("update_panel")
 	return true
 
 func _start_tech(idx: int, actors = null) -> bool:
@@ -303,6 +304,7 @@ func _process_tech(_delta: float) -> void:
 			var balance: Dictionary = _economy.balance(int(job.owner))
 			balance.gold += tech_gold_gain(int(job.tech)); _economy.write(int(job.owner),balance)
 		else: _apply_tech_effects(int(job.tech),int(job.owner),int(building.uid))
+		if building in battle.selected: _effects.visual("update_panel")
 
 func _tech_for(owner: int) -> Dictionary:
 	if owner == battle.player_owner: return battle.player_tech
@@ -333,9 +335,11 @@ func _apply_tech_effects(idx: int, owner := -1, building_uid := -1) -> void:
 	print("TECH: owner%d completed %d 「%s」 %s" % [owner,idx,str(tech_row(idx).get("name", "?")),str(state)])
 
 func _cancel_tech(actors = null) -> bool:
-	var job := _research_for_building(_selected_research_building(actors))
+	var building := _selected_research_building(actors)
+	var job := _research_for_building(building)
 	if not job.is_empty():
 		_economy.refund(int(job.owner),job.cost); battle.research_jobs.erase(job)
+		if building in battle.selected: _effects.visual("update_panel")
 		_effects.feedback("已取消研究，返还75%费用"); return true
 	return false
 
