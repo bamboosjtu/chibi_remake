@@ -229,6 +229,8 @@ pwsh -NoProfile -File tools/bench_full_battle.ps1 -Stress    # 660 机动单位�
 pwsh -NoProfile -File tools/bench_full_battle.ps1 -ReleasePack "D:/path/to/candidate/ChibiRTS.pck"
 ```
 
+标准场景保留《决战柴桑》的陆军和舰队，再补充陆将至 200 个机动单位。交战队从可接受攻击指令的陆将与旗舰中选取。只有分配了敌对目标且实际进入攻击状态的队伍才计入 60 支交战队。数量不足时测试会在计时前报错，并列出实际数量和目标数量。
+
 脚本输出逻辑每 tick 完整 `_sim_step` 的 P50/P95/P99/最大值、实际窗口 FPS、进程峰值工作集、Godot 视频内存和静态内存峰值，任一项越界即失败；`--bench-output` 或 `_work/bench/` 保留 JSON。参考机为 Intel i7-8700（6 核 12 线程，3.2 GHz）、64 GB 内存、NVIDIA Quadro P4000 8 GB、Windows 11、1920×1080、GL Compatibility。
 
 | 场景 | 机动单位 | 交战队 | P95 预算 | FPS 下限 | 峰值工作集 | 显存上限 |

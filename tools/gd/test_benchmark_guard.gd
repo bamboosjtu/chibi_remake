@@ -43,4 +43,39 @@ func run() -> void:
 	assert(b.world.battle_simulation.tick_microseconds>measured)
 	harness.free()
 	b.game_end=1;assert(not script.workload_valid(b))
-	b.scene.ready_to_save=false;b.free();done=true;print("BENCHMARK GUARD PASS real briefing pause / rendered frames without gameplay rejected / manual-tick bypass rejected / ended battle rejected");quit()
+	b.scene.ready_to_save=false
+	b.free()
+	_check_standard_battle()
+	done=true
+	print("BENCHMARK GUARD PASS real briefing pause / rendered frames without gameplay rejected / manual-tick bypass rejected / ended battle rejected / standard mixed force")
+	quit()
+
+func _check_standard_battle() -> void:
+	root.get_node("Game").current_map = "chibic17"
+	var b = load("res://main.tscn").instantiate()
+	root.add_child(b)
+	b.cli_mode = true
+	b.set_process(false)
+	var harness := WarmupHarness.new()
+	root.add_child(harness)
+	harness.target_units = 200
+	harness.engage = 60
+	var initial := harness._mobile_count(b)
+	var spawned := harness._fill(b)
+	assert(initial + spawned == 200 and harness._mobile_count(b) == 200)
+	var fighting := 0
+	var flagships := 0
+	for unit in b.units:
+		if not unit.alive or unit.is_building or unit.state != "attack": continue
+		assert(unit.target is Dictionary and unit.target.alive)
+		assert(b.world.combat._hostile_owners(unit.owner, unit.target.owner))
+		fighting += 1
+		if harness.Roles.is_naval(int(unit.unit)):
+			assert(harness.Roles.is_hero(int(unit.unit)) and not unit.officer.is_empty())
+			flagships += 1
+	assert(fighting == 60 and harness.engaged_actual == fighting)
+	assert(flagships > 0, "The Chaisang fleet must contribute combatants")
+	print("STANDARD WORKLOAD PASS mobile=200 engaged=", fighting, " flagships=", flagships)
+	harness.free()
+	b.scene.ready_to_save=false
+	b.free()

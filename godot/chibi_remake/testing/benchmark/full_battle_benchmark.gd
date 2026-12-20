@@ -108,7 +108,9 @@ func _fill(battle: Node2D) -> int:
 	for unit in battle.units:
 		if engaging >= engage: break
 		if not bool(unit.get("alive", false)) or bool(unit.get("is_building", false)): continue
-		if int(unit.get("unit", 0)) in Roles.ids("officers") and str(unit.get("state", "")) in ["idle", ""]:
+		# Spawned reinforcements are land officers. Commanders already on
+		# the map can also be flagships and must take active orders too.
+		if Roles.is_hero(int(unit.get("unit", 0))) and str(unit.get("state", "")) in ["idle", ""]:
 			var enemy: Dictionary = battle.world.combat._nearest_enemy(unit, 100000.0)
 			if not enemy.is_empty():
 				unit.target = enemy
@@ -165,7 +167,9 @@ func run() -> void:
 	if not use_view and battle.view!=null:battle.view.free();battle.view=null
 	var spawned:=_fill(battle);var measured_units:=_mobile_count(battle)
 	if battle.view!=null:battle.view.queue_world_visuals();battle.view.flush_visuals(false)
-	if engaged_actual<engage:_invalid("Actual engaged units below the requested workload");return
+	if engaged_actual < engage:
+		_invalid("Actual engaged units below the requested workload (%d of %d, %d mobile)" % [engaged_actual, engage, measured_units])
+		return
 	var navigation_begin:=Time.get_ticks_usec()
 	battle.nav.warm_runtime_shapes()
 	var navigation_warm_ms: float=(Time.get_ticks_usec()-navigation_begin)/1000.0
