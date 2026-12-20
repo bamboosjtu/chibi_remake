@@ -75,6 +75,14 @@ func _check_standard_battle() -> void:
 			flagships += 1
 	assert(fighting == 60 and harness.engaged_actual == fighting)
 	assert(flagships > 0, "The Chaisang fleet must contribute combatants")
+	assert(b.selected.is_empty())
+	var camera_before: Vector2 = b.cam.position
+	b.player_commands.command_finished.connect(harness._command_finished)
+	assert(harness._probe_command(b), "the initial latency probe needs a live player selection")
+	assert(not b.selected.is_empty() and b.cam.position == camera_before)
+	b.player_commands.apply_tick(b.sim_tick + 1)
+	assert(harness.command_latencies.size() == 1 and harness.command_submissions.is_empty())
+	assert(b.control_groups[10] == b.selected.map(func(u):return int(u.uid)))
 	print("STANDARD WORKLOAD PASS mobile=200 engaged=", fighting, " flagships=", flagships)
 	harness.free()
 	b.scene.ready_to_save=false

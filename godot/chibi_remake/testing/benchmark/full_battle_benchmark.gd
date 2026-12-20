@@ -133,6 +133,9 @@ func _invalid(reason: String) -> void:
 	push_error(reason);done=true;quit(1)
 
 func _probe_command(battle: Node2D) -> bool:
+	# Campaign maps start with no selection. Recall a real player team
+	# without moving the benchmark camera or timing the selection itself.
+	if battle.selected.is_empty() and not battle.actions.focus_group(1, false): return false
 	var at:=Time.get_ticks_usec()
 	if battle.actions.submit_command("assign_group", -1, 10) <= 0: return false
 	command_submissions[int(battle.player_commands.sequence)] = at
