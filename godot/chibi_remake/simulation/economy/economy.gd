@@ -47,13 +47,22 @@ func refund(owner: int, cost: Dictionary, percent := 75) -> void:
 func deposit(worker: Dictionary) -> bool:
 	var kind := str(worker.get("carry_kind", ""))
 	var amount := float(worker.get("carry", 0))
-	if not is_finite(amount) or amount <= 0 or amount > float(Balance.harvest().carryCapacity) or kind not in KINDS: return false
+	if not is_finite(amount) or amount > float(Balance.harvest().carryCapacity) or kind not in KINDS: return false
+	var officer_return: bool = not worker.get("officer", {}).is_empty()
+	if officer_return:
+		if amount != 0 or worker.get("state", "") != "deliver": return false
+	elif amount <= 0: return false
 	var nearby := false
 	for depot in _dep_harvest_orders._deposits_for(worker, kind):
 		if _dep_interaction_paths._deposit_ready(worker, depot):
 			nearby = true
 			break
 	if not nearby: return false
+	# CB 421BB9..421D1C: only the non-worker branch awards experience.
+	if officer_return:
+		worker.carry_kind = ""
+		_dep_officer_teams._grant_officer_exp(worker, 1)
+		return true
 	var owner := int(worker.owner)
 	var res := balance(owner)
 	if kind == "food" and float(res.food) + amount >= _dep_harvest_orders._food_capacity(owner):
@@ -62,8 +71,8 @@ func deposit(worker: Dictionary) -> bool:
 	res[kind] = float(res[kind]) + amount
 	write(owner, res)
 	worker.carry = 0.0; worker.carry_kind = ""; worker.gather_t = 0.0
-	# CB.EXE 421BB9: the class-10 deposit returns before the separate
-	# officer experience branch. Four worker loads of 700 gold give Xu Shu 0.
+	# Class 10 unloads without granting experience. Keep the existing
+	# non-worker handling for campaign civilians.
 	if int(worker.unit) != 30:
 		_dep_officer_teams._grant_officer_exp(worker,1)
 	return true

@@ -206,6 +206,15 @@ func _settle_foundation(captain: Dictionary, crew: Array) -> void:
 		if not commander.is_empty() and commander not in commanders: commanders.append(commander)
 	var ready := _nav.cell_of_px(captain.ax,captain.ay) == cell
 	if not crew.is_empty() and not ready and captain.state == "move": return
+	# Give the assigned crew up to a second to clear the footprint. Placement,
+	# funding and any unrelated obstruction are still checked at the actual start.
+	if ready and not crew.is_empty() and int(captain.blocked_n) < Config.SIM_HZ:
+		var kind := int(plan.unit)
+		var footprint := _nav.building_footprint(kind, _nav.anchor_of(cell.x, cell.y), float(battle.map_data.units[str(kind)].w))
+		for worker in crew:
+			if worker.state == "move" and not worker.path.is_empty() and _dep_spatial_index._unit_cell(worker) in footprint:
+				UnitMotion.set_blocked_n(captain, int(captain.blocked_n) + 1)
+				return
 	if ready and not crew.is_empty() and _build_site_at(_nav.anchor_of(cell.x,cell.y),plan,commanders,captain,crew):
 		return
 	if not ready or crew.is_empty(): _effects.feedback("无法到达建造地点或已无工人")

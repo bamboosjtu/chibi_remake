@@ -130,10 +130,11 @@ func _order_gather(target_obj: Dictionary, actors = null, owner := -1) -> int:
 		return 0
 	var count := 0
 	var reserved := {}
+	var team_sites := {}
 	for worker in _selected_workers(actors, owner):
 		if not worker.alive or worker.die_t >= 0.0 or not _dep_technology._is_harvester_unit(worker): continue
 		var choice: Dictionary = _harvest_interaction_choice(worker, target_obj, reserved)
-		if choice.is_empty():
+		if choice.is_empty() and int(target_obj.unit) not in [24,25]:
 			# Explicitly clicking a dense field orders its reachable edge, even when
 			# the crew is still far away. Automatic retargeting keeps its vision limit.
 			var alternate := _clicked_harvest_patch(target_obj, worker, reserved)
@@ -145,7 +146,22 @@ func _order_gather(target_obj: Dictionary, actors = null, owner := -1) -> int:
 		var path: Array = choice.path
 		reserved[_nav.cell_of_px(path[path.size() - 1].x, path[path.size() - 1].y)] = true
 		_begin_gather(worker, obj, path)
+		var officer := int(worker.get("group_officer", -1))
+		if officer >= 0 and not obj.get("decor",false) and not team_sites.has(officer):
+			team_sites[officer] = obj
 		count += 1
+	# For a building, assigned workers have priority on the available edges.
+	# An officer only joins when the order includes them and a worker can reach it.
+	var selected: Array = battle.selected if actors == null else actors
+	for leader in selected:
+		var index := int(leader.get("officer", {}).get("index", -1))
+		if not team_sites.has(index) or int(leader.owner) != owner: continue
+		if not leader.alive or leader.die_t >= 0.0 or leader.get("attached",false): continue
+		var choice := _harvest_interaction_choice(leader, team_sites[index], reserved)
+		if choice.is_empty(): continue
+		var end: Vector2 = choice.path.back()
+		reserved[_nav.cell_of_px(end.x, end.y)] = true
+		_begin_gather(leader, choice.object, choice.path)
 	_effects.feedback("已派出 %d 名工人采集" % count if count > 0 else "无法到达该资源点")
 	return count
 

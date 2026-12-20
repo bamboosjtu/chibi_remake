@@ -23,12 +23,17 @@ func _init(h: Object) -> void:
 	_dep_movement = h.movement
 
 func next_target(worker: Dictionary, previous: Dictionary) -> bool:
+	if not worker.get("officer", {}).is_empty():
+		if int(previous.get("unit",-1)) in [24,25] and worker.state == "gather":
+			preload("res://simulation/commands/command_state.gd").set_hold(worker, true)
+		worker.state = "idle"; UnitPath.set_points(worker, []); worker.gather_obj = null
+		return false
 	# 身上有货：任何“找下一个采集点”的路径都必须先回运，不能把货卡在 idle。
 	if float(worker.get("carry", 0.0)) > 0.0:
 		worker.state = "deliver"; UnitPath.set_points(worker, []); UnitPath.reset_cursor(worker); worker.gather_obj = previous
 		return true
-	# 敌方粮仓抽空后不自动改抢另一个粮仓；用户的自动转采只覆盖有限资源点。
-	if int(previous.get("unit",-1)) in [10,11]:
+	# A house is an individual collection order. Exhausting one never orders a raid on its neighbours.
+	if int(previous.get("unit",-1)) in [10,11,24,25]:
 		worker.state = "idle"; UnitPath.set_points(worker, []); worker.gather_obj = null
 		return false
 	var kind: String = _dep_harvest_orders._yield_of(int(previous.get("unit", -1)))
@@ -47,6 +52,10 @@ func next_target(worker: Dictionary, previous: Dictionary) -> bool:
 	return true
 
 func resume_after_deposit(worker: Dictionary, previous: Dictionary) -> bool:
+	if not worker.get("officer", {}).is_empty():
+		var team: Array = _dep_harvest_orders._selected_workers([worker], int(worker.owner))
+		if not team.any(func(member): return member.state in ["gather","deliver"] and is_same(member.gather_obj, previous)):
+			return next_target(worker, previous)
 	if bool(previous.get("alive", false)) and float(previous.get("die_t", -1)) < 0.0:
 		# Keep the assigned source and resolve its approach in the gather state.
 		_dep_harvest_orders._begin_gather(worker, previous, [])
@@ -64,8 +73,12 @@ func extract(worker: Dictionary, target: Dictionary) -> void:
 	var stock := float(target.get("stock", 0))
 	if granary: stock = float(_economy.balance(int(target.owner)).food)
 	var amount := minf(float(rule.extractAmount), maxf(0, stock))
+	# CB 421A97: an officer completes the gathering period but takes no stock.
+	# A positive source at that instant triggers a separate visit to the depot.
 	if amount > 0:
-		if granary:
+		if not worker.get("officer", {}).is_empty():
+			amount = 0.0
+		elif granary:
 			var pool: Dictionary = _economy.balance(int(target.owner))
 			pool.food = stock - amount
 			_economy.write(int(target.owner), pool)
@@ -78,7 +91,7 @@ func extract(worker: Dictionary, target: Dictionary) -> void:
 		elif target.die_t < 0:
 			UnitLifecycle.set_hp(target, 0.0)
 			_dep_combat._kill(target, {})
-	if amount <= 0:
+	if stock <= 0:
 		# 目标已空但工人身上还有货：必须先回运，不能原地转 idle 把货扣在手里。
 		if float(worker.get("carry", 0.0)) > 0.0:
 			worker.state = "deliver"; UnitPath.set_points(worker, []); UnitPath.reset_cursor(worker)
@@ -140,7 +153,12 @@ func step_deliver(u: Dictionary, delta: float) -> bool:
 				if not u.path.is_empty(): break
 		if u.path.is_empty():
 			if deposits.is_empty():
-				u.state = "idle"; _effects.feedback("没有可到达的卸货建筑，工人保留携带资源")
+				u.state = "idle"
+				if not u.get("officer", {}).is_empty():
+					u.carry_kind = ""
+					u.gather_obj = null
+				else:
+					_effects.feedback("没有可到达的卸货建筑，工人保留携带资源")
 			else:
 				UnitMotion.set_repath(u, ROUTE_RETRY_SECONDS)
 		else: _dep_movement._follow(u, delta)

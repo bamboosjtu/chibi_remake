@@ -2,6 +2,12 @@
   "description": "On-demand architecture, gameplay, media, rendering and performance regressions.",
   "tests": [
     {
+      "script": "test_first_battle_orders",
+      "markers": ["FIRST COLLECTION PASS", "FIRST FOUNDATION PASS"],
+      "args": ["--noview"],
+      "timeout": 120
+    },
+    {
       "script": "test_ability_menus",
       "markers": [
         "ABILITY MENUS PASS"

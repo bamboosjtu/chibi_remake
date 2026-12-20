@@ -133,6 +133,15 @@ func _replan_blocked_destination(u: Dictionary, dest_px: Vector2) -> bool:
 	var unit_id := int(u.get("unit", -1))
 	if state == "move":
 		var dest_cell := _nav.cell_of_px(dest_px.x, dest_px.y)
+		# A crew member can cross its own building anchor while walking to the edge.
+		# A normal move can choose a nearby cell, but a foundation needs this exact one.
+		if u.has("planned_build") and int(u.get("blocked_n", 0)) < Config.SIM_HZ:
+			var plan: Dictionary = u.planned_build
+			if Vector2i(int(plan.a), int(plan.b)) == dest_cell:
+				var crossing: Dictionary = _dep_spatial_index._cell_unit(dest_cell, uid, layer)
+				if int(crossing.get("build_leader", -1)) == uid and crossing.state == "move" and not crossing.path.is_empty():
+					u["blocked_n"] = int(u.get("blocked_n", 0)) + 1
+					return false
 		var cursor := int(u.get("blocked_cursor", 0))
 		var candidate := 0
 		var queries := 0
