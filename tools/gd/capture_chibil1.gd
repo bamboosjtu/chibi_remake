@@ -11,6 +11,7 @@ func run() -> void:
 			root.size = Vector2i(int(parts[0]), int(parts[1]))
 	var battle: Node2D = load("res://main.tscn").instantiate()
 	surface.add_child(battle)
+	if battle.map_id == "chibil1": battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	battle.set_process(false); battle.cli_mode = true
 	await process_frame
 	await process_frame
@@ -69,6 +70,8 @@ func run() -> void:
 		var hero: Dictionary = battle.selected[0]
 		assert(battle.world.entity_factory._spawn_unit(14,battle.player_owner,hero.ax+100,hero.ay,true))
 		battle.gold=10000;battle.wood=10000;battle.stone=10000
+		battle.scenario_sides[0].init[1]=2
+		assert(battle.world.entity_factory._spawn_unit(4,battle.player_owner,hero.ax-200,hero.ay,true))
 		battle.selected=[battle.units.back()]
 		assert(battle.world.technology._start_tech(3))
 		for tick in range(100): battle.world.technology._process_tech(battle.SIM_DT)

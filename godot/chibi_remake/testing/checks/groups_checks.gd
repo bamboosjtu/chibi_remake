@@ -1,4 +1,5 @@
 extends "res://testing/checks/checks_base.gd"
+const UnitRoles = preload("res://simulation/definitions/unit_roles.gd")
 
 func _selftest_ctrlgroup() -> void:
 	var tgt: Dictionary = {}
@@ -21,7 +22,7 @@ func _selftest_ctrlgroup() -> void:
 		return
 	var opt: Dictionary = avail[0]
 	var idx: int = int(opt.get("index", -1))
-	var hero_type: int = int(opt.get("heroType", -1))
+	var hero_type: int = 52 if UnitRoles.is_naval(type_before) else int(opt.get("heroType", -1))
 	var before = avail.size()
 	host.selected.clear()
 	host.selected.append(tgt)
@@ -44,7 +45,7 @@ func _selftest_ctrlgroup() -> void:
 		str(int(commander.get("uid", -1))), float(commander.get("hp", 0)),
 		uid0, int(member.get("group_officer", -1)), before, after])
 	suite._check(not commander.is_empty(), "组建后生成将本体单位（原版 CTRL_GROUP_Create）")
-	suite._check(int(commander.get("unit", -1)) == hero_type, "将本体兵种 = 武将 heroType（文/步/弓/骑将）")
+	suite._check(int(commander.get("unit", -1)) == hero_type, "水军组建旗舰，陆军按武将兵种生成本体")
 	suite._check(is_equal_approx(float(commander.get("hp", 0)), float(opt.get("hp", 0))), "将本体 HP 取自武将 HP")
 	suite._check(not member.is_empty() and int(member.get("group_officer", -1)) == idx, "原部队成为该将的下属成员（group_officer）")
 	suite._check(after == before - 1, "组建后可用武将 -1（占用唯一）")

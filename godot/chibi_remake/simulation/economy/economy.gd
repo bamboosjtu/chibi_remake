@@ -56,13 +56,16 @@ func deposit(worker: Dictionary) -> bool:
 	if not nearby: return false
 	var owner := int(worker.owner)
 	var res := balance(owner)
-	if kind == "food" and float(res.food) + amount > _dep_harvest_orders._food_capacity(owner):
+	if kind == "food" and float(res.food) + amount >= _dep_harvest_orders._food_capacity(owner):
 		if owner == _state.player_owner: _effects.feedback("粮食已满（容量 %d），工人保留携带资源" % _dep_harvest_orders._food_capacity(owner))
 		return false
 	res[kind] = float(res[kind]) + amount
 	write(owner, res)
 	worker.carry = 0.0; worker.carry_kind = ""; worker.gather_t = 0.0
-	_dep_officer_teams._grant_officer_exp(worker,1)
+	# CB.EXE 421BB9: the class-10 deposit returns before the separate
+	# officer experience branch. Four worker loads of 700 gold give Xu Shu 0.
+	if int(worker.unit) != 30:
+		_dep_officer_teams._grant_officer_exp(worker,1)
 	return true
 
 func player_resources() -> Dictionary:

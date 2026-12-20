@@ -13,7 +13,7 @@ func run() -> void:
 	var game: Node = root.get_node("Game")
 	var config: Dictionary = preload("res://simulation/definitions/rule_catalog.gd").get_catalog("balance.json")
 	assert(config.is_read_only() and Balance.harvest().is_read_only() and Contract.balance(config))
-	assert(Identity.current() == "f479fd7967955c4d38a7cb4300100e8d508e7bdbb33214c0d8c187abcd8a006d")
+	assert(Identity.current() == "40a97f1fd31849ba14406f837439bee7cf2dc0ead5ae06376fa2ce8779a8acdd")
 	var altered := config.duplicate(true)
 	altered.harvest.periodTicks = int(altered.harvest.periodTicks) + 1
 	assert(Contract.balance(altered) and Identity.rule_projection("balance.json", altered).has("harvest"))
@@ -39,7 +39,7 @@ func _play(game: Node, speed: int, ticks_per_frame: float) -> Array:
 	targets.sort_custom(func(a, b): return origin.distance_squared_to(Vector2(a.ax, a.ay)) < origin.distance_squared_to(Vector2(b.ax, b.ay)))
 	var target: Dictionary = targets[0]
 	var point := Vector2(target.ax, float(target.ay) - 30)
-	battle.selected = [battle.selected[0]]
+	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	var commander_uid := int(battle.selected[0].uid)
 	var results := []
 	battle.player_commands.command_finished.connect(func(command, result): results.append([int(command.tick), result]))

@@ -73,5 +73,6 @@ func _reset_scene(live: Node2D, cross_map: bool) -> void:
 	live.visibility.set_full_reveal(live.cheat_reveal)
 	live.cheat_controller._set_cheat_input(false)
 	if cross_map:
+		if live.scene.bgm != null: live.scene.bgm.play_chapter(live.state.scenario_mission)
 		live.scene.sec_visible.clear()
 		for unit in live.state.units: live.scene.sec_visible[int(unit.owner)] = true

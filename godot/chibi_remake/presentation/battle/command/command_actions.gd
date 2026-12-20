@@ -14,6 +14,10 @@ func _act_build(idx: int) -> void:
 	var bts: Array = _ui.host.queries.commands.build_options()
 	if idx < 0 or idx >= bts.size():
 		return
+	if not _dep_selection_info._can_afford(bts[idx]):
+		_ui.host.actions.feedback("资源不够，无法建造")
+		_dep_command_art._close_art_sub()
+		return
 	_ui.host.actions.begin_target("build", int(bts[idx].unit))
 	# 已进入"点空地"状态 → 关掉建造清单，回到图标面板（下一步是地图点击）
 	if _ui.host.queries.commands.cmd_pending_kind() == "build":

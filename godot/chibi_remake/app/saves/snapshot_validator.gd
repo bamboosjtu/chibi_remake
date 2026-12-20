@@ -167,6 +167,7 @@ func _valid_technology(simulation: Dictionary, ids: Dictionary, arr: Array, prod
 	if not Semantics.valid_tasks(simulation): return false
 	# 科技树：player_tech 的每个值必须是数字。
 	if not TechnologyState.valid(simulation.get("playerTech", {})): return false
+	if not preload("res://simulation/technology/research_sites.gd").valid(simulation.get("researchSites",{}),ids,battle.player_owner,simulation.get("tick")):return false
 	var army_tech = simulation.get("armyTech", {})
 	if not army_tech is Dictionary: return false
 	for key in army_tech:
@@ -212,7 +213,10 @@ func _valid_unit_states(d: Dictionary, arr: Array, ids: Dictionary) -> bool:
 			var maximum = st2.get("maxhp", life)
 			var base_max = st2.get("base_maxhp", maximum)
 			var tech_bonus = st2.get("tech_hp_bonus", 0)
-			if not TechnologyState.valid_hp(life, maximum, base_max, tech_bonus): return false
+			var awards:=0
+			if rec2.building and rec2.owner==battle.player_owner and int(rec2.unit) not in [18,19,21]:
+				awards=int(d.simulation.get("researchSites",{}).get("hqCompletions",0))
+			if not TechnologyState.valid_hp(life, maximum, base_max, tech_bonus,awards): return false
 		var last = st2.get("last_attacker_uid",-1)
 		if not (last is int or last is float) or not is_finite(float(last)) or float(last)!=floorf(float(last)) or float(last)<-1 or float(last)>2147483647: return false
 		var team=st2.get("team_kind")

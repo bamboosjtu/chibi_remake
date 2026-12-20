@@ -7,6 +7,26 @@ var textures := {}
 var hotkeys: Array
 var skin := preload("res://presentation/battle/hud/battle_skin.gd").new()
 
+# The painted portraits contain no lettering. The original troop tiers
+# share the face but each has its own count and coloured band.
+func capacity_label(label: Label, count: int, scale: float) -> void:
+	var band := {100:"a47212",200:"205692",500:"266545",1000:"a52c26"}.get(count,"493c30") as String
+	var key := "capacity" + str(count)
+	if not textures.has(key):
+		var style := StyleBoxFlat.new()
+		style.bg_color = Color(band)
+		style.border_color = Color("dca84c")
+		style.border_width_top = 1
+		textures[key] = style
+	label.add_theme_stylebox_override("normal", textures[key])
+	label.add_theme_color_override("font_color",Color("fff7d5"))
+	label.add_theme_color_override("font_shadow_color",Color("27130b"))
+	label.add_theme_font_size_override("font_size",maxi(7,roundi(8.0*scale)))
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.text = "%d人" % count
+	label.show()
+
 func work_icon(row: Dictionary) -> Texture2D:
 	var resource := str(row.get("sell", ""))
 	if resource != "": return skin.texture_for("res_" + resource)

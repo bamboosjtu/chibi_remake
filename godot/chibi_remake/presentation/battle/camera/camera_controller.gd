@@ -28,17 +28,19 @@ func setup_camera() -> void:
 		surface.add_child(_ui.cam)
 		_ui.cam.make_current()
 	_ui.cam.position = _ui.host.queries.map.opening_camera_position()
-	_ui.cam.zoom = Vector2.ONE * _ui.ui_scale
-	var opening_target := battle_rect().position + battle_rect().size * Vector2(0.625, 0.5)
+	_ui.cam.zoom = Vector2.ONE * _default_zoom()
+	var opening_target := battle_rect().get_center()
 	_ui.cam.position -= (opening_target - surface.get_viewport_rect().size * 0.5) / _ui.cam.zoom
 	apply_cli_view()
 	clamp_camera()              # 初始机位也保证在地图内（不变量：相机永远不在地图外）
 
-## 原版不能缩放：这里只把相机回正到界面刻度。
+func _default_zoom() -> float:
+	return HudMetrics.battlefield_zoom(surface.get_viewport_rect().size, surface.get_viewport().get_final_transform().get_scale())
+
 func set_zoom() -> void:
 	if _ui.cam == null:
 		return
-	var v: float = _ui.zoom_override if _ui.zoom_override > 0.0 else _ui.ui_scale
+	var v: float = _ui.zoom_override if _ui.zoom_override > 0.0 else _default_zoom()
 	_ui.cam.zoom = Vector2(v, v)
 	clamp_camera()
 
@@ -57,7 +59,7 @@ func battle_rect() -> Rect2:
 func clamp_camera() -> void:
 	if _ui.cam == null:
 		return
-	var bounds: Vector2 = _ui.host.queries.map.camera_bounds()
+	var bounds: Vector2 = _ui.host.queries.map.camera_scroll_bounds()
 	var mw: float = bounds.x
 	var mh: float = bounds.y
 	if mw <= 0.0 or mh <= 0.0:
@@ -110,12 +112,17 @@ func edge_direction(mouse: Vector2) -> Vector2:
 	var band:=maxf(1.0,_ui.ui_scale)
 	return Vector2((-1 if mouse.x<band else (1 if mouse.x>=size.x-band else 0)),(-1 if mouse.y<band else (1 if mouse.y>=size.y-band else 0)))
 
+func minimap_target(screen_position: Vector2) -> Vector2:
+	var world_size: Vector2 = _ui.host.queries.map.camera_bounds()
+	if world_size.x <= 0 or world_size.y <= 0: return Vector2(-1,-1)
+	var k := minf(_ui.minimap.size.x / world_size.x, _ui.minimap.size.y / world_size.y)
+	if k <= 0: return Vector2(-1,-1)
+	var origin := _ui.minimap.global_position + (_ui.minimap.size - world_size * k) * 0.5
+	return (screen_position - origin) / k
+
 func _minimap_navigate(screen_position: Vector2) -> void:
 	if _ui.cam == null: return
-	var world_size: Vector2 = _ui.host.queries.map.camera_bounds()
-	var k := minf(_ui.minimap.size.x / world_size.x, _ui.minimap.size.y / world_size.y)
-	var origin := _ui.minimap.global_position + (_ui.minimap.size - world_size * k) * 0.5
-	var target := (screen_position - origin) / k
+	var target := minimap_target(screen_position)
 	# 把点击位置放在战场中心，而非被 HUD 遮住的整窗中心。
 	_ui.cam.position = target - (battle_rect().get_center() - surface.get_viewport_rect().size * 0.5) / _ui.cam.zoom
 	clamp_camera()

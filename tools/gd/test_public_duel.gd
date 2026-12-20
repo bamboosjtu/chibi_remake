@@ -3,6 +3,7 @@ func _initialize() -> void:run.call_deferred()
 func run() -> void:
 	root.get_node("Game").current_map="chibil1"
 	var b:Node=load("res://main.tscn").instantiate();root.add_child(b);b.set_process(false);b.cli_mode=true;b.ai=null
+	b.selected = [b.world.command_groups.control_group_leader(1)]
 	var a:Dictionary=b.selected[0]
 	var e:Dictionary=b.units.filter(func(u):return u.owner!=b.player_owner and not u.get("officer",{}).is_empty())[0]
 	a.officer.might=100;a.officer.level=9;a.officer.tier=1;a.vision=20

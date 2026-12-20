@@ -112,8 +112,16 @@ func _process(_delta:float) -> void:
 		if not ending_caption.is_empty() and ((not segments.is_empty() and segment_index>0) or (segments.is_empty() and ending_at>=0 and player.stream_position>=ending_at)):
 			caption.text=ending_caption;caption.show()
 		return
-	if not host.has_method("is_battle_context") or get_tree().paused or cursor>=host.queries.status.event_count():return
-	var entry:Dictionary=events.get(str(int(host.queries.status.task_event_id(cursor))),{})
-	cursor+=1
-	if entry.has("video") and FileAccess.file_exists(entry.video):play_media(str(entry.video))
-	elif entry.has("text"):text.text=str(entry.text)
+	if not get_tree().paused: play_pending_event()
+
+## The final task event may share a tick with victory. A completion pause
+## blocks the normal frame pump, so allow that owner to drain queued clips.
+func play_pending_event() -> bool:
+	if active: return true
+	if not host.has_method("is_battle_context"): return false
+	while cursor < host.queries.status.event_count():
+		var entry: Dictionary = events.get(str(host.queries.status.task_event_id(cursor)), {})
+		cursor += 1
+		if entry.has("video") and play_media(str(entry.video)): return true
+		if entry.has("text"): text.text = str(entry.text)
+	return false

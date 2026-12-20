@@ -1,0 +1,337 @@
+{
+  "schemaVersion": 1,
+  "generator": "image_gen",
+  "assets": [
+    {
+      "id": "b06",
+      "title": "骑兵所",
+      "path": "godot/chibi_remake/art/full/buildings/006-complete-v2.png",
+      "dimensions": [
+        1408,
+        1117
+      ],
+      "sha256": "23aacfa89dd41134537dcc2de5cad36e23aa8efdf92147a347ed1103a9ad195c",
+      "layout": {
+        "replacesFrame": 0,
+        "retains": "006-atlas-v1.png"
+      },
+      "references": [
+        "godot/chibi_remake/art/full/buildings/006-atlas-v1.png",
+        "research/40-buildings/assets/building_06_frames.png"
+      ],
+      "prompt": "Game-ready transparent PNG sprite, single finished Late-Han Chinese cavalry barracks stable building, high definition, fully painted. Use the LEFT completed sprite of the first image as the master for exact isometric angle, architectural design, composition, lighting and high detail. Reference 2 top sprite is the original color and silhouette guide. Repaint only the complete structure. Do not include either reference's second construction frame or anything else anywhere. This is a SINGLE sprite, one isolated object. Transparent background, no environmental cast shadow, no extra scenery, no type, no border, no second view. Use the game painting style, warm hand-painted highlights, dark crisp ink edges, fine wood and tile detail of reference 1, carefully fitted sprites, isometric seen from above; preserve the angle and everything that already works in the user's redraw. No modern equipment. No characters or horses in the scene.\nImportant correction: The broad pitched roof MUST be dark REDDISH BROWN weathered terracotta shingles as in the original top sprite of reference 2. Keep the honey-ochre ridge beam and little framed attic dormer, red brown glazed tiles in neat longitudinal rows with a soft warm sheen. Do not use a yellow or gold roof. Keep the horizontal ridge aligned from upper-left to lower-right as now, and both dark open entrances in precisely their current places with wooden ramp at front right. Ivory-beige earthen walls, rough timber wainscoting, two low red-purple brick enclosure wall sections with a break at the front, a small gray stone horse trough at the front, one ivory small military banner on the RIGHT with a charcoal circular animal seal, compact grassy ground patch. Match the completed building on the LEFT, including the relative size of the building to the ground patch, 1.26:1 aspect (a little wider than tall), small yard open to viewer, like reference. No bright blue, bright yellow, golden tiles or lettering.\nSingle generous slightly landscape aspect sprite with the entire footprint and tips comfortably inside the canvas, centered with a small uniform safety margin. Fill at least 90% of the canvas, no clipping or cut-off edges, only fully transparent pixels outside the silhouette. Minimum resolution of the detailed building itself 1050x900. Do not re-interpret the architecture or add unnecessary embellishments. No loose pixels, second building, shadow halo or black background."
+    },
+    {
+      "id": "b12",
+      "title": "步兵所",
+      "path": "godot/chibi_remake/art/full/buildings/012-complete-v2.png",
+      "dimensions": [
+        1333,
+        1180
+      ],
+      "sha256": "dc9a49aa4febe933c18adc58e3ae9bf09e724dc3b77eda8c4dc353769ebe02a4",
+      "layout": {
+        "replacesFrame": 0,
+        "retains": "012-atlas-v1.png"
+      },
+      "references": [
+        "godot/chibi_remake/art/full/buildings/012-atlas-v1.png",
+        "research/40-buildings/assets/building_12_frames.png"
+      ],
+      "prompt": "Game-ready transparent PNG sprite, single finished Late-Han Chinese foot infantry barracks with a separate watchtower building, high definition, fully painted. Use the LEFT completed sprite of the first image as the master for exact isometric angle, architectural design, composition, lighting and high detail. Reference 2 top sprite is the original color and silhouette guide. Repaint only the complete structure. Do not include either reference's second construction frame or anything else anywhere. This is a SINGLE sprite, one isolated object. Transparent background, no environmental cast shadow, no extra scenery, no type, no border, no second view. Use the game painting style, warm hand-painted highlights, dark crisp ink edges, fine wood and tile detail of reference 1, carefully fitted sprites, isometric seen from above; preserve the angle and everything that already works in the user's redraw. No modern equipment. No characters or horses in the scene.\nImportant correction: the large main roof MUST be soft chestnut and muted oxblood RED-BROWN tile panels bordered by straw-gold ridge and ribs, as in the small old icon at top of reference 2. Tuscan brick-purple and dark carmine hand painted roof tiles, thin bands of warm straw gold trim separating three large tile panels on the sloping plane. The roof of the small foreground lookout tower remains golden YELLOW tiling as in reference 1. Retain the exact white plaster and dark post walls, narrow square windows, little watchtower of unpainted timbers directly at the front, short RED brick battlements to either side on grey foundation, yard in packed dark soil and cobblestones. The small yellow-orange military STANDARD on the RIGHT must keep the same very clear pure bright CYAN BLUE dragon crest and blue pole, so our game renderer can recolor them. No other cyan areas. Keep the building width:height near 1.13:1.\nSingle generous almost square aspect sprite with the entire footprint and tips comfortably inside the canvas, centered with a small uniform safety margin. Fill at least 90% of the canvas, no clipping or cut-off edges, only fully transparent pixels outside the silhouette. Minimum resolution of the detailed building itself 1050x900. Do not re-interpret the architecture or add unnecessary embellishments. No loose pixels, second building, shadow halo or black background."
+    },
+    {
+      "id": "u27",
+      "title": "男平民",
+      "path": "godot/chibi_remake/art/full/units/027/civilian-v2.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "7baacfb58b3593382e16c13f46bc08d8d084707c3ca4fe5d01939ba64a242be5",
+      "layout": {
+        "grid": [
+          4,
+          6
+        ],
+        "activeFrames": 37,
+        "mirror": [
+          5,
+          6,
+          7
+        ],
+        "preserves": [
+          "page-00-v1.png",
+          "page-01-v1.png"
+        ]
+      },
+      "references": [
+        "research/20-units/assets/unit_27_atlas.png",
+        "godot/chibi_remake/art/full/units/027/page-00-v1.png"
+      ],
+      "prompt": "A finished high-resolution full-body isometric computer RTS game sprite sheet for the Chinese Three Kingdoms. Use source image 1 as the old in-game subject and direction reference, image 2 EXCLUSIVELY for level of painted detail and quality of shading. Repaint as one distinct consistent adult male unarmed Chinese civilian refugee in his forties, sturdy, modest and unarmored. IMPORTANT match first reference clothing: loose dusty muted plum-brown long-sleeved linen front-wrap robe that reaches the knee, a darker brown simple cloth belt, dark brown trouser legs and dark boots below, small black topknot with plain brown tie, some black beard and kind worried face. His chest and arms are fully clothed. NOT a fighter, not muscular, no exposed torso, no bright blue clothes. No weapon, no armor, no extra character, no floor rectangle and no props. Ground shadows absent. Warm daylight from upper left, rich intricate painted cloth folds and crisp 1-2 px dark contours like the second reference. Hand-painted game art, not a 3D render or retro pixel art. Entirely transparent background PNG with crisp alpha.\nEXACT GRID contract: Portrait 2:3 aspect ratio. FOUR identical-width columns by SIX identical-height rows. Exactly 24 fully separated small sprites in 24 invisible SQUARE cells of a 4 by 6 grid. Four across, six down. Full body, centered and same scale in every cell, showing head and BOTH FEET of every pose. Leave a clear transparent band of at least 10 percent all around each sprite. Absolutely no grid lines, frame, separators, annotations, lettering, numbers or marks. Four different keyframes repeated in order left-to-right for EACH ROW: contact left foot, passing, contact right foot, passing with opposite arm forward. A believable relaxed walking cycle with alternating arms and bent knees, no twisting or falling in the first five rows. The headings below apply to the entire row. Same identical overhead isometric 30 degree viewing angle, fixed camera, feet at same height in each cell.\nRow 1: four walking frames NORTH facing directly AWAY from camera. We see only back of head, back of the dusty brown robe and heels in every pose. No faces visible.\nRow 2: four walking frames NORTHEAST diagonally away to the upper RIGHT. Only the back and the RIGHT shoulder and a little side profile are visible. Body and feet point to upper right.\nRow 3: four walking frames EAST in true RIGHT-facing profile, looking toward the right edge. The nose points right. \nRow 4: four walking frames SOUTHEAST toward viewer and the lower RIGHT, 3/4 front view of face and torso, nose angled right.\nRow 5: four walking frames SOUTH facing the viewer straight forward, centered front view of face and torso in all four cells.\nRow 6: four poses of the same person stumbling and fainting, non-graphic, no wounds. Left to right: leaning back startled, slumping to knees, crouched down with hands bracing, then lying on the ground on their side. Keep each within its own cell.\nHighly legible classical historic illustrated art. Do NOT include anything except this one recurring character. No cropped feet or hair. Exactly 4 columns x 6 rows. All 24 cutouts on fully transparent alpha."
+    },
+    {
+      "id": "u28",
+      "title": "女平民",
+      "path": "godot/chibi_remake/art/full/units/028/civilian-v2.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "a66c5efc415c7d2c1bb24863d29f624ed4463bfaece1010ef4f59e6881445b99",
+      "layout": {
+        "grid": [
+          4,
+          6
+        ],
+        "activeFrames": 37,
+        "mirror": [
+          5,
+          6,
+          7
+        ],
+        "preserves": [
+          "page-00-v1.png",
+          "page-01-v1.png"
+        ]
+      },
+      "references": [
+        "research/20-units/assets/unit_28_atlas.png",
+        "godot/chibi_remake/art/full/units/028/page-00-v1.png",
+        "godot/chibi_remake/art/full/units/027/civilian-v2.png"
+      ],
+      "prompt": "A finished high-resolution full-body isometric computer RTS game sprite sheet for the Chinese Three Kingdoms. Use source image 1 as the old in-game subject and direction reference, image 2 EXCLUSIVELY for level of painted detail and quality of shading. Repaint as one distinct consistent adult female refugee in an EMERALD GREEN long tunic, muted golden tan skirt and dark rust shoes. Soft white crossed collar and cuffs, red-brown cloth belt; black hair tied into a high single bun held with a red string. Keep the thoughtful, worried expression and lifted natural eyebrows of a woman in her late thirties. Realistic adult proportions in the style of a traditionally hand-illustrated historical game. No weapon, no armor, no extra character, no floor rectangle and no props. Ground shadows absent. Warm daylight from upper left, rich intricate painted cloth folds and crisp 1-2 px dark contours like the second reference. Hand-painted game art, not a 3D render or retro pixel art. Entirely transparent background PNG with crisp alpha.\nEXACT GRID contract: Portrait 2:3 aspect ratio. FOUR identical-width columns by SIX identical-height rows. Exactly 24 fully separated small sprites in 24 invisible SQUARE cells of a 4 by 6 grid. Four across, six down. Full body, centered and same scale in every cell, showing head and BOTH FEET of every pose. Leave a clear transparent band of at least 10 percent all around each sprite. Absolutely no grid lines, frame, separators, annotations, lettering, numbers or marks. Four different keyframes repeated in order left-to-right for EACH ROW: contact left foot, passing, contact right foot, passing with opposite arm forward. A believable relaxed walking cycle with alternating arms and bent knees, no twisting or falling in the first five rows. The headings below apply to the entire row. Same identical overhead isometric 30 degree viewing angle, fixed camera, feet at same height in each cell.\nRow 1: four walking frames NORTH facing directly AWAY from camera. We see only back of head, back of the green long tunic and heels in every pose. No faces visible.\nRow 2: four walking frames NORTHEAST diagonally away to the upper RIGHT. Only the back and the RIGHT shoulder and a little side profile are visible. Body and feet point to upper right.\nRow 3: four walking frames EAST in true RIGHT-facing profile, looking toward the right edge. The nose points right. \nRow 4: four walking frames SOUTHEAST toward viewer and the lower RIGHT, 3/4 front view of face and torso, nose angled right.\nRow 5: four walking frames SOUTH facing the viewer straight forward, centered front view of face and torso in all four cells.\nRow 6: four poses of the same person stumbling and fainting, non-graphic, no wounds. Left to right: leaning back startled, slumping to knees, crouched down with hands bracing, then lying on the ground on their side. Keep each within its own cell.\nHighly legible classical historic illustrated art. Do NOT include anything except this one recurring character. No cropped feet or hair. Exactly 4 columns x 6 rows. All 24 cutouts on fully transparent alpha.\nThe third image shows the precise 4-column 6-row sprite layout, headings and motion we need in this game. Follow that grid, cutouts and pose sequence exactly for the new green-clad historical woman. Use her clothing, hair and full silhouette as described. The upper garment must be leaf / emerald GREEN and the trim dark warm yellow, never cyan-blue. All 24 cutouts must be separate on transparent background. No man anywhere, no shadows on the ground."
+    },
+    {
+      "id": "tech",
+      "title": "科技升级",
+      "path": "godot/chibi_remake/art/full/ui/technology-painted-v1.png",
+      "dimensions": [
+        971,
+        1619
+      ],
+      "sha256": "b1d26cde7ee688d4b9378ddf9cd57be77d1c02b9bb2ad0726c589a0d0263a1a9",
+      "layout": {
+        "layout": "3 × 5",
+        "rows": [
+          "126 127 128",
+          "129 130 131",
+          "110 111 112",
+          "148 149 150",
+          "151 152 153"
+        ]
+      },
+      "references": [
+        "research/40-buildings/assets/original_production_sheet.png",
+        "godot/chibi_remake/art/full/ui/cmd-icons-redraw-v3.png"
+      ],
+      "prompt": "Render a finished portrait-format high definition Chinese late Han historical RTS computer game icon atlas. Source sheet A supplies the OLD silhouettes. Sheet B supplies the exact hand-painted red bevel button style. Do not repeat the layouts or captions of the references. Deliver only an atlas with precisely 3 equal columns and 5 equal rows, total 15 distinct SQUARE icons. 3:5 overall canvas. Each square shares the same dimensions and thin, straight, bright lacquer scarlet rectangular outer bevel, dark wine shadow and tiny warm inner gold edge as the second reference. All cells touch exactly, no gaps at all, no exterior margin. Lines aligned all the way through each column and row. One large, easy to read object centered in each square, fills 85 percent. All 15 squares are independent icons viewed close-up with crisp expressive painted game brushwork and strong light to dark shapes matching the style of the second reference, each with its own coloured dark painted background. No pixelation, no vector flat design, no photorealism. Do NOT draw any letters, numbers, Chinese characters, labels, scratches that look like type, or watermarks.\nRow 1 is a three-step zoom into a square yellow-and-red command camp as top left of source A, buttons 126 to 128. From left to right: 1. an isometric front corner of square ochre gold canvas roof command tent, red walls, tiny scarlet flag on a blue-green background. 2. tight isometric view of two overlapping golden command-tent roofs, one white pennant against deep navy. 3. close-up of brightest gold tiered command tent and red entrance on pale grey paving, rusty background. Each is a Han military command tent, NOT a Chinese pagoda.\nRow 2 is a three-step close-up of a different red wooden court with curved yellow Chinese tiled eaves as 129 to 131. From left to right: 1. front-right corner, a single ornate yellow tiled eave and red pillars against forest green. 2. two stacked traditional yellow tiled red temple roofs on mahogany. 3. grand three-tier sweeping golden roof detail red lacquer pillars against dark warm umber sky. No tent roofs in this row.\nRow 3 is three arrow upgrades, as 110 to 112. From left to right: 1. black hammer forging a dull iron arrowhead on a small anvil, dark crimson backdrop. 2. one silver barbed arrowhead pointing lower left with a wooden shaft against warm deep ochre. 3. bright fire-wreathed steel arrowhead pointing lower left with licking orange flame trailing upper right against black.\nRow 4 is three blade upgrades, as 148 to 150. From left to right: 1. heavy grey blacksmith hammer hitting a steel sword on an anvil, rich dark teal backdrop. 2. a shining silver short dao blade pointing left with distinctive curling gold guard, deep rust background. 3. close-up mirror steel four-pointed spear blade with gold center gleam and red tassel, strong cool contrast on navy. Use no arrows in this row.\nRow 5 is three armor upgrades as 151 to 153. From left to right: 1. Close-up RED leather lamellar armor and one round black clasp against deep red. 2. Contoured STEEL breastplate of gray plates bound by a large blue-green silk knot against dark teal. 3. Bright clear GOLDEN engraved lion head pauldron armor on dark red leather cape. Armor only, no human faces anywhere in the sheet.\nDo not add or omit a row. The image must be exactly the 15 icons, 3 across by 5 down, top-left to lower-right, edge to edge, no caption whatsoever."
+    },
+    {
+      "id": "fleet",
+      "title": "舰船与车兵",
+      "path": "godot/chibi_remake/art/full/ui/fleet-painted-v1.png",
+      "dimensions": [
+        1983,
+        793
+      ],
+      "sha256": "f04c524f2b4eb7b7677cf5caf079fa08c801ff77f8ed9ef19628bdddd7f9b322",
+      "layout": {
+        "layout": "5 × 2",
+        "rows": [
+          "138 139 140 144 145",
+          "141 142 143 146 147"
+        ]
+      },
+      "references": [
+        "research/40-buildings/assets/original_production_sheet.png",
+        "godot/chibi_remake/art/full/ui/technology-painted-v1.png",
+        "godot/chibi_remake/art/full/ui/recruitment-painted-v2.png"
+      ],
+      "prompt": "Make ONE production-ready landscape 5:2 atlas of TEN square game buttons for a Han-era Chinese RTS naval dockyard and catapult workshop. Exactly five equal square columns across, exactly two equal rows, ten squares in total filling the entire canvas, edge to edge. The first attached sheet provides the OLD low-res design, silhouettes of icons 138 to 147 on the bottom two rows. The second reference is the painted HD style and exact button framing to match, including narrow rectangular bright vermilion and dark-red bevels with tiny gold inside glow and smoky colored backgrounds. The third reference is only the art direction of a soldier portrait. Do not reproduce their layouts. Give each of the ten icons its own red frame touching its neighbors, no gaps or margins anywhere. Full opaque canvas. No letters, no numbers, no captions, no watermark. The vivid brushwork should be crisp and highly detailed, a hand-illustrated classic game, easy to identify at small scale, no retro pixelation, no modern equipment.\nTop row, five icons from left to right.\n1. Fast light ancient Chinese patrol boat, seen in isometric view with the low flat red lacquer open bow at lower left and the raised dark brown square canopy at upper right, no sail, dark blue water. Fast boat from 138.\n2. Large heavy Chinese decked warship, broad gold-trim red hull, multi-tier dark brown tower cabin and one very bright white square battened sail, dark navy water. Points toward lower left. Match 139.\n3. Short fat ancient Chinese transport boat, unmistakable greyish arched half-barrel roof protecting cargo, warm curved ochre hull with a red band, ONE small white sail, blue water, bow curves up at lower left. Match 140.\n4. Two or three Chinese heavy warships with squared white sails moored side-by-side bound by metal chains across a wooden gangway, seen from above, red gold hulls on navy water. Match 144.\n5. A single close portrait of a handsome stern adult Chinese catapult crewman in bronze-grey conical steel cap helmet with silver cheek guards and neat black moustache against dark red, 3/4 view facing left. Head should fill this last square. Match icon 145 and portrait style of third ref. No lettering.\nBottom row, five icons from left to right.\n1. Upright navy command banner over a low red-brown fast ship in front of a dramatic orange sunset at sea, rowers' dark crossed oars, gold rim. Match 141.\n2. Very tight three-quarter close-up of a planked brown warship prow with a huge curved silvery metal armored ram, against red painted background. Match 142.\n3. A Han warship side and GRACEFUL rising gold dragon prow clad in overlapping embossed bright brass plate armor, red and black shield on hull against rich blue water. Match 143.\n4. Traditional Chinese wooden stone-throwing catapult, full wheeled body with gold fittings, long bright metal-tipped lever sweeping from lower right to upper left tossing ONE small dark stone into upper center, distinctly BURGUNDY red background, readable silhouette, match 146.\n5. Same wooden throwing machine as last panel, more ornate, shooting a blazing ORANGE FIREBALL with bright sparks into upper center on a rich PURPLE background, match 147.\nNo medieval European galleons. No text anywhere. Keep each ship, tool or portrait a separate uncluttered large shape inside its own full red square frame. All 5 x 2 rectangles aligned precisely, one even grid."
+    },
+    {
+      "id": "recruitment",
+      "title": "招募头像",
+      "path": "godot/chibi_remake/art/full/ui/recruitment-painted-v2.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "5385815b10754ba7a1ac1be43e24d423275fcbbe4e214597cc9a3e13233390dc",
+      "layout": {
+        "mapping": [
+          "worker",
+          "cavalry",
+          "infantry",
+          "archer"
+        ]
+      },
+      "references": [
+        "godot/chibi_remake/art/full/ui/recruitment-portraits-v1.png",
+        "research/40-buildings/assets/original_production_sheet.png",
+        "godot/chibi_remake/art/full/ui/cmd-icons-redraw-v3.png"
+      ],
+      "prompt": "Create a finished square ultra high resolution 2-by-2 game icon atlas of FOUR DIFFERENT hand-painted portrait icons for the supplied Chinese Three Kingdoms HD real-time strategy game. Image 1 is the supplied small reference for poses, colors and face types. Image 2 is the original recruitment sheet. Image 3 is the style guide of the user's existing HD painted action icons. Paint them anew in a polished illustrated, richly shaded and highly legible historical PC strategy style to match Image 3. Deliver exactly four FULL-BLEED squares, each one half of canvas width and height. Perfectly straight central splits at 50% horizontal and vertical; no gutters, NO UI borders or lines, NO letters, NO numbers, absolutely NO text, NO colored bars, no captions, no mockup. Renderer will add the precise borders and count labels later. Faces clearly lit, dramatic rich colors, readable at 90 pixels, adult Chinese men. Top left: muscular worker based on the first cell of Image 1, dark red tied headband, sleeveless ochre outfit, bronze-tan broad face looking determined back over one shoulder towards left, strong brow and powerful shoulder, mottled deep jade forest green background. Top right: veteran cavalry soldier based on cell 2 of image 1, frontal stoic Chinese man with black moustache, dark steel cavalry helmet with burnished gold brow and steel cheek guards, inky navy background. Bottom left: infantry fighter matching the RIGHTMOST top cell of Image 1, strict right-facing profile, purple wrapped cloth headgear, steel grey lamellar shoulder plates, warm face, behind him a dark warm red backdrop. Bottom right: archer like the bottom-left in image 1, angled slightly left toward viewer, scarlet cloth tied around hair and neck, arched brows, hint of warm wooden bow at right, indigo stormy background. Each face is beautifully crafted individually and fills the square with no cutting through eyes or chin and enough air at the top, lower 15% occupied by shoulders only. No pixelation. Use bold painted highlights and fine clean detailing, neither oil brush smears nor photorealism, no anime proportions."
+    },
+    {
+      "id": "pike",
+      "title": "长枪兵待机",
+      "path": "godot/chibi_remake/art/full/units/032-idle-v2.png",
+      "dimensions": [
+        1024,
+        1536
+      ],
+      "sha256": "733a6b4db8269c38284439a5cc3cdca491c1b9ec8409d095d76575e8e72112c0",
+      "layout": {
+        "grid": [
+          4,
+          6
+        ],
+        "mode": "stand/march/fall",
+        "sourceUnit": 32
+      },
+      "references": [
+        "research/20-units/assets/unit_32_atlas.png",
+        "godot/chibi_remake/art/full/units/032-atlas-v1.png",
+        "godot/chibi_remake/art/full/units/038/page-00-v2.png",
+        "godot/chibi_remake/art/full/units/027/civilian-v2.png"
+      ],
+      "prompt": "One finished game-ready transparent RGBA sprite sheet with exactly 24 independent full-body isometric PAINTED sprites; grid with 4 columns and 6 rows, portrait 2:3 aspect, no gutter lines or words. It is the marching cycle of ONE CHINESE HAN INFANTRY SPEARMAN per cell. Source 1 is original unit 32 of the game: a basic infantryman with iron spear. Source 2 is the user's older lower resolution painted version of this ONE MAN troop. Source 3 is our excellent HD PAINTING STYLE master; paint exactly ONE of those spearmen in each cell, not the two men. Source 4 provides ONLY the desired 4x6 layout, body headings and walk poses for ONE figure, never its clothing. \nDESIGN: compact adult Han Chinese man, dark small topknot, tightly knotted bright azure-cyan blue headscarf over forehead and ears, vivid cyan blue long coat with sleeves over dark charcoal grey lamellar waist armor and dark brown belt. Bronze buttons on a pair of plain shoulder fastenings, small steel guards on forearms, a dark grey or near-black deep red pair of trousers, dark leather boots. Low-rank enlisted field troop, no robe, no cape, no crown, no large helmet or shoulder armor, no shield or bow. Left or right hand carries one slender wooden spear with a bright silver pointed tip and a tiny blue streamer standing VERTICALLY upright at the side in EVERY stance except in the bottom row. Whole spear always visible. Same strongly built stocky proportions of the fighting men in reference 3, about 4 heads tall, strong easy-to-read silhouette, beautiful high-contrast hand-painted RTS style, rich fine shading, saturated clean cyan on the garments only which will be recolored by a shader. Soft upper left light, dark reinforced outlines, clear sharp facial features, no blurry old pixels.\nCONSISTENT 4 × 6 GRID: Exactly four equal-width columns by six equal-height rows of invisible square cells. EVERY sprite and FULL weapon tip must lie completely inside its own cell with CLEAR TRANSPARENT GAPS, including between rows. Use the same orthographic isometric projection throughout, camera angle down 30 degrees, hand-painted 3D game sprite. Fixed size across all cells. No ground, shadow pool, platform, scenery or background pixels, only transparent alpha background. First FIVE rows are 4 different motion frames in each direction: contact LEFT foot forward, feet passing beneath body in resting pose, contact RIGHT foot forward, feet passing again. Arms swing, spear always upright on right, preserve same costume from head to feet, firmly grounded boots alternating. Keep exact heading in each row.\nFirst row all four facing NORTH: directly AWAY from camera, only backs visible, feet pointing away.\nSecond row all four facing NORTHEAST: 3/4 BACK view heading to upper right.\nThird row all four facing EAST: strict profile toward the RIGHT edge.\nFourth row all facing SOUTHEAST: 3/4 front view toward lower right.\nFifth row all facing SOUTH: toward the viewer, we see their faces head-on.\nSixth row is a separate non-graphic 4-frame collapse of the same unit with his spear lowered and dropped: startled backwards, going down on one knee, halfway fallen, lying flat on the ground on his side. No gore.\nNo scribbles, no extra limbs or men, absolutely no text, numbers or grid lines. All 24 uniformly spaced cut-outs. Keep a clear margin above spear tips and below the boots of EACH pose."
+    },
+    {
+      "id": "thrust",
+      "title": "长枪兵突刺",
+      "path": "godot/chibi_remake/art/full/units/032-thrust-v2.png",
+      "dimensions": [
+        1122,
+        1402
+      ],
+      "sha256": "b0d8bc14d333576365bb419c71f963189032922b97ca47734eaf58f6a4f49970",
+      "layout": {
+        "grid": [
+          4,
+          5
+        ],
+        "mode": "attack",
+        "sourceUnit": 32
+      },
+      "references": [
+        "godot/chibi_remake/art/full/units/032-idle-v2.png",
+        "research/20-units/assets/unit_32_atlas.png",
+        "godot/chibi_remake/art/full/units/032-atlas-v1.png"
+      ],
+      "prompt": "Make the ATTACK animation atlas for this exact blue-armored spear infantry unit from the first image, to be used on the same Han era historical strategy game battlefield. This MUST be a grid of precisely FOUR columns x FIVE rows, 20 regular isolated sprites, portrait 4:5 canvas. All 20 invisible cells are equal SQUARES, NO overlapping spears or bodies. Center each sprite COMFORTABLY inside its OWN square cell with transparent margins on all four sides. Each soldier may be a little smaller than in the first image because his weapon extends into space. Complete silhouette including both feet and tip of spear in every cell. Match FIRST image for identical appearance, character physique, man with black top knot, small dark beard, azure cyan-blue headband, bright cyan blue jacket, dark iron lamellar body vest, dark reddish trousers, brown boots, long brown shafted spear with silver spearhead and blue ribbon. Rich dramatic brushwork. The second and third images show how the original spear thrust poses look seen from eight angles.\nIMPORTANT CHANGE from first picture: NO MARCHING and no falling. They are STANDING planted and THRUSTING the spear in credible attack movements using BOTH HANDS. A row is ONE ACTION SEQUENCE in ONE FIXED DIRECTION, a forceful forward spear stab. Each column has a different successive thrust gesture: column 1 prepare in combat stance, spear tilted across chest forward. Column 2 lower and cock spear back in two hands with elbows bent. Column 3 full extension: lunge with arms EXTENDED and spear piercing far AHEAD horizontally at chest height. Column 4 recovery, withdrawing weapon toward waist in crouched stance. STRONG silhouettes. Distinct poses. Never hold their spears straight upward. Keep spear tips pointing along the facing direction. Limit the length of spear projection to the cell. No spins or inconsistent rotations.\nFixed orthographic isometric camera from elevated 30-degree view, all seen from above. Exactly 5 horizontal rows, 4 cells across.\nROW 1: north attack, entirely seen FROM BEHIND, his back to viewer. Spear points UP THE IMAGE away from camera, foreshortened.\nROW 2: rear 3/4 view facing northeast, BACK visible and nose points towards the UPPER RIGHT. Spears strike to upper RIGHT.\nROW 3: EAST attack, right-facing strict SIDE profile. Thrust HORIZONTALLY to RIGHT side. Long lunge on third frame. \nROW 4: southeast attack, 3/4 FRONT view. The face and chest toward us at an angle to RIGHT. Spears slant to lower RIGHT. \nROW 5: south attack, facing camera squarely. Stabbing directly toward viewer, foreshortened weapons point DOWN the image. No diagonally left or sideways spears in this final row.\nAll poses depict this SAME one man. No weapons outside their own cell, no enemies, no damage, no blood, no contact effects, no motion streaks. No captions, numbers, lines, backgrounds, panels, ground, cast shadows, drop shadows, outlines around the group or cel grid. True transparent background. A 4 x 5 grid of 20 separate cutout sprites with safe margins. Do not include a sixth row."
+    },
+    {
+      "id": "defeat",
+      "title": "兵败赤壁",
+      "path": "godot/chibi_remake/art/full/backgrounds/picture-3-v1.png",
+      "dimensions": [
+        1672,
+        941
+      ],
+      "sha256": "e4811bdff9ff60cf64274625503308dc030602e8e7a7b62ad6216bfce388d7bd",
+      "layout": {
+        "retains": "PICTURE.LWC frame 3 / FAIL.PAL",
+        "caption": "兵败赤壁",
+        "kind": "defeat"
+      },
+      "references": [
+        "godot/chibi_remake/art/production/references/background-picture-3-source.png"
+      ],
+      "prompt": "Redraw the user's supplied 1997 Chinese real-time strategy game defeat screen as finished high-resolution game art for a faithful HD remaster. Generate a broad WIDESCREEN landscape canvas, strict 16:9 aspect ratio, 2048x1152 or higher if available. Use the attached screenshot as the source of truth for composition, lighting, tonal values, Chinese calligraphic shapes, and historical art style. Extend the existing art laterally to adapt from 4:3 to 16:9, keeping all the ships and the complete four letters in frame. Paint the scene with fresh full-resolution details, cohesive warm dark ochre and burnt umber traditional historical oil and ink illustration, bold fine outlines in firelight, restrained realism, atmospheric copper smoke, a nearly black bulky wooden Eastern Han river war junk silhouetted across the left half with one upright mast rising to the top edge and visible latticework, a smaller broken vessel leaning diagonally toward the middle on the right. Detailed but very dark rippling water, scattered orange flame patches and broken fiery reflections at the low left, a tall thin flame plume descending from the upper right like in the reference and bright fire against yellow-gold water in the lower right. Keep the painterly old-school Chinese strategy game atmosphere, natural subdued contrast, smooth brushwork at the intended resolution. Render exactly one vertical column of four LARGE traditional Chinese brush calligraphy forms, same simplified Chinese as the reference, top to bottom: 兵 then 败 then 赤 then 壁. They must be written EXACTLY '兵败赤壁' in one single vertical line, four well-spaced distinct legible Chinese characters at x=86%, y=10–77%, dark antique bronze ink with a fine bevel, fiery vermilion highlights, subtle pale warm halo as in source. A narrow dark mottled bronze/brown stone strip at the top and bottom only like the reference. No other text, no borders at the sides, no additional objects, no characters/people, no controls, no modern type, no peripheral flags, no watermark. No pixelation, no dither, avoid glossy digital or fantasy style. Deliver full-bleed 16:9 background ready to use."
+    },
+    {
+      "id": "fourman",
+      "title": "四人队背身",
+      "path": "godot/chibi_remake/art/full/units/041/formation-north-v3.png",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "sha256": "940bceb986952a3ea3e899a027ee8bb4fecae7c624b557ecade31072ca663bc2",
+      "layout": {
+        "variant": 41,
+        "retains": "art/full/units/041/page-*-v2.png"
+      },
+      "references": [
+        "godot/chibi_remake/art/full/units/041/page-01-v2.png",
+        "research/20-units/assets/unit_41_atlas.png"
+      ],
+      "prompt": "Create a game-ready transparent PNG sprite atlas for the supplied remaster. The first image is the user's current HD art. Its bottom row shows exactly what these Late-Han spearmen look like FROM BEHIND. The second image is the original source of truth for the proportions, four-man diamond formations and views. Keep the HD art style, fine inked steel edges, shiny cyan royal blue Chinese rounded helmets, stocky short athletic men, powder blue tunic sleeves and hanging blue lower skirts, gunmetal grey dark breastplate, dark leather boots, sharp steel spear heads and small blue tassels, narrow hardwood poles. Exact crisp hand-painted classic Chinese isometric RTS game sprites, matching the first image. Make the following NEW intermediate frames. Transparent RGBA background all around, no shadows on ground, no landscape. Wide canvas in a REGULAR GRID of exactly FOUR equal columns and THREE equal rows. Exactly 12 isolated small SQUADS, each cell containing EXACTLY FOUR spearmen in a diamond, one man high center, two men left and right in middle, one man low center. No central fifth soldier. Keep a gutter of fully clear pixels between every cell. Match size and formation across all 12 sprites. No cropped spear tips or feet. All figures facing AWAY from camera, backs visible, no faces, no chests. Top row: 4 animation phases of the 4-man squad moving straight NORTH toward the very top of the canvas. See all four backs and backs of all four helmets in every frame. Spears held upright, normal alternating walk cycle from left foot forward, passing, right foot forward, passing. Second row: same four phases, now ALL facing NORTHEAST in rear three-quarter view walking toward upper right on screen. Third row: all looking straight up away from the viewer, NORTH, in a four-phase coordinated spear attack, gradually bringing the upright spears forward, ending fully extended up away from the viewer, leaving enough room above their heads. All helmets and entire bodies fully visible in diamond formation across the whole canvas. Each of the 12 clusters has identical scale and stable silhouette. 2D HD painted and shaded game sprites with carefully controlled saturated sky-blue team colors, do not use red. No text, no outline around groups, no numbers, no lines, no watermark."
+    },
+    {
+      "id": "sevenman",
+      "title": "七人队背身",
+      "path": "godot/chibi_remake/art/full/units/043/formation-north-v3.png",
+      "dimensions": [
+        1448,
+        1086
+      ],
+      "sha256": "ec004dfb6f1af8692e58bf86f598fd4d77c08515a001b2ea71cb5922a5b5a1e3",
+      "layout": {
+        "variant": 43,
+        "retains": "art/full/units/043/page-*-v2.png"
+      },
+      "references": [
+        "godot/chibi_remake/art/full/units/043/page-00-v2.png",
+        "godot/chibi_remake/art/full/units/043/page-02-v2.png",
+        "research/20-units/assets/unit_43_icon.png"
+      ],
+      "prompt": "Generate game production art, a single clean transparent 2D sprite sheet for the user's historical RTS. The FIRST image is the user's HD seven-soldier squad sheet. Use it as style and costume reference. SECOND image shows what the backs of the helmets and armor look like. THIRD is the original low-res silhouette: exactly 2+3+2 men in a tighter formation of SEVEN. We need missing NORTH and NORTHEAST back views. Wide landscape 4:3 canvas, RGBA true alpha transparency. Rigid regular layout EXACTLY FOUR columns by THREE rows. Exactly 12 distinct separated animation cells of full SEVEN-MAN squad each. Each cell must show the identical dense phalanx formation of two men in the rear row (top), three men in the middle, two men closest to us in front (bottom), all facing AWAY. Count seven visible blue helmet tops in each cell. Position all 7 men CLOSE together shoulder to shoulder, overlapping, horizontal oval mass silhouette as in reference. The width of EACH formation including spears should be about 1.18 times its height, not slender or stretched vertically. Do not draw extra figures. The backs of polished steel lamellar cuirasses with small gold edging, long blue fuller sleeves, bright cobalt and sky-blue team-colored knee-length coats, brown belts, dark boots and distinctive blue rounded helmets with blue cloth neck drapes and steel points match the first image. NO faces, no turned heads. Crisp fine ink edges with painted highlights, high definition realistic classic Chinese game sprites. No ground or cast shadows. Long wood spears with steel tips dark accent and blue ribbons. Hold spears close. High isometric bird's-eye view degree 40 from above like the first image. Row 1 = same squad in four closely related steady gait animation poses, every soldier facing directly NORTH, going straight away toward TOP edge. Row 2 = same 4 stepping poses but all at three-quarter BACK view facing upper-RIGHT northeast. Row 3 = all facing straight NORTH (seen from BEHIND), in four phases bringing the long spears from upright into a lunging attack in front of them, toward top of frame. Every cluster centered in its own cell with generous transparent gutters and no objects touching the image edge; keep scale and shadow direction consistent. No lines, grid, labels, lettering, UI, text or watermark. Only the 12 separated blue squads on transparent background, full sprite details visible."
+    },
+    {
+      "id": "fire",
+      "title": "火攻地表",
+      "path": "godot/chibi_remake/art/full/ui/fire-painted-v1.png",
+      "dimensions": [
+        1254,
+        1254
+      ],
+      "sha256": "8bd3937b70a3eba988f9acbf468f9099a08688b64df9f193c2bc814b8b79116f",
+      "layout": {
+        "grid": [
+          4,
+          4
+        ],
+        "mode": "fire-field"
+      },
+      "references": [
+        "release/video-hd/专项实测/重绘参考/l13-fire-ground.png"
+      ],
+      "prompt": "Produce just one polished high-definition Chinese historical RTS game VFX asset on an actual transparent RGBA background. Use the provided original gameplay screenshot as visual reference, specifically the orange flames burning just to the lower left of the horsemen. Redraw ONLY that little fire as a clean hand-painted animated sprite atlas in high fidelity. Square canvas, perfectly even regular grid of FOUR columns and FOUR rows, sixteen separate and evenly spaced fire images in chronological reading order, no visible grid. Every sprite depicts the SAME single compact flame cluster, seen looking slightly down from the typical 1990s Three Kingdoms isometric game camera. Match the source silhouette: a broad connected scalloped orange-red bottom, dark vermilion edges, a broad blob of luminous golden yellow core with a smaller hot cream yellow center, two short flanking tongues and a taller flickering curling tongue, a tapered uneven tip. Crisp 2.5D gouache game painting, dynamic curved tongues, rich painterly color steps. Each frame is a slightly different stage of a subtle cyclical flicker. Maintain a consistent footprint, constant base height, same visual mass and size. It burns steadily and never fades or becomes a blast. Gradually lean and curl left and right across time, with the last pose close to the first. Isolated in each of sixteen equal cells; visual center of plume coincides with center of its cell, rests on the same baseline 86% down its own cell. Total flame height about 68% of the tile and width about 60%. REQUIRED negative space around every sprite, fully transparent margins on every side, including the top and bottom row. Do not crop any flame. Only vivid painted flame shapes. No smoke, no shadow, no sparks floating outside, no illumination or glow beyond the edge, no logs, rocks, metal, debris, circles, shields, typography, watermark, terrain, checkerboard, characters or game interface. No modern vector logo look, no abstract triangles, no pixelation. True transparency around painted contours."
+    },
+    {
+      "id": "briefing",
+      "title": "任务面板",
+      "path": "godot/chibi_remake/art/full/ui/mission-briefing-v1.png",
+      "dimensions": [
+        1850,
+        850
+      ],
+      "sha256": "820b586f421fd313cf669137d35932a35595edfdc616ed024824f26df732669b",
+      "layout": {
+        "kind": "mission-briefing",
+        "button": [
+          476,
+          665,
+          896,
+          117
+        ],
+        "body": [
+          68,
+          182,
+          1712,
+          420
+        ]
+      },
+      "references": [
+        "release/video-hd/专项实测/重绘参考/c1-brief.png",
+        "release/video-hd/专项实测/重绘参考/l8-brief.png"
+      ],
+      "prompt": "Deliver a single finished, high-definition, very wide, flat 2D historical strategy game UI background texture. The two supplied in-game screenshots show the SAME mission dialog in their middle. Isolate and faithfully REDRAW ONLY that exact rectangular black charcoal stone task panel using smooth high-resolution materials, with all writing, letters, punctuation and numbers removed. The output is just the ONE panel with the same design, with a completely blank empty body, blank header area and blank wooden button. Extra-wide LANDSCAPE aspect ratio 2.17 to 1 (approx 1920 by 884), orthographic, aligned exactly square to camera, tight edge-to-edge framing. The outer edge of the panel is the outermost edge of the image on ALL sides. No surrounding game, scenery, outer margin, shadow outside, desktop or letterboxing. Match the reference geometry proportionally. Very thin antique gold ochre polished bevel around the outer rectangle about 0.6 percent of width, near-black rim with slightly brighter accents on bottom and left. Corners simple square. Interior material is very dark cool charcoal marble with soft cloudy diagonal graphite and smoky silver wisps across all of it, near black to dark gray like the source, subtle and understated so fine text may be overlaid later. No decorations, dragons, studs, ornaments or scrollwork. Into this slab set a very large recessed empty rectangular body area: left 4%, right 96%, top at 22%, bottom at 72% of whole panel height. It has a hairline shadowed bevel at top and left and a silver-gray catchlight at bottom and right, same dark material inside and outside. In the top strip place only the tiny original flat red square button with one very thin golden magnifying glass symbol (gold ring with diagonal handle pointing down-right), centered at x=6.5% y=12%, width 4.2% of whole panel. All remaining header space must be empty smoky stone. In the bottom strip place one long, low, ochre-red lacquered timber button with thin beveled golden walnut edges, smooth horizontal woodgrain and a dark lower lip. The button spans x=27.5% to 74%, y=79% to 92.5% of the canvas. Empty clean warm medium-brown center. Keep wood button part of the same image. Preserve the restraint, palette and proportions of the original Chinese CD-ROM game, rich detailed painted craftsmanship at HD resolution. NO visible text of any kind, NO typography, NO letters or glyphs, NO Chinese characters on the button or anywhere. No maps, handheld lens elsewhere, no mouse cursor, no icons beyond the small magnifying glass."
+    }
+  ]
+}

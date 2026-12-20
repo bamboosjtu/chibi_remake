@@ -274,12 +274,8 @@ func _rebuild_stats_text() -> void:
 			var off: Dictionary = u.get("officer", {})
 			if not off.is_empty():
 				# 原版 boot_010 的武将面板是「经验 / 谋略 / 士气 / 粮数」。
-				#   谋略 = 武将智力（DATA.EXP +0x16，有据）
-				#   经验 = 武将等级（+0x18，装载时 -1）
-				#   粮数 = 身上背的货（运输实现后才有意义）
-				#   **士气本模拟没有建模** —— 明说，不编一个数字出来。
-				lines.append("经验 %d   谋略 %.0f" % [int(off.get("level", 0)), float(u.get("officer_intellect", 0))])
-				lines.append("粮数 %.0f   士气（未建模）" % float(u.get("carry", 0.0)))
+				lines.append("经验 %d   谋略 %.0f" % [int(off.get("exp", 0)), float(u.get("mou", 0))])
+				lines.append("粮数 %.0f   士气 %d" % [float(u.get("carry", 0.0)), int(u.get("display_morale", 70))])
 			var ca: Vector2i = _ui.host.queries.map.cell_of_px(float(u.ax), float(u.ay))
 			lines.append("位置 A=%d B=%d   状态 %s" % [ca.x, ca.y, str(u.state)])
 			lines.append("uid %d   归属 %d" % [int(u.uid), int(u.owner)])

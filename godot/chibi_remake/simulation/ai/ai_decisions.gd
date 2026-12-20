@@ -87,9 +87,30 @@ func _train(owner: int) -> void:
 
 func _slot_train(owner: int) -> void:
 	_ai_state.slots.refresh(owner)
-	var allowed := available_slots(_ai_state.ai_economy.ai_behavior(owner),_ai_state.technology.ai_tech_gate(owner),_ai_state.ai_economy.ai_level(owner),_ai_state.ai_economy.ai_level(_ai_state.state.player_owner),_ai_state.ai_economy.ai_gold(_ai_state.state.player_owner),_ai_state.state.scenario_mission)
+	var behavior := int(_ai_state.ai_economy.ai_behavior(owner))
+	var gate := int(_ai_state.technology.ai_tech_gate(owner))
+	var level := _hq_level(owner)
+	var gold := float(_ai_state.ai_economy.ai_gold(_ai_state.state.player_owner))
+	var mission := int(_ai_state.state.scenario_mission)
+	if behavior == 2 and mission in [8,14,30]:
+		_ai_state.ai_orders.scripted_march(owner)
+	var allowed := available_slots(behavior,gate,level,_hq_level(_ai_state.state.player_owner),gold,mission)
+	var occupied := false
+	if field_slot_active(behavior,gate,level,gold,mission):
+		var index := int(_ai_state.ai_orders.opening_land_group(owner))
+		occupied = _ai_state.ai_orders.deploy_opening_team(owner,index,_active_retreats(owner).keys())
 	for slot in allowed:
+		if occupied and int(slot) == 0: continue
 		_ai_state.slots.dispatch(owner,int(slot),army_for(owner))
+
+## 0046A510 and 0046AF00 have different call tables for the predeployed
+## field team and the training planner. Naval escorts have their own path.
+static func field_slot_active(behavior: int, gate: int, level: int, gold: float, mission: int) -> bool:
+	if gate < 1 or gate > 4: return false
+	if behavior == 0:
+		if mission == 1: return false
+		return gold >= 10000 if gate == 1 else level > 0
+	return behavior == 2 and mission not in [0,8,14,30]
 
 ## 已确认的槽位准入表，与四系训练器保持独立。
 
@@ -135,7 +156,7 @@ func _assault_maybe(owner: int, skip_groups: Array = []) -> void:
 	var human_lvl := _hq_level(int(_ai_state.state.player_owner))
 	var human_gate: int = int(_ai_state.technology.ai_tech_gate(_ai_state.state.player_owner))
 	var human_gold: float = float(_ai_state.ai_economy.ai_gold(_ai_state.state.player_owner))
-	if int(_ai_state.state.scenario_mission) != 14 and my_lvl < gate and (human_lvl < human_gate - 1 or human_gold < HUMAN_GOLD_FOR_ASSAULT):
+	if human_units >= HUMAN_WEAK_UNITS and int(_ai_state.state.scenario_mission) != 14 and my_lvl < gate and (human_lvl < human_gate - 1 or human_gold < HUMAN_GOLD_FOR_ASSAULT):
 		return
 	_ai_state.ai_orders.ai_order_assault(owner, skip_groups)
 

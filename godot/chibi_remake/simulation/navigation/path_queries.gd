@@ -8,6 +8,9 @@ var _dep_grid: RefCounted
 const GridRay = preload("res://simulation/navigation/grid_ray.gd")
 var _gate_shape_version := -1
 var _gate_shape_cache: Dictionary={}
+var _component_version := -1
+var _components := {}
+var unreachable_hits := 0
 var metrics := {"calls":0,"microseconds":0,"smoothMicroseconds":0,"searchMicroseconds":0,"rayCells":0,"avoidWrites":0,"avoidScopes":0}
 const UnitFootprint = preload("res://simulation/navigation/unit_footprint.gd")
 
@@ -34,7 +37,7 @@ func _query_path(from_px: Vector2, to_px: Vector2, exact: bool, layer := 0, owne
 	_shape_apply_dirty(layer,cls)
 	var route_gates: Array = _dep_grid.open_route_gates(owner,layer)
 	var gate_shape:=_route_shape_gates(route_gates,layer,cls,owner)
-	var result := _find_path(from_px, to_px, exact, layer, cls)
+	var result := _find_path(from_px, to_px, exact, layer, cls, owner, true)
 	result = _smooth_path(from_px,result,layer,cls)
 	for id in gate_shape:g.set_point_disabled(int(id),bool(gate_shape[id]))
 	_dep_grid.close_route_gates(route_gates)
@@ -52,7 +55,7 @@ func _query_avoiding(from_px: Vector2, to_px: Vector2, exact: bool, avoid_cells:
 	var route_gates: Array = _dep_grid.open_route_gates(owner,layer)
 	var gate_shape:=_route_shape_gates(route_gates,layer,cls,owner)
 	var prev := _avoid_overlay(g, avoid_cells, cls)
-	var result := _find_path(from_px, to_px, exact, layer, cls)
+	var result := _find_path(from_px, to_px, exact, layer, cls, owner, false)
 	result = _smooth_path(from_px,result,layer,cls)
 	for id in prev:
 		g.set_point_disabled(int(id), bool(prev[id]))
@@ -105,7 +108,7 @@ func first_path_avoiding(origin: Vector2, destinations: Array, avoid_cells: Arra
 	var previous := _avoid_overlay(graph, avoid_cells, cls, except_cell)
 	var result := {}
 	for index in range(destinations.size()):
-		var path := _smooth_path(origin, _find_path(origin, destinations[index], true, layer, cls), layer, cls)
+		var path := _smooth_path(origin, _find_path(origin, destinations[index], true, layer, cls, owner, false), layer, cls)
 		metrics.calls += 1
 		if not path.is_empty() and _cell(path.back()) == _cell(destinations[index]) and accepts.call(path):
 			result = {"index":index,"path":path}
@@ -175,13 +178,13 @@ func contact_clear(a: Vector2,b: Vector2,ignore: Dictionary,layer: int) -> bool:
 		if not ignore.has(Vector2i(id/cols,id%cols)) and _solid_id(id,layer):return false
 	return true
 
-func _find_path(from_px: Vector2, to_px: Vector2, exact: bool, layer: int, cls: int) -> Array:
+func _find_path(from_px: Vector2, to_px: Vector2, exact: bool, layer: int, cls: int, owner: int, plain: bool) -> Array:
 	var begin:=ProfileClock.now(profile_enabled)
-	var result:=_find_path_core(from_px,to_px,exact,layer,cls)
+	var result:=_find_path_core(from_px,to_px,exact,layer,cls,owner,plain)
 	metrics.searchMicroseconds+=ProfileClock.now(profile_enabled)-begin
 	return result
 
-func _find_path_core(from_px: Vector2, to_px: Vector2, exact: bool, layer: int, cls: int) -> Array:
+func _find_path_core(from_px: Vector2, to_px: Vector2, exact: bool, layer: int, cls: int, owner: int, plain: bool) -> Array:
 	var g := _grid_for(layer, cls)
 	# B6：起点也要吸附，否则单位站在建筑/水域格时 get_id_path 返回空 → 直穿
 	# 2026-10-16 加固：单位可能贴着/挤进不可走格的角落（停下时像素落在斜角格的另一边），
@@ -194,30 +197,9 @@ func _find_path_core(from_px: Vector2, to_px: Vector2, exact: bool, layer: int, 
 	var start_ok := _anchor_fits(from, layer, cls) \
 			and (from_px.distance_to(origin) <= 0.01 or _escape_clear_for(from_px, origin, layer, cls))
 	if not start_ok:
-		var found := false
-		for r in range(1, 6):
-			for dx in range(-r, r + 1):
-				for dy in range(-r, r + 1):
-					if maxi(absi(dx), absi(dy)) != r:
-						continue
-					var c := Vector2i(clampi(from0.x + dx, 0, int(_grid_state.map_data.rows) - 1),
-						clampi(from0.y + dy, 0, int(_grid_state.map_data.cols) - 1))
-					if not _anchor_fits(c, layer, cls):
-						continue
-					var an: Vector2 = _dep_grid.anchor_of(c.x, c.y)
-					if _escape_clear_for(from_px, an, layer, cls):
-						from = c
-						origin = an
-						found = true
-						break
-					if found:
-						break
-				if found:
-					break
-			if found:
-				break
-		if not found:
-			return []
+		from = _escape_anchor(from0, from_px, layer, cls)
+		if from.x < 0: return []
+		origin = _dep_grid.anchor_of(from.x, from.y)
 	var to := _near_fitting(_dep_grid.cell_of_px(to_px.x, to_px.y), layer, cls)
 	if not _anchor_fits(to, layer, cls):
 		return []
@@ -227,8 +209,23 @@ func _find_path_core(from_px: Vector2, to_px: Vector2, exact: bool, layer: int, 
 	# gate waypoints on A* routes because automatic opening observes those cells.
 	var destination: Vector2=_dep_grid.anchor_of(to.x,to.y)
 	if exact and _anchor_fits(_cell(to_px),layer,cls):destination=to_px
+	# A temporary avoidance overlay can only remove edges. A component found
+	# on the underlying graph therefore also rules out any route crossing its
+	# boundary on the overlay. Use snapped endpoints and the requesting owner.
+	if _component_version != _grid_state.version:
+		_components.clear()
+		_component_version = _grid_state.version
+	var origin_id: int = _dep_grid._id(from)
+	var destination_id: int = _dep_grid._id(to)
+	var key := Vector3i(layer, cls, owner)
+	var labels: PackedInt32Array = _components.get(key, PackedInt32Array())
+	if not labels.is_empty() and labels[origin_id] != labels[destination_id]:
+		unreachable_hits += 1
+		return []
 	if start_ok and _direct_route_clear(from_px,destination,g):return [destination]
-	var ids = g.get_id_path(_dep_grid._id(from), _dep_grid._id(to))
+	var ids := g.get_id_path(origin_id,destination_id)
+	if plain and ids.is_empty() and not g.is_point_disabled(destination_id) and not g.is_point_disabled(origin_id):
+		_label_destination(key, g, labels, destination_id)
 	if ids.size() < 2:
 		return []                      # 不可达：交给调用方反馈，不要编一条路出来
 	var pts := []
@@ -251,8 +248,42 @@ func _find_path_core(from_px: Vector2, to_px: Vector2, exact: bool, layer: int, 
 			pts.append(to_px)
 	return pts
 
-## 该锚点是否放得下整块身体（地形/建筑占地/封格/城门都折算进 is_solid）。
+## Preserve the ring and coordinate ordering, including deterministic ties.
+func _escape_anchor(cell: Vector2i, start: Vector2, layer: int, cls: int) -> Vector2i:
+	var max_x := int(_grid_state.map_data.rows) - 1
+	var max_y := int(_grid_state.map_data.cols) - 1
+	for r in range(1, 6):
+		for dx in range(-r, r + 1):
+			for dy in range(-r, r + 1):
+				if maxi(absi(dx), absi(dy)) != r: continue
+				var c := Vector2i(clampi(cell.x + dx, 0, max_x), clampi(cell.y + dy, 0, max_y))
+				if not _anchor_fits(c, layer, cls): continue
+				var anchor: Vector2 = _dep_grid.anchor_of(c.x, c.y)
+				if _escape_clear_for(start, anchor, layer, cls): return c
+	return Vector2i(-1, -1)
 
+## NavigationGrid connects all cells bidirectionally, with dense cell IDs.
+## Label only a proven disconnected target's region (usually a closed fort).
+## No search paths or transient unit positions are kept between requests.
+func _label_destination(key: Vector3i, graph: AStar2D, labels: PackedInt32Array, destination: int) -> void:
+	if labels.is_empty():
+		labels.resize(graph.get_point_count())
+	elif labels[destination] != 0:
+		return
+	var label := destination + 1
+	var queue := PackedInt32Array([destination])
+	labels[destination] = label
+	var head := 0
+	while head < queue.size():
+		var cell := queue[head]
+		head += 1
+		for neighbor in graph.get_point_connections(cell):
+			if labels[neighbor] != 0 or graph.is_point_disabled(neighbor): continue
+			labels[neighbor] = label
+			queue.append(neighbor)
+	_components[key] = labels
+
+## 该锚点是否放得下整块身体（地形/建筑占地/封格/城门都折算进 is_solid）。
 func _anchor_fits(anchor: Vector2i, layer: int, cls: int) -> bool:
 	var cols:=int(_grid_state.map_data.cols);var rows:=int(_grid_state.map_data.rows)
 	if anchor.x<0 or anchor.y<0 or anchor.x>=rows or anchor.y>=cols:return false

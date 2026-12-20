@@ -21,7 +21,6 @@ import path from 'node:path';
 import { parseUnitExp } from './lib/exptable.mjs';
 import { parseDataExp, UNIT_FIELDS } from './lib/dataexp.mjs';
 
-const TEAM_OFFSETS = [199, 31, 9, 97, 141]; // owner → 调色板偏移（同 godot_export.mjs）
 const SHEET_COLS = 8;
 const argv = process.argv.slice(2);
 const dry = argv.includes('--dry');

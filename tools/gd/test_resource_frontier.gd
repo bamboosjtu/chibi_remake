@@ -80,7 +80,7 @@ func run() -> void:
 	# the north-east road. Discovery must not rely on revealing the whole map.
 	var enemies:Array=battle.units.filter(func(u):return int(u.owner)==3 and u.alive and u.die_t<0)
 	assert(enemies.size()==21)
-	var scout:Dictionary=battle.selected[0]
+	var scout:Dictionary=battle.world.command_groups.control_group_leader(1)
 	var routes:=0
 	for enemy in enemies:
 		var path:Array=battle.world.interaction_paths._edge_interaction_path(scout,enemy)
@@ -88,6 +88,7 @@ func run() -> void:
 	assert(routes>0,"enemy camp must be reachable from the player's starting area")
 	print("FIRST MISSION ENEMIES PASS 21 alive / north-east camp / reachable from player start")
 	# Select the worker commander, then issue one explicit attack on a house.
+	battle.selected = [scout]
 	var house:Dictionary=battle.units.filter(func(u):return int(u.unit) in [24,25] and u.alive)[0]
 	var team:Array=battle.world.command_groups._command_units()
 	assert(team.size()==5)

@@ -213,14 +213,14 @@ func _layout_cmd_art() -> void:
 	_apply_panel_type()
 	var vp: Vector2 = surface.get_viewport_rect().size
 	var s: float = _ui.ui_scale
-	var gap: float = 2.0 * s
+	var gap: float = 1.5 * s
 	var cell: float = (132.0 * s - 2.0 * gap) / 3.0
 	var base_x: float = vp.x - 138.0 * s
-	var bottom_y: float = vp.y - _ui.hud_metrics.bottom_inset - 6.0 * s
+	var bottom_y: float = vp.y - _ui.hud_metrics.bottom_inset - 1.0 * s
 	var auxiliary := false # Independent workers use the original four icon commands.
 	var auxiliary_y := bottom_y-20*s
 	if auxiliary:bottom_y-=22*s
-	if _ui.classic_panel != null:
+	if not _ui._topbar_original and _ui.classic_panel != null:
 		var top_y: float = _ui.classic_panel.position.y + _ui.classic_panel.size.y + 4.0 * s
 		cell = minf(cell, maxf(8.0 * s, (bottom_y - top_y - 2.0 * gap) / 3.0))
 	base_x += (132.0 * s - (3.0 * cell + 2.0 * gap)) * 0.5
@@ -229,17 +229,21 @@ func _layout_cmd_art() -> void:
 		var tr: TextureRect = e.btn
 		var sub: String = str(e.sub)
 		var idx: int = int(e.idx)
-		tr.size = Vector2(cell, cell)
-		if sub == "":
-			tr.position = Vector2(base_x + (idx % 3) * (cell + gap), base_y + (floori(float(idx) / 3.0)) * (cell + gap))
-		elif sub == "back":
+		if sub == "back":
 			tr.hide()
+			continue
+		# Locked commands keep their original cell. The last two formations
+		# use cells 0/1 on page two, with a navigation arrow in cell 8.
+		var k := idx
+		if sub == "hot": k -= 9
+		elif sub == "form": k = (idx - 18) % 8
+		elif sub in ["form_next", "form_prev"]: k = 8
+		if _ui._topbar_original:
+			var rect: Rect2 = _ui.hud_metrics.command_slot(k)
+			tr.position = rect.position
+			tr.size = rect.size
 		else:
-			# Locked commands retain their original grid cells. The last two
-			# formations occupy cells 0/1 on page two; arrows occupy cell 8.
-			var k: int = idx - (9 if sub == "hot" else 18)
-			if sub in ["form_next", "form_prev"]: k = 8
-			elif sub == "form" and k >= 8: k -= 8
+			tr.size = Vector2(cell,cell)
 			tr.position = Vector2(base_x + (k % 3) * (cell + gap), base_y + floori(float(k) / 3.0) * (cell + gap))
 		tr.visible = _art_visible(sub)
 	if _ui.worker_button != null:
@@ -249,7 +253,7 @@ func _layout_cmd_art() -> void:
 		_ui.join_button.position=Vector2(vp.x-71*s,auxiliary_y)
 		_ui.worker_button.size=Vector2(65,20)*s
 		_ui.join_button.size=Vector2(65,20)*s
-	if _ui.art_tip != null:
+	if _ui.art_tip != null and not _ui.art_tip.has_meta("footer_layout"):
 		# 原版将命令名显示在左下状态栏；避免悬停提示盖住武将属性。
 		_ui.art_tip.position = _ui.info.position
 		if _ui.art_tip.get_theme_font_size("font_size") != maxi(9, int(12 * s)):
@@ -258,7 +262,7 @@ func _layout_cmd_art() -> void:
 func _art_visible(sub: String) -> bool:
 	if _ui.art_panel == null:
 		return false
-	if _panel_kind() == "" or _ui.officer_pick or _ui.build_menu:
+	if _panel_kind() == "" or _ui.officer_pick or _ui.build_menu or placing_building():
 		return false
 	if sub == "":
 		return _ui.art_sub == ""
@@ -268,8 +272,11 @@ func _art_visible(sub: String) -> bool:
 	if sub == "form_prev": return _ui.art_sub == "form_more"
 	return _ui.art_sub == sub
 
+func placing_building() -> bool:
+	return _ui.host.queries.commands.cmd_pending_kind() == "build"
+
 func art_panel_active() -> bool:
-	return _ui.art_panel != null and not _ui.officer_pick and not _ui.build_menu and _panel_kind() != ""
+	return _ui.art_panel != null and not _ui.officer_pick and not _ui.build_menu and _panel_kind() != "" and not placing_building()
 
 func _refresh_cmd_art() -> void:
 	if _ui.art_panel == null and not ResourceLoader.exists("res://art/full/ui/cmd-icons-redraw-v3.png"):
@@ -419,6 +426,15 @@ func _handle_cmd_key(k: InputEvent) -> bool:
 		if k.is_action_pressed("battle_slot_%d" % (slot + 1)):
 			hot_slot = slot
 			break
+	if hot_slot >= 0 and not _ui.officer_pick and (_ui.build_menu or _ui.cmd_capsules.any(func(item): return item.has("building_slot") or item.get("icon_command",false))):
+		# Use the current page's actual slots, including the sparse technology
+		# rows and the single cancel icon during production.
+		if hot_slot < _ui.cmd_buttons.size():
+			var button: Button = _ui.cmd_buttons[hot_slot]
+			if button.is_visible_in_tree() and not button.disabled and _ui.cmd_actions[hot_slot].is_valid():
+				_dep_command_actions._on_cmd(hot_slot)
+				if _ui.host.sfx != null: _ui.host.sfx.play("click.wav")
+		return true
 	if art_panel_active() and hot_slot>=0:
 		var button_index: int=hot_slot+(9 if _ui.art_sub=="hot" else (18 if _ui.art_sub=="form" else 0))
 		if _ui.art_sub == "form" and hot_slot == 8: button_index = 29

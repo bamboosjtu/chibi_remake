@@ -1,4 +1,6 @@
 extends RefCounted
+const CameraProjection = preload("res://app/read_models/camera_projection.gd")
+const OPENING_CELLS := CameraProjection.OPENING_CELLS
 const ContextProjection = preload("res://app/read_models/context_projection.gd")
 const ResourceProjection = preload("res://app/read_models/resource_projection.gd")
 const Frozen = preload("res://simulation/definitions/frozen_data.gd")
@@ -10,7 +12,6 @@ func _init(read_live: Callable, context_projection: ContextProjection, resource_
 	_read_live = read_live
 	_context_projection = context_projection
 	_resource_projection = resource_projection
-
 
 func map_caption() -> String:
 	var data: Object = _read_live.call()
@@ -44,23 +45,16 @@ func terrain_has_changes(keys: Array) -> bool:
 	return keys.all(func(key): return data.terrain_changes.has(key)) if data != null else false
 
 func camera_bounds() -> Vector2:
-	var data: Object = _read_live.call()
-	return Vector2(float(data.map_data.get("terrainW",0)), float(data.map_data.get("terrainH",0))) if data != null else Vector2.ZERO
+	return CameraProjection.camera_bounds(_read_live.call())
+
+func camera_scroll_bounds() -> Vector2:
+	return CameraProjection.camera_scroll_bounds(_read_live.call())
 
 func opening_camera_position() -> Vector2:
-	var data: Object = _read_live.call()
-	if data == null: return Vector2.ZERO
-	var x := 0.0
-	var y := 0.0
-	var count := 0
-	for unit in data.units:
-		if int(unit.owner) == int(data.player_owner) and not bool(unit.is_building) and bool(unit.alive):
-			x += float(unit.ax); y += float(unit.ay); count += 1
-	return Vector2(x/count,y/count) if count > 0 else camera_bounds() * 0.5
+	return CameraProjection.opening_camera_position(_read_live.call())
 
 func camera_tile_geometry() -> Vector3:
-	var data: Object = _read_live.call()
-	return Vector3(float(data.tile_w),float(data.tile_hw),float(data.tile_hh)) if data != null else Vector3.ZERO
+	return CameraProjection.camera_tile_geometry(_read_live.call())
 
 func construction_preview_key(point: Vector2) -> Array:
 	var data: Object = _read_live.call()

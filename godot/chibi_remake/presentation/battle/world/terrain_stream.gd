@@ -16,6 +16,7 @@ var event_patch: Sprite2D
 var patch := {}
 var gate_material: ShaderMaterial
 var gate_patches: Array[Sprite2D] = []
+var _walls := preload("res://presentation/battle/world/wall_occlusion.gd").new()
 var _wanted := {}
 var _queued: Array = []
 var _pending := {}
@@ -78,30 +79,44 @@ func _add_gate_patches(map_id: String) -> void:
 	var file := FileAccess.open("res://art/full/gate_terrain/manifest.json",FileAccess.READ)
 	if file == null: return
 	var data: Dictionary = JSON.parse_string(file.get_as_text())
+	var corners: Array[Sprite2D] = []
+	for entry in data.get("corners",{}).get(map_id,[]):
+		corners.append(_wall_patch(entry))
+	_walls.load_map(data.get("wallDepth",{}).get(map_id,""),corners)
 	for entry in data.maps.get(map_id,[]):
 		# Road stays in the ground plane below the original opaque terrain.
 		# Only the actual gate aperture reveals it; there is no raised sill.
 		var road := Sprite2D.new()
 		road.texture = Textures.load_texture(entry.roadTexture,ResourceLoader.CACHE_MODE_REUSE,"formal")
 		road.centered = false
-		road.position = Vector2(entry.position[0],entry.position[1])
+		var pos: Array=entry.get("roadPosition",entry.position)
+		road.position = Vector2(pos[0],pos[1])
 		road.scale = Vector2.ONE/float(entry.scale)
 		road.z_index = -1
 		add_child(road)
-		var sprite := Sprite2D.new()
-		sprite.texture = Textures.load_texture(entry.texture,ResourceLoader.CACHE_MODE_REUSE,"formal")
-		sprite.centered = false
-		sprite.position = Vector2(entry.position[0],entry.position[1])
-		sprite.scale = Vector2.ONE/float(entry.scale)
-		sprite.z_index = 1
+		var sprite := _wall_patch(entry)
 		sprite.material = gate_material
-		add_child(sprite)
+		sprite.set_meta("wall_profile",entry.get("wallProfile",[]))
 		sprite.set_meta("cell",Vector2i(int(entry.cell[0]),int(entry.cell[1])))
 		gate_patches.append(sprite)
+
+func _wall_patch(entry: Dictionary) -> Sprite2D:
+	var sprite := Sprite2D.new()
+	sprite.texture = Textures.load_texture(entry.texture,ResourceLoader.CACHE_MODE_REUSE,"formal")
+	sprite.centered = false
+	sprite.position = Vector2(entry.position[0],entry.position[1])
+	sprite.scale = Vector2.ONE/float(entry.scale)
+	sprite.z_index = 1
+	add_child(sprite)
+	return sprite
 
 func _setup_gate_apertures(map_id: String) -> void:
 	# A queued setup may run after a campaign switch removed this scene.
 	if not is_inside_tree() or not is_instance_valid(host) or not host.is_inside_tree(): return
+	var field: Vector2 = host.queries.map.camera_scroll_bounds()
+	var tile: Vector3 = host.queries.map.camera_tile_geometry()
+	if field.x > tile.x and field.y > tile.x:
+		gate_material.set_shader_parameter("painted_bounds", Vector4(tile.y, tile.z, field.x - tile.y, field.y - 1.5 * tile.z))
 	var apertures := PackedVector4Array()
 	var slopes := PackedFloat32Array()
 	for u in host.queries.unit.unit_views():
@@ -117,7 +132,7 @@ func _setup_gate_apertures(map_id: String) -> void:
 		slopes.append(module.slope(id))
 		for patch_sprite in gate_patches:
 			if patch_sprite.get_meta("cell")==Vector2i(int(u.A),int(u.B)):
-				preload("res://presentation/battle/world/gate_occlusion.gd").install(self,patch_sprite,p,module.slope(id),module.PASSAGE_HEIGHT,module.depth_vector(id).y-module.LINTEL,gate_material)
+				preload("res://presentation/battle/world/gate_occlusion.gd").install(self,patch_sprite,p,module.slope(id),module.PASSAGE_HEIGHT,module.PASSAGE_HEIGHT-module.WALL_PROFILE_HEIGHT,gate_material)
 
 	gate_material.set_shader_parameter("gate_count",mini(apertures.size(),32))
 	apertures.resize(32); slopes.resize(32)
@@ -224,6 +239,7 @@ func _install_chunk(key: String, job: DecodeJob) -> void:
 	sprite.texture=ImageTexture.create_from_image(job.decoded)
 	sprite.centered=false;sprite.position=Vector2(entry.rect[0],entry.rect[1])
 	sprite.scale=Vector2.ONE/float(lod);sprite.set_meta("bytes",weight)
+	_walls.add_chunk(sprite)
 	add_child(sprite);active[key]=sprite;_used[key]=Engine.get_process_frames()
 	loaded_bytes+=weight
 

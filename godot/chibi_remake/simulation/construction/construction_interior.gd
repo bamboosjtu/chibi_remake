@@ -34,9 +34,10 @@ func site_for(uid: int) -> Dictionary:
 func active(site: Dictionary) -> bool:
 	return not site.is_empty() and bool(site.alive) and float(site.die_t) < 0 and bool(site.get("site", false))
 
-func enter(unit: Dictionary, site: Dictionary) -> void:
+func enter(unit: Dictionary, site: Dictionary, exit_point := Vector2.INF) -> void:
 	if _dep_technology._is_harvester_unit(unit) and int(unit.unit)!=30:return
-	unit.site_entry_x = float(unit.ax); unit.site_entry_y = float(unit.ay)
+	unit.site_entry_x = float(unit.ax) if exit_point == Vector2.INF else exit_point.x
+	unit.site_entry_y = float(unit.ay) if exit_point == Vector2.INF else exit_point.y
 	unit.site_inside_uid = int(site.uid); unit.site_follow_uid = -1; unit.site_exit_pending = false
 	UnitPosition.place_pixels(unit, float(site.ax), float(site.ay)); UnitPosition.place_cell(unit, int(site.A), int(site.B))
 	UnitPath.set_points(unit, []); UnitPath.reset_cursor(unit); CommandState.set_hold(unit, true)
@@ -62,11 +63,11 @@ func leave(unit: Dictionary) -> bool:
 				return true
 	return false
 
-func order_commander(site: Dictionary, workers: Array) -> void:
+func order_commander(site: Dictionary, workers: Array, inside_uid := -1) -> void:
 	var done := {}
 	for worker in workers:
 		var commander: Dictionary = _dep_command_groups._commander_for(worker)
-		if commander.is_empty() or done.has(int(commander.uid)): continue
+		if commander.is_empty() or int(commander.uid) == inside_uid or done.has(int(commander.uid)): continue
 		done[int(commander.uid)] = true
 		var path: Array = _dep_construction_orders._site_entry_path(commander, site)
 		if path.is_empty(): continue
@@ -108,6 +109,17 @@ func release_site(site: Dictionary) -> void:
 func valid_snapshot(ids: Dictionary) -> bool:
 	for uid in ids:
 		var unit: Dictionary = ids[uid]; var state: Dictionary = unit.simulation
+		if state.has("planned_build") or state.has("build_leader"):
+			if unit.building or not unit.alive or float(unit.dieT) >= 0 or state.attached or int(unit.owner) != _state.player_owner: return false
+			if state.site_inside_uid >= 0 or state.site_follow_uid >= 0 or unit.state not in ["move","idle"]: return false
+			if state.has("planned_build"):
+				if state.has("build_leader") or int(unit.officerIndex) < 0: return false
+				var plan: Dictionary = state.planned_build
+				if int(plan.a) >= _state.map_data.rows or int(plan.b) >= _state.map_data.cols: return false
+				if not _state.build_types.any(func(option): return int(option.unit) == int(plan.unit)): return false
+			else:
+				var leader: Dictionary = ids.get(int(state.build_leader), {})
+				if leader.is_empty() or not leader.simulation.has("planned_build") or int(unit.unit) != 30: return false
 		for field in ["site_inside_uid", "site_follow_uid"]:
 			var value = state.get(field, -1)
 			if value == null: value = -1

@@ -183,12 +183,12 @@ func _harvest_interaction_choice(u: Dictionary, o: Dictionary, reserved := {}, m
 func _resource_patch_cells(target: Dictionary) -> Array:
 	return resource_index.patch(battle, _nav, target).get("cells", [])
 
-func _resource_patch_interaction_choice(u: Dictionary, target: Dictionary, reserved := {}) -> Dictionary:
+func _resource_patch_interaction_choice(u: Dictionary, target: Dictionary, reserved := {}, allowed := {}) -> Dictionary:
 	var patch := resource_index.patch(battle, _nav, target)
 	if patch.is_empty() or patch.cells.is_empty(): return {}
 	var current: Vector2i = _dep_spatial_index._unit_cell(u)
 	var origin := Vector2(float(u.ax), float(u.ay))
-	var candidates := _patch_candidates(u, patch.edges)
+	var candidates := _patch_candidates(u, patch.edges, allowed)
 	var ordered: Array = candidates.keys()
 	ordered.sort_custom(func(a, b):
 		return origin.distance_squared_to(_nav.anchor_of(a.x, a.y)) < origin.distance_squared_to(_nav.anchor_of(b.x, b.y)))
@@ -208,13 +208,14 @@ func _resource_patch_interaction_choice(u: Dictionary, target: Dictionary, reser
 		return ac.y < bc.y if ac.y != bc.y else ac.x < bc.x)
 	return {"object": sources[0], "path": route.path}
 
-func _patch_candidates(u: Dictionary, edges: Dictionary) -> Dictionary:
+func _patch_candidates(u: Dictionary, edges: Dictionary, allowed := {}) -> Dictionary:
 	var candidates := {}
 	for edge: Vector2i in edges:
 		if edge.x < 0 or edge.y < 0 or edge.x >= int(battle.map_data.rows) or edge.y >= int(battle.map_data.cols): continue
 		if _nav.is_solid_for_order(edge, int(u.owner), _dep_command_groups._nav_layer(u)) or not _dep_spatial_index._cell_unit(edge, int(u.uid)).is_empty(): continue
 		var sources := []
 		for key in edges[edge]:
+			if not allowed.is_empty() and not allowed.has(key): continue
 			var source: Dictionary = battle.decor_cells.get(key, {})
 			if not source.is_empty() and source.get("alive", false): sources.append(source)
 		if not sources.is_empty(): candidates[edge] = sources
@@ -270,17 +271,20 @@ func _clicked_harvest_patch(target: Dictionary, worker: Dictionary, reserved: Di
 		if not choice.is_empty(): return choice
 	return {}
 
-func _unchecked_harvest_choice(worker: Dictionary, target: Dictionary, reserved: Dictionary, checked_patches: Dictionary) -> Dictionary:
+func _unchecked_harvest_choice(worker: Dictionary, target: Dictionary, reserved: Dictionary, checked_patches: Dictionary, allowed := {}) -> Dictionary:
 	if bool(target.get("decor", false)):
 		var cell: Vector2i = _dep_spatial_index._unit_cell(target)
 		if checked_patches.has(cell): return {}
 		for member in _resource_patch_cells(target): checked_patches[member] = true
+		if not allowed.is_empty() and _yield_of(int(target.unit)) in ["food", "wood"]:
+			return _resource_patch_interaction_choice(worker, target, reserved, allowed)
 	return _harvest_interaction_choice(worker, target, reserved)
 
 func _nearest_harvest_by_path(worker: Dictionary, kind: String, reserved: Dictionary = {}, exclude: Array = [], previous_field: Vector2 = Vector2.INF) -> Dictionary:
 	var radius := maxf(0.0, preload("res://simulation/visibility/battle_visibility.gd").effective_vision(worker)) * float(battle.tile_w)
 	var here := Vector2(float(worker.ax), float(worker.ay))
 	var candidates: Array = []
+	var allowed := {}
 	var sources: Array = battle.decor_targets.duplicate()
 	sources.append_array(battle.units)
 	for raw in sources:
@@ -297,6 +301,9 @@ func _nearest_harvest_by_path(worker: Dictionary, kind: String, reserved: Dictio
 		var near_last_field := bool(target.get("decor", false)) and previous_field.distance_to(point) <= radius
 		if here.distance_to(point) > radius and not near_last_field: continue
 		candidates.append(target)
+		# The nearest edge of a connected field can lie beyond the retarget
+		# radius even when the candidate that identified the field lies inside.
+		if target.get("decor", false): allowed[target.cell] = true
 	candidates.sort_custom(func(a, b):
 		var ca := _nav.cell_of_px(float(a.ax), float(a.ay))
 		var cb := _nav.cell_of_px(float(b.ax), float(b.ay))
@@ -306,7 +313,7 @@ func _nearest_harvest_by_path(worker: Dictionary, kind: String, reserved: Dictio
 	var best_length := INF
 	var checked_patches := {}
 	for target in candidates:
-		var choice := _unchecked_harvest_choice(worker, target, reserved, checked_patches)
+		var choice := _unchecked_harvest_choice(worker, target, reserved, checked_patches, allowed)
 		if choice.is_empty(): continue
 		var length := _path_travel_length(worker, choice.path)
 		if length < best_length:          # 严格小于 → 同距保留先 y 后 x 的稳定顺序
@@ -366,6 +373,7 @@ func _remove_decor(obj: Dictionary) -> void:
 func player_resource_at(pos: Vector2) -> Dictionary:
 	var target := _resource_at(pos)
 	if target.is_empty(): return {}
+	if int(target.unit) in [24,25] and float(target.get("stock", 0)) <= 0: return {}
 	var point := Vector2(target.ax, target.ay)
 	if _visibility.is_visible(point): return target
 	if int(target.owner) == 0 and _visibility.is_explored(point): return target

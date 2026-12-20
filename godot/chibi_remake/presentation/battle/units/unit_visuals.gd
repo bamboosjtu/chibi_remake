@@ -71,7 +71,9 @@ func _sync_visual(unit: Dictionary, context: Dictionary, projected := false) -> 
 	if value.is_empty(): return
 	_drawn[uid] = true
 	var selected: bool = context.selected.has(uid)
-	if nodes.get("draw_visible", false) and nodes.get("visual_value") == value and nodes.get("visual_selected") == selected:
+	var frame := _structure_frame(value, context) if value.is_building else -1
+	var unchanged: bool = frame < 0 or int(nodes.get("frame",-1)) == frame
+	if unchanged and nodes.get("draw_visible", false) and nodes.get("visual_value") == value and nodes.get("visual_selected") == selected:
 		if context.interpolating and not value.is_building and value.alive and value.moved:
 			_moving[uid] = value
 		return
@@ -118,7 +120,7 @@ func attach_unit(u: Dictionary, sheet: String, w: int, h: int, k: float) -> void
 	spr.position = Vector2(ax - w * 0.5, ay - h)
 	surface.add_child(spr)
 	unit_nodes(u)["spr"] = spr
-	var color_slot := 0 if int(u.owner) == int(_ui.host.queries.player_owner) else int(u.owner)
+	var color_slot := int(u.owner)
 	unit_nodes(u)["skin"] = _ui.host.remaster_art.create_unit_skin(spr, int(u.unit), color_slot, Vector2i(int(w * k), int(h * k)))
 	if int(u.unit) in [16,17] and unit_nodes(u).skin != null:
 		var gate_art = preload("res://presentation/battle/world/gate_module.gd")
@@ -262,7 +264,21 @@ func _visual_context() -> Dictionary:
 	if has_camera:
 		var size: Vector2=surface.get_viewport_rect().size/camera.zoom
 		area=Rect2(camera.position-size*0.5,size).grow(128)
-	return {"selected":selected,"player":int(_ui.host.queries.player_owner),"buildings":bool(_ui.host.show_buildings),"units":bool(_ui.host.show_units),"sides":_ui.host.sec_visible,"camera":has_camera,"area":area,"halfHeight":float(_ui.host.queries.tile_hh)}
+	return {"selected":selected,"player":int(_ui.host.queries.player_owner),"buildings":bool(_ui.host.show_buildings),"units":bool(_ui.host.show_units),"sides":_ui.host.sec_visible,"camera":has_camera,"area":area,"halfHeight":float(_ui.host.queries.tile_hh),
+		"headquarters":_ui.host.queries.status.headquarters_state()}
+
+func _structure_frame(u: Dictionary, context: Dictionary) -> int:
+	var frame := int(u.get("build_frame",0))
+	if u.get("site",false): return frame
+	if int(u.unit) in [16,17]: return int(bool(u.get("gate_open",false)))
+	if int(u.unit) in [0,1] and context.has("headquarters"):
+		var state: Dictionary = context.headquarters
+		var tier := int(state.levels.get(int(u.owner),0))
+		var scaffold := int(state.upgrades.get(int(u.uid),0))
+		# Both HQ atlases use complete/scaffold pairs. A new structure still
+		# follows the normal construction stages until its builders leave.
+		return 2 * scaffold + 1 if scaffold > 0 else 2 * clampi(tier,0,3)
+	return frame
 
 func _visible(u: Dictionary, context: Dictionary) -> bool:
 	if not bool(context.sides.get(u.owner, true)): return false
@@ -297,6 +313,11 @@ func update_visual(u: Dictionary, context: Dictionary = {}) -> void:
 
 func _apply_visual(u: Dictionary, nodes: Dictionary, context: Dictionary) -> void:
 	nodes["draw_visible"] = true
+	# A destroyed gate releases its passage immediately. Its closed door
+	# must not survive in the last victory frame or cover entering soldiers.
+	if nodes.has("gate_module") and float(u.get("die_t", -1)) >= 0:
+		_hide_culled(nodes)
+		return
 
 	var spr = nodes.get("spr", null)
 	if spr != null:
@@ -325,7 +346,7 @@ func _apply_visual(u: Dictionary, nodes: Dictionary, context: Dictionary) -> voi
 		if nodes.get("diamond") != null: nodes.diamond.hide()
 		return
 	if bool(u.is_building):
-		set_frame(u, (1 if bool(u.get("gate_open", false)) else 0) if int(u.unit) in [16, 17] and not bool(u.get("site", false)) else int(u.get("build_frame", 0)))
+		set_frame(u, _structure_frame(u,context))
 		if nodes.has("gate_module"):
 			nodes.skin.visible = false
 			nodes.gate_module.visible = not bool(u.get("site",false))

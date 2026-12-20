@@ -1,7 +1,7 @@
 extends "res://testing/checks/checks_base.gd"
 const Technology = preload("res://simulation/definitions/technology_rules.gd")
 
-func _selftest_tech() -> void:
+func _check_technology_panels() -> void:
 	print("SELFTEST tech: 表=%d 条 建筑菜单 武器库2=%s 弓兵所14=%s 钱庄23=%s" % [
 		Technology.table().size(), str(host.world.technology.tech_rows_for_building(2)),
 		str(host.world.technology.tech_rows_for_building(14)), str(host.world.technology.tech_rows_for_building(23))])
@@ -10,11 +10,14 @@ func _selftest_tech() -> void:
 	var row22: Dictionary = Technology.table()[22]
 	suite._check(int(row12["v"][0]) == 500 and int(row12["v"][1]) == 1000, "卖木一千 = 金+500 / 木−1000")
 	suite._check(int(row22["v"][4]) == 6 and int(row22["v"][5]) == 10, "装甲升级效果列 = 6/10（B8D23/B8D24）")
-	suite._check(host.world.technology.tech_rows_for_building(2).has(6), "武器库菜单含「兵器一级」")
-	suite._check(host.world.technology.tech_rows_for_building(4).has(3) and not host.world.technology.tech_rows_for_building(14).has(3), "弓术研究位于木材场")
+	suite._check(Technology.building_lines(2) == ["weapon", "armor"], "武器库研究兵器与甲胄")
+	suite._check(Technology.building_lines(4) == ["bow"] and Technology.building_lines(14).is_empty(), "弓术研究位于木材场")
 	suite._check(host.world.technology.tech_rows_for_building(23).size() == 6, "钱庄菜单含 6 条卖资源")
-	suite._check(host.world.technology.tech_rows_for_building(8).has(18), "车兵所菜单含「投石车一级」")
-	suite._check(host.world.technology.tech_rows_for_building(20).has(20), "船坞菜单含「快船升级」")
+	if host.world.technology.ai_tech_gate(host.player_owner) == 1:
+		suite._check(host.world.technology.tech_rows_for_building(2).is_empty() and host.world.technology.tech_rows_for_building(4).is_empty(), "初期关卡未开放兵器与弓术")
+	if host.world.technology.production_level(host.player_owner) == 0:
+		suite._check(host.world.technology.tech_rows_for_building(8).is_empty(), "未升级帅帐不提供投石车研究")
+		suite._check(host.world.technology.tech_rows_for_building(20).is_empty(), "未升级帅帐不提供船坞研究")
 	# UI 烟雾：真实走一遍 battle_view 的建筑分支（研究条目与生产条目同页）。
 	if host.view != null:
 		var ub: Dictionary = {}
@@ -28,8 +31,11 @@ func _selftest_tech() -> void:
 			print("SELFTEST tech: UI 建筑 unit=%d 条目=%d" % [int(ub.unit), host.view.cmd_capsules.size()])
 			suite._check(host.view.cmd_capsules.size() > 0, "选中建筑后命令面板渲染研究/生产条目")
 			host.selected.clear()
+
+func _selftest_tech() -> void:
+	_check_technology_panels()
 	# 自检只在 _ready 跑一次；先归零，保证从"未研发"状态验证完整流程。
-	host.player_tech = {"level": 0, "bow": 0, "weapon": 0, "armor": 0, "catapult": 0, "ship_atk": 0, "ship_def": 0}
+	host.player_tech = preload("res://simulation/technology/technology_state.gd").initial()
 	# 本图（CHIBIC1）我方可能只有工兵；找一个近战单位，没有就临时生成步兵 32 用于断言。
 	var melee: Dictionary = {}
 	for u in host.units:
@@ -76,9 +82,15 @@ func _selftest_tech() -> void:
 			"卖木一千：金+500 / 木−1000（200 tick）")
 	# --- 开始研究：必须选中武器库；立即扣费 + 同时只能一项 ---
 	var weapon_b = suite.technology._selftest_ensure_building([2, 3], anchor)
-	if weapon_b.is_empty():
-		suite._skip("科技自检：本图无法放置武器库，跳过兵器研究断言")
+	var barracks = suite.technology._selftest_ensure_building([12, 13], anchor)
+	if weapon_b.is_empty() or barracks.is_empty():
+		suite._skip("科技自检需要可放置武器库和步兵所的空地")
 		return
+	# 独立覆盖高关卡研究。结束时恢复开局门槛，让后续检查仍使用本关配置。
+	var side: Dictionary = host.world.technology._ai_side(host.player_owner)
+	var previous_gate: int = side.init[1]
+	side.init[1] = 3
+	suite._check(host.world.technology.tech_rows_for_building(2) == [6, 9], "步兵所建成后开启兵器和甲胄一级")
 	host.selected = [weapon_b]
 	var g0 = host.gold
 	var w0 = host.wood
@@ -120,6 +132,7 @@ func _selftest_tech() -> void:
 	suite._check(is_equal_approx(host.gold, g2 + 1500.0), "取消返还 75% 金（2000→1500）")
 	suite._check(is_equal_approx(host.wood, w2 + 450.0), "取消返还 75% 木（600→450）")
 	suite._check(is_equal_approx(host.stone, s2 + 225.0), "取消返还 75% 铁（300→225）")
+	side.init[1] = previous_gate
 
 ## 水战/装载（模式 0xC/0xD）正向验证：
 ##   · 水军按水面层寻路（水面格可走、陆地格不可走）；
@@ -183,13 +196,24 @@ func _selftest_build() -> void:
 					point = candidate; found = true; break
 			if found: break
 		if found: break
+	var funds := Vector3(host.gold, host.wood, host.stone)
 	host.world.world_orders._order_at(point)
+	suite._check(found and builder.has("planned_build") and host.units.size() == before,
+		"玩家建造：选定落点后武将带工人前往施工")
+	suite._check(Vector3(host.gold, host.wood, host.stone) == funds, "抵达前不提前扣建造费用")
+	for i in range(600):
+		if not builder.has("planned_build"): break
+		host.world.unit_actions._step_unit(builder, host.SIM_DT)
+		for worker in crew: host.world.unit_actions._step_unit(worker, host.SIM_DT)
+		host.world.construction_orders._process_sites(host.SIM_DT)
 	var site: Dictionary = host.units.back() if host.units.size() > before else {}
 	print("SELFTEST build: 建造「%s」 units %d -> %d (应 +1)  site=%s HP=%.0f/%.0f  建筑=%d" % [
 		str(opt.get("name", "?")), before, host.units.size(), str(bool(site.get("site", false))),
 		float(site.get("hp", -1.0)), float(site.get("maxhp", 0.0)),
 		host.world.campaign._force_counts(host.player_owner).buildings])
-	suite._check(host.units.size() == before + 1, "玩家建造：点空地后落工地（单位数 +1）")
+	suite._check(host.units.size() == before + 1, "玩家建造：武将抵达后落工地（单位数 +1）")
+	var paid := Vector3(float(opt.gold), float(opt.wood), float(opt.stone))
+	suite._check(Vector3(host.gold, host.wood, host.stone) == funds - paid, "工地只在抵达后扣费一次")
 	suite._check(not site.is_empty() and bool(site.get("site", false)) and float(site.get("hp", -1.0)) == 0.0,
 		"工地 HP=0 起步（模式 0x13，建造进度未满不算建成）")
 	# 工人到位后按 **4 tick +2 HP** 推进；20 秒（600 tick）应明显上涨。

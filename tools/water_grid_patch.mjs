@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * water_grid_patch — 给 data/*.json 补 `waterWalkable`（水军寻路层），并可导出棋盘图核对。
+ * water_grid_patch — 从地图层同步水陆移动和建筑放置网格，并可导出棋盘图核对。
  *
  * 用法（工作区根目录）：
- *   node tools/water_grid_patch.mjs                # 逐个 MED 写回 data/<map>.json（保留其它字段）
+ *   node tools/water_grid_patch.mjs                # 从版本化 MED 层重建 data/<map>.json 的三个网格
+ *   node tools/water_grid_patch.mjs --disc         # 直接读取本机 MED
  *   node tools/water_grid_patch.mjs --dry          # 只统计，不写文件
  *   node tools/water_grid_patch.mjs --png chibic13 # 另存 _work/water/chibic13-water.png
  *
@@ -14,28 +15,29 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseMed } from './lib/medmap.mjs';
 import { waterCells, waterStats } from './lib/water_grid.mjs';
+import { buildNavigation } from './lib/map_export_navigation.mjs';
 import { writeRgbPng } from './lib/lwc_sheet.mjs';
 
 const args = process.argv.slice(2);
 const dry = args.includes('--dry');
-const restoreLand = args.includes('--restore-land');
+const disc = args.includes('--disc');
 const pngIdx = args.indexOf('--png');
 const pngMap = pngIdx >= 0 ? String(args[pngIdx + 1] || '').toLowerCase() : '';
 const dataDir = path.join('godot', 'chibi_remake', 'data');
 const medDir = path.join('_work', 'iso', 'MEDS');
-const int = (v) => Number(v) | 0;
-if (!fs.existsSync(medDir)) {
+if (disc && !fs.existsSync(medDir)) {
   console.error(`missing ${medDir}`);
   process.exit(1);
 }
 fs.mkdirSync(path.join('_work', 'water'), { recursive: true });
 
-const files = fs.readdirSync(medDir).filter((f) => f.toLowerCase().endsWith('.med')).sort();
+const files = disc ? fs.readdirSync(medDir).filter(f => f.toLowerCase().endsWith('.med')).sort()
+  : JSON.parse(fs.readFileSync('source/terrain/index.json', 'utf8')).maps.map(id => id+'.json');
 let patched = 0;
 for (const f of files) {
   const map = path.basename(f, path.extname(f)).toLowerCase();
-  const buf = fs.readFileSync(path.join(medDir, f));
-  const mm = parseMed(buf);
+  const mm = disc ? parseMed(fs.readFileSync(path.join(medDir, f)))
+    : JSON.parse(fs.readFileSync(path.join('source','terrain',f),'utf8'));
   const cells = waterCells(mm);
   const st = waterStats(mm, cells);
   console.log(`${map.padEnd(10)} water=${String(st.water).padStart(6)} shore=${String(st.shore).padStart(5)}`);
@@ -67,31 +69,19 @@ for (const f of files) {
   const dataPath = path.join(dataDir, `${map}.json`);
   if (!fs.existsSync(dataPath)) continue;
   if (dry) continue;
-  const data = JSON.parse(fs.readFileSync(dataPath, 'utf8'));
+  const old = fs.readFileSync(dataPath, 'utf8');
+  const data = JSON.parse(old);
+  if (data.rows !== mm.rows || data.cols !== mm.cols) throw Error('Map dimensions changed: '+map);
+  const nav = buildNavigation(mm, data.objects, map);
+  data.terrainWalkable = nav.terrainWalk;
+  data.walkable = nav.walk;
   data.waterWalkable = Array.from(cells);
-  if (restoreLand) {
-    // 撤掉"水面从陆军通行表剔除"的实验性改动：按原规则恢复
-    //   terrainWalkable = class ∈ {0xf,8,9} 且 layer1/2 为空（水面磁贴 class 仍是 0xf）
-    //   walkable        = 同一底线，但静态建筑（unit ≤ 26）所在格 = 0
-    const blockedByBuilding = new Set((data.objects || [])
-      .filter((o) => int(o.unit) <= 26)
-      .map((o) => int(o.A) * int(data.cols) + int(o.B)));
-    const land = data.terrainWalkable.slice();
-    const place = data.walkable.slice();
-    for (let a = 0; a < mm.rows; a++) {
-      for (let b = 0; b < mm.cols; b++) {
-        const i = a * mm.cols + b;
-        if (!cells[i]) continue;
-        const cls = (mm.layers[0][a][b] >> 12) & 0xf;
-        const passable = cls === 0xf || cls === 8 || cls === 9;
-        land[i] = passable ? 1 : 0;
-        place[i] = passable && !blockedByBuilding.has(i) ? 1 : 0;
-      }
-    }
-    data.terrainWalkable = land;
-    data.walkable = place;
-  }
-  fs.writeFileSync(dataPath, JSON.stringify(data));
+  if (Object.keys(nav.gatePassages).length) data.navigation.gatePassages = nav.gatePassages;
+  else if (data.navigation) delete data.navigation.gatePassages;
+  if (cells.some((v,i) => v && (nav.walk[i] || nav.terrainWalk[i]))) throw Error('Conflicting water cell: '+map);
+  const content = JSON.stringify(data);
+  if (content === old) continue;
+  fs.writeFileSync(dataPath, content);
   patched++;
 }
 console.log(dry ? 'dry run: nothing written' : `patched ${patched} data files with waterWalkable`);

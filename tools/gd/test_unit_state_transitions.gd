@@ -14,7 +14,7 @@ func run() -> void:
 	root.get_node("Game").current_map="chibic1"
 	var scene=load("res://main.tscn").instantiate();root.add_child(scene);scene.set_process(false)
 	template=scene.units.filter(func(u):return int(u.unit)==30)[0].duplicate(true)
-	leader_template=scene.selected[0].duplicate(true);metadata=scene.map_data.units.duplicate(true)
+	leader_template=scene.world.command_groups.control_group_leader(1).duplicate(true);metadata=scene.map_data.units.duplicate(true)
 	scene.scene.ready_to_save=false;scene.free()
 	attack_to_move()
 	gather_to_order()
@@ -58,16 +58,28 @@ func gather_deliver_retarget() -> void:
 	assert(is_same(worker.gather_obj, source) and worker.carry == amount and sim.food == capacity)
 	assert(Vector2(worker.ax, worker.ay).distance_to(Vector2(next.ax, next.ay)) > worker.vision * sim.tile_w)
 	sim.food = capacity - amount
+	# The disc rolls the deposit back even on equality (421C1D / 4262F0).
+	# Wait for another attempt so the assertion cannot pass just on cooldown.
+	var observed_retry := false
+	for tick in range(120):
+		var delay: float = worker.repath
+		sim.world.unit_actions._step_unit_inner(worker, sim.SIM_DT)
+		if worker.repath > delay:
+			observed_retry = true
+			break
+	assert(observed_retry and worker.state == "deliver" and worker.carry == amount)
+	assert(is_same(worker.gather_obj, source) and sim.food == capacity - amount)
+	sim.food -= 1.0
 	for tick in range(120):
 		sim.world.unit_actions._step_unit_inner(worker, sim.SIM_DT)
 		if worker.state == "gather": break
 	assert(worker.state == "gather" and is_same(worker.gather_obj, next))
-	assert(worker.carry == 0.0 and worker.carry_kind.is_empty() and sim.food == capacity)
+	assert(worker.carry == 0.0 and worker.carry_kind.is_empty() and sim.food == capacity - 1.0)
 	for tick in range(900):
 		sim.world.unit_actions._step_unit_inner(worker, sim.SIM_DT)
 		if worker.state == "deliver": break
 	assert(worker.carry == amount and worker.carry_kind == "food" and not next.alive)
-	assert(sim.food == capacity, "The first load was deposited exactly once")
+	assert(sim.food == capacity - 1.0, "The first load was deposited exactly once")
 	print("HARVEST TRANSITIONS PASS extract / full depot / one deposit / disconnected crop")
 
 func wood_retry() -> void:

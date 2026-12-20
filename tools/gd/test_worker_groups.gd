@@ -74,6 +74,7 @@ func _run() -> void:
 			if other != kind: assert(before[other] == after[other], "no passive / unrelated income")
 		battle.free()
 	var battle := _battle()
+	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	var hero: Dictionary = battle.selected[0]
 	var hero_uid: int = hero.uid
 	var original: Array = battle.units.filter(func(w): return int(w.unit)==30 and int(w.owner)==battle.player_owner)

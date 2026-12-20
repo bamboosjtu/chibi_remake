@@ -28,7 +28,7 @@ func run() -> void:
 	b = load("res://main.tscn").instantiate(); root.add_child(b)
 	b.set_process(false); b.cli_mode = true; b.ai = null
 	await process_frame; await process_frame
-	var leader: Dictionary = b.selected[0]
+	var leader: Dictionary = b.world.command_groups.control_group_leader(1)
 	var worker: Dictionary = b.units.filter(func(u): return int(u.unit) == 30 and int(u.get("group_officer", -1)) == int(leader.officer.index))[0]
 	b.selected = [worker]; worker.carry = 0
 	await capture("worker-member")
@@ -55,7 +55,7 @@ func run() -> void:
 	b.selected = [hq]; assert(b.world.production._queue_train(b.player_owner, hq, 30))
 	b.trainings[0].t = 60
 	await capture("hq-training")
-	assert(panel.work_icon.visible and not panel.work_badge.visible and panel.progress_bar.value == 40)
+	assert(panel.work_icon.visible and panel.work_badge.visible and panel.work_badge.text=="100人" and panel.progress_bar.value == 40)
 	assert(b.view.cmd_capsules.size() == 1)
 	assert(panel.work_icon.texture == b.remaster_art.recruitment_portrait(30))
 	b.world.production._cancel_training(hq)
@@ -67,8 +67,10 @@ func run() -> void:
 	b.selected = [barracks]; assert(b.world.production._queue_train(b.player_owner, barracks, 32))
 	b.trainings[0].t = 50
 	await capture("barracks-training")
-	assert(panel.work_icon.visible and not panel.work_badge.visible and panel.progress_bar.value == 50)
+	assert(panel.work_icon.visible and panel.work_icon.texture == b.remaster_art.recruitment_portrait(32))
+	assert(panel.work_badge.visible and panel.work_badge.text == "100人" and panel.progress_bar.value == 50)
 	b.world.production._cancel_training(barracks)
+	await _verify_specialized_panels(hq)
 	assert(b.world.entity_factory._spawn_unit(18, b.player_owner, 1100, 1600, true))
 	var site: Dictionary = b.units.back(); site.site = true; site.hp = site.maxhp * 0.25
 	b.selected = [site]
@@ -87,8 +89,8 @@ func _verify_mine_stock(worker: Dictionary) -> bool:
 	for mine in mines:
 		b.selected = [mine]
 		b.view.update_panel()
-		assert(mine.stock == 50000 and mine.map_object)
-		assert(b.view.classic_panel.values[3].text == "50000")
+		assert(mine.stock == (30000 if mine.A == 55 else 15000) and mine.map_object)
+		assert(b.view.classic_panel.values[3].text == str(int(mine.stock)))
 		assert(b.view.classic_panel.values[4].text == "可采集")
 	var target: Dictionary = mines[0]
 	b.selected = [target]
@@ -96,7 +98,7 @@ func _verify_mine_stock(worker: Dictionary) -> bool:
 	worker.gather_ticks = 99
 	b.harvesting.extract(worker, target)
 	b.view.update_panel()
-	assert(worker.carry == 200 and b.view.classic_panel.values[3].text == "49800", "Stock-only changes refresh the selection cache in the same tick")
+	assert(worker.carry == 200 and b.view.classic_panel.values[3].text == "29800", "Stock-only changes refresh the selection cache in the same tick")
 	worker.carry = 0.0
 	worker.carry_kind = ""
 	worker.state = "idle"
@@ -109,7 +111,7 @@ func _verify_mine_stock(worker: Dictionary) -> bool:
 	worker = b.units.filter(func(u): return int(u.uid) == worker_uid)[0]
 	b.selected = [target]
 	b.view.update_panel()
-	assert(target.stock == 49800 and b.view.classic_panel.values[3].text == "49800")
+	assert(target.stock == 29800 and b.view.classic_panel.values[3].text == "29800")
 	target.stock = 200.0
 	worker.gather_ticks = 99
 	b.harvesting.extract(worker, target)
@@ -141,11 +143,10 @@ func _verify_recruitment_portraits(hq: Dictionary) -> bool:
 		for i in range(ids.size()):
 			var variant: AtlasTexture = b.remaster_art.recruitment_portrait(ids[i])
 			assert(variant != null)
-			if i > 0:
-				assert(not separate_regions.has(variant.region), "original training tiers have distinct source frames")
-				separate_regions[variant.region] = true
+			assert(variant.region == portrait.region and variant.region.size.x >= 512)
+			assert(variant.atlas.resource_path.ends_with("recruitment-painted-v2.png"))
 			var badge := b.view.cmd_buttons[i].get_node_or_null("ProductionProgress") as Label
-			assert(badge == null or not badge.visible, "original artwork already contains its capacity label")
+			assert(badge != null and badge.visible and badge.text == b.view.cmd_capsules[i].progress_label)
 			assert(b.view.cmd_buttons[i].icon == variant)
 			assert(b.view.cmd_capsules[i].progress_label.begins_with(str([100,200,500,1000][i])))
 		if bid == 6:
@@ -162,9 +163,121 @@ func _verify_recruitment_portraits(hq: Dictionary) -> bool:
 			assert(b.player_commands.apply_tick(b.sim_tick + 1) == 1)
 			await capture("recruitment-6-training")
 			assert(b.view.classic_panel.work_icon.texture == b.remaster_art.recruitment_portrait(37))
-			assert(not b.view.classic_panel.work_badge.visible, "progress artwork already contains the 200 label")
+			assert(b.view.classic_panel.work_badge.visible and b.view.classic_panel.work_badge.text == "200人")
 			b.world.production._cancel_training(building)
 		b.player_tech.level = tier
-	assert(b.remaster_art.recruitment_portrait(34) == null and b.remaster_art.recruitment_portrait(40) == null)
+	assert(b.remaster_art.recruitment_portrait(34) != null and b.remaster_art.recruitment_portrait(40) != null)
 	print("RECRUITMENT PORTRAITS PASS distinct worker/cavalry/infantry/bow portraits / original tiers / disabled / active training")
 	return true
+
+func _verify_specialized_panels(hq: Dictionary) -> void:
+	root.size = Vector2i(1920,1080)
+	await process_frame
+	var saved_tech: Dictionary = b.player_tech.duplicate(true)
+	var mission: int = b.scenario_mission
+	var side: Dictionary = b.world.technology._ai_side(b.player_owner)
+	var gate: int = int(side.init[1])
+	side.init[1] = 4
+	var buildings := {0:hq}
+	for kind in [1, 2, 4, 8, 20]:
+		assert(b.world.entity_factory._spawn_unit(kind, b.player_owner, 1370 + 44*kind, 1771, true))
+		buildings[kind] = b.units.back()
+	var seen := {}
+	for bid in [0, 1, 4, 2, 8, 20]:
+		var rows: Array = {0:[0,1,2], 1:[0,1,2], 4:[3,4,5], 2:[6,7,8,9,10,11], 8:[18,19], 20:[20,21,22]}[bid]
+		for row in rows:
+			var icon: AtlasTexture = b.remaster_art.technology_icon(row,bid)
+			assert(icon != null and icon.region.size.x >= 300 and icon.region.size.y >= 300)
+			assert(not seen.has(icon) and icon.filter_clip and icon == b.remaster_art.technology_icon(row,bid))
+			seen[icon] = true
+	for uid in [34,46,48,47,49]:
+		var icon: AtlasTexture = b.remaster_art.recruitment_portrait(uid)
+		assert(icon != null and icon.filter_clip and not seen.has(icon))
+		seen[icon] = true
+	assert(seen.size() == 25)
+	for bid in [0,1,4,2]:
+		b.selected = [buildings[bid]]
+		await capture("technology-building-%d" % bid)
+		for item in {0:[[1,0]],1:[[1,0]],4:[[0,3]],2:[[0,6],[3,9]]}[bid]:
+			var btn: Button = b.view.cmd_buttons[item[0]]
+			assert(btn.visible and btn.text.is_empty() and btn.icon == b.remaster_art.technology_icon(item[1], bid))
+			assert(b.view.cmd_capsules[item[0]].tech == item[1] and not btn.disabled)
+	assert(not b.view.cmd_buttons[1].visible and not b.view.cmd_buttons[2].visible)
+	b.view.command_actions._on_cmd(3)
+	assert(b.player_commands.apply_tick(b.sim_tick+1)==1 and b.research_jobs[0].tech==9)
+	await capture("technology-armor-active")
+	assert(b.view.classic_panel.work_icon.texture == b.remaster_art.technology_icon(9,2))
+	b.view.command_actions._on_cmd(0)
+	assert(b.player_commands.apply_tick(b.sim_tick+1)==1 and b.research_jobs.is_empty())
+	await _verify_hq_upgrade(hq,buildings[2])
+	b.player_tech.level=2
+	b.player_tech.bow=3
+	b.player_tech.weapon=3
+	b.scenario_mission=29
+	b.selected=[buildings[8]]
+	await capture("technology-catapult")
+	assert(b.view.cmd_buttons[0].icon==b.remaster_art.recruitment_portrait(34))
+	assert(b.view.cmd_buttons[1].icon==b.remaster_art.technology_icon(18,8))
+	b.selected=[buildings[20]]
+	await capture("technology-dock")
+	assert(b.view.cmd_page_count==1 and b.view.cmd_capsules.size()==7)
+	for slot in range(7):
+		var btn: Button = b.view.cmd_buttons[slot]
+		var uid: int = [46,48,47,-1,-1,-1,49][slot]
+		var art: Texture2D = b.remaster_art.recruitment_portrait(uid) if uid>=0 else b.remaster_art.technology_icon(slot+17,20)
+		assert(btn.visible and btn.text.is_empty() and not btn.disabled and btn.icon == art)
+		assert(btn.get_global_rect().is_equal_approx(b.view.art_buttons[slot].btn.get_global_rect()))
+		var before: Dictionary = b.world.economy.player_resources().duplicate(true)
+		b.view.command_actions._on_cmd(slot)
+		assert(b.player_commands.apply_tick(b.sim_tick+1)==1)
+		if uid>=0:
+			assert(b.trainings.size()==1 and b.trainings[0].unit==uid)
+		else:
+			assert(b.research_jobs.size()==1 and b.research_jobs[0].tech==slot+17)
+		var cost: Dictionary = b.world.ai_economy.ai_unit_cost(uid) if uid>=0 else b.world.technology.tech_cost(slot+17)
+		var after: Dictionary = b.world.economy.player_resources()
+		for resource in ["gold","food","wood","stone"]:
+			assert(int(before[resource])-int(after[resource])==int(cost.get(resource,0)))
+		await capture("technology-dock-active-%d" % slot)
+		assert(b.view.classic_panel.work_icon.texture==art and not b.view.classic_panel.work_badge.visible)
+		b.view.command_actions._on_cmd(0)
+		assert(b.player_commands.apply_tick(b.sim_tick+1)==1 and b.trainings.is_empty() and b.research_jobs.is_empty())
+		b.view.update_panel()
+	b.player_tech = saved_tech
+	b.scenario_mission = mission
+	side.init[1]=gate
+	print("PRODUCTION ICONS PASS 25 HD cells / headquarters variants / sparse research slots / seven dock actions and costs")
+
+func _verify_hq_upgrade(hq: Dictionary, armory: Dictionary) -> void:
+	b.selected = [hq]
+	b.view.flush_visuals()
+	await capture("hq-tier1")
+	var panel = b.view.classic_panel
+	var start: Dictionary = b.world.economy.player_resources().duplicate(true)
+	var nodes: Dictionary = b.view.unit_nodes(hq)
+	assert(nodes.frame == 0 and panel.rank_label.text == "一级")
+	for attempt in 2:
+		b.view.command_actions._on_cmd(1)
+		assert(b.player_commands.apply_tick(b.sim_tick + 1) == 1)
+		b.view.flush_visuals()
+		await capture("hq-scaffold-%d" % attempt)
+		assert(nodes.frame == 3 and panel.rank_label.text == "一级")
+		assert(panel.portrait.texture.region == b.remaster_art.unit_icon(0,0).region)
+		assert(panel.work_icon.texture == b.remaster_art.technology_icon(0,0))
+		assert(b.gold == start.gold - 2000 and b.wood == start.wood - 1000 and b.stone == start.stone - 700 and b.food == start.food)
+		if attempt == 0:
+			b.view.command_actions._on_cmd(0)
+			assert(b.player_commands.apply_tick(b.sim_tick + 1) == 1)
+			b.view.flush_visuals()
+			await capture("hq-research-cancelled")
+			assert(nodes.frame == 0 and b.gold == start.gold - 500 and b.wood == start.wood - 250 and b.stone == start.stone - 175)
+			start = b.world.economy.player_resources().duplicate(true)
+	for tick in 200: b.world.technology._process_tech(b.SIM_DT)
+	b.view.flush_visuals()
+	await capture("hq-tier2")
+	assert(nodes.frame == 2 and panel.rank_label.text == "二级")
+	assert(panel.portrait.texture.region == b.remaster_art.unit_icon(0,2).region)
+	b.selected = [armory]
+	await capture("armory-after-hq")
+	assert(panel.rank_label.text == "一级" and b.view.cmd_buttons[0].visible and b.view.cmd_buttons[3].visible)
+	print("HEADQUARTERS VIEW PASS research scaffold / 75 percent refund / final roof and portrait / independent armory")

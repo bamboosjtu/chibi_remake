@@ -30,7 +30,7 @@ func capture(name: String) -> void:
 	assert(root.get_texture().get_image().save_png(output.path_join(name+".png"))==OK)
 
 func restored_mask() -> void:
-	var hero: Dictionary=battle.selected[0]
+	var hero: Dictionary=battle.world.command_groups.control_group_leader(1)
 	var home:=Vector2(hero.ax,hero.ay)
 	var points: Array=battle.units.filter(func(u):return int(u.owner)==battle.player_owner and bool(u.alive)).map(func(u):return Vector2(u.ax,u.ay))
 	var visible:=hidden_land(points)
@@ -92,13 +92,17 @@ func direction_poses() -> void:
 			assert(unit.clips.turn[(direction+2)%8].any(func(f):return int(f)==int(battle.view.unit_nodes(unit).frame)), "kind=%d screen=%d frame=%d pose=%s"%[kind,direction,int(battle.view.unit_nodes(unit).frame),str(pose)])
 			assert(not unit.clips.walk[(direction+2)%8].any(func(f):return int(f)==int(battle.view.unit_nodes(unit).frame)),"marching generals must never use their attack row")
 			var nodes: Dictionary=battle.view.unit_nodes(unit)
-			var key:=str(nodes.skin.texture.get_instance_id())+str(nodes.skin.region_rect)
+			# A mirrored diagonal is the same painted cell rendered facing west.
+			# Check its absolute heading as well as uniqueness of the rendered pose.
+			if kind == 32:
+				assert(nodes.skin.flip_h == ((direction + 2) % 8 > 4), "infantry must face the movement heading")
+			var key:=str(nodes.skin.texture.get_instance_id())+str(nodes.skin.region_rect)+str(nodes.skin.flip_h)
 			regions[key]=true
 			nodes.spr.reparent(stage)
 			nodes.spr.scale*=2.5
 			nodes.spr.position=Vector2(direction*160+80-float(unit.w)*1.25,row*170+160-float(unit.h)*2.5)
 			actors.append(unit)
-		assert(regions.size()==8,"each screen heading must sample its own sprite region")
+		assert(regions.size()==8,"each heading needs a distinct rendered pose for unit %d" % kind)
 		label(stage,"Type %d - locomotion"%kind,Vector2(0,row*170+25))
 	for child in battle.view.get_children():
 		if child is CanvasLayer:child.hide()

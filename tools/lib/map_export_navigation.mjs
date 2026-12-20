@@ -1,3 +1,5 @@
+import {isLandTile} from './water_grid.mjs';
+
 const LIU_FIRST_GATE_PASSAGES = {
   // Cell centres follow the axes of the front apertures through both wall
   // faces. At the south/west openings the old gate entity is one tile off-axis.
@@ -8,6 +10,37 @@ const LIU_FIRST_GATE_PASSAGES = {
   '13/214': {width: 34.760093001277376, cells: [[13, 210], [12, 211], [12, 212]]},
 };
 
+// In the diamond lattice u and v follow the two wall directions. The MED
+// footing of a near-facing gate sits two half-rows below the arch. Opening a
+// 3x3 block in staggered (A,B) space left an S-shaped slit for single bodies.
+// Open the three wall layers along the actual wall normal instead.
+function wallPassage(mm, gate) {
+  function at(u, v) {
+    const b = gate.B + u - v;
+    const a = Math.floor((2 * gate.A + (gate.B & 1) + u + v) / 2);
+    if (a < 0 || b < 0 || a >= mm.rows || b >= mm.cols) return null;
+    return [a,b];
+  }
+  const hasStructure = (u,v) => {
+    const cell = at(u,v);
+    return cell && [1,2].some(layer => mm.layers[layer][cell[0]][cell[1]] !== 0xffff);
+  };
+  const near = gate.unit === 16
+    ? hasStructure(0,2) && !hasStructure(0,-1)
+    : hasStructure(-2,0) && !hasStructure(1,0);
+  const cells = [];
+  for (let u = -1; u <= 1; u++) {
+    for (let v = -1; v <= 1; v++) {
+      const cell = at(u - Number(near),v + Number(near));
+      if (!cell) return null;
+      const ground = mm.layers[0][cell[0]][cell[1]];
+      if (!isLandTile(ground)) return null;
+      cells.push(cell);
+    }
+  }
+  return {width:66, cells:cells.sort(([a,b],[c,d])=>b-d || a-c)};
+}
+
 export function buildNavigation(mm, objects, mapId = '') {
   const terrainWalk = new Array(mm.rows * mm.cols).fill(1);
   // 放置用（**建造**）：与移动同底线（结构物上都不能走也不能建）。
@@ -15,8 +48,7 @@ export function buildNavigation(mm, objects, mapId = '') {
   for (let a = 0; a < mm.rows; a++) {
     for (let b = 0; b < mm.cols; b++) {
       const t0 = mm.layers[0][a][b];
-      const hi = (t0 >> 12) & 0xf;
-      let passable = t0 !== 0xffff && (hi === 0xf || hi === 8 || hi === 9);
+      let passable = isLandTile(t0);
       if (passable) {
         for (let L = 1; L < 3; L++) {
           if (mm.layers[L][a][b] !== 0xffff) { passable = false; break; } // 崖壁/栅栏/城墙
@@ -39,13 +71,17 @@ export function buildNavigation(mm, objects, mapId = '') {
       gatePassages[key] = LIU_FIRST_GATE_PASSAGES[key];
       continue;
     }
+    const passage = wallPassage(mm, ob);
+    if (passage) {
+      gatePassages[key] = passage;
+      continue;
+    }
     for (let da = -1; da <= 1; da++) {
       for (let db = -1; db <= 1; db++) {
         const a = ob.A + da, b = ob.B + db;
         if (a < 0 || b < 0 || a >= mm.rows || b >= mm.cols) continue;
         const t0 = mm.layers[0][a][b];
-        const hi = (t0 >> 12) & 0xf;
-        if (!(t0 !== 0xffff && (hi === 0xf || hi === 8 || hi === 9))) continue;
+        if (!isLandTile(t0)) continue;
         const i2 = a * mm.cols + b;
         if (!terrainWalk[i2]) gateOpen++;
         terrainWalk[i2] = 1;

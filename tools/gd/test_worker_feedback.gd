@@ -17,6 +17,7 @@ func run() -> void:
 	b.set_process(false); b.cli_mode = true; b.ai = null
 	for unit in b.units: b.world.command_groups._cancel_unit_command(unit); unit.hold = true
 	var hq: Dictionary = b.units.filter(func(u): return u.owner == b.player_owner and int(u.unit) == 0)[0]
+	b.selected = [b.world.command_groups.control_group_leader(1)]
 	var leader: Dictionary = b.selected[0]
 	b.view.update_panel() # Cache the grouped panel before selecting a new worker.
 	b.selected = [hq]; b.gold = 20000; b.wood = 20000; b.food = 20000

@@ -10,6 +10,7 @@ func run() -> void:
 	var battle=load("res://main.tscn").instantiate();root.add_child(battle);battle.set_process(false)
 	battle.view.event_view.restore_history();battle.view.flush_visuals()
 	var reader: Node2D=battle.view.host
+	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	var actor: Dictionary=battle.selected[0]
 	var target: Dictionary=battle.units.filter(func(unit):return int(unit.owner)!=battle.player_owner and unit.alive)[0]
 	var mask: Dictionary=reader.queries.map.visibility_view()

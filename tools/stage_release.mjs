@@ -80,7 +80,10 @@ add('art/full/manifest.json');add('art/full/team_palette.json');add('art/full/te
 for(const entry of Object.values(full.runtimeAssets||{}))if(entry.texture)add(entry.texture);
 const gateTerrain='art/full/gate_terrain/manifest.json';
 add(gateTerrain);
-for(const entries of Object.values(JSON.parse(readSource(gateTerrain)).maps))for(const entry of entries){add(entry.texture);add(entry.roadTexture);}
+const gateData=JSON.parse(readSource(gateTerrain));
+for(const entries of Object.values(gateData.maps))for(const entry of entries){add(entry.texture);add(entry.roadTexture);}
+for(const entries of Object.values(gateData.corners||{}))for(const entry of entries)add(entry.texture);
+for(const file of Object.values(gateData.wallDepth||{}))add(file);
 for(const entries of [full.atlases,full.officers,full.backgrounds])for(const entry of Object.values(entries)){
   add(entry.texture);for(const frame of entry.frames||[])if(frame.texture)add(frame.texture);
 }

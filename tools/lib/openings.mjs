@@ -63,16 +63,18 @@ function sideLines(s, map, playerOwner) {
     const off = byIdx.get(idx - 1);
     const rank = s.ranks[i];
     let level = rank > 0 ? rank - 1 : Number(off?.level ?? 0);
-    if (idx <= 33 && level === 0) level = 5;
+    if (rank === 0 && idx >= 1 && idx <= 33 && level === 0) level = 5;
     const rankText = rank > 0 ? `档次 ${rank}（等级 ${level}）` : `档次 0（默认等级 ${level}）`;
     const ts = byOfficer.get(idx) ?? [];
-    let comp = ts.length ? compText(ts) : '无开局部队';
+    const naval = ts.length && [46,47,48,49,52].includes(ts[0].unit);
+    let comp = ts.length ? (naval ? '主将乘旗舰（52），所辖' : '') + compText(ts) : '无开局部队';
     if (ts.length > 15) comp += '（超过 15，编入可能受限）';
     if (ts.length) byOfficer.delete(idx);
     lines.push(officerLine(off, rankText, comp));
   });
   for (const [idx, ts] of [...byOfficer.entries()].filter(([i]) => i !== 0).sort((a, b) => a[0] - b[0])) {
-    lines.push(officerLine(byIdx.get(idx - 1), '地图额外（不在本关名单）', compText(ts)));
+    const ship = [46,47,48,49,52].includes(ts[0].unit) ? '主将乘旗舰（52），所辖' : '';
+    lines.push(officerLine(byIdx.get(idx - 1), '地图额外（不在本关名单）', ship + compText(ts)));
   }
   const un = byOfficer.get(0);
   if (un) lines.push(`  - 未编组部队 — ${compText(un)}`);
@@ -111,7 +113,7 @@ out.push('# 附录：各关开局配置');
 out.push('');
 out.push('> 覆盖 34 关：曹操线 C1–C17、刘备线 L1–L16（含 L7A/L7B）。');
 out.push('> 数据来源：`godot/chibi_remake/data/chibi*.json`（参战方、资源、名单、档次、部队与建筑）与 `data/db/officers.json`（从 0 开始的武将索引）；关卡的统辖编号从 1 开始。生成入口 `node tools/lib/openings.mjs`。');
-out.push('> 开局规则：地图中每支部队带统辖武将编号；加载时以该武将的首支部队位置为锚点、搜索合法空格生成武将本体（生命取类型基础值，士气 70），其余同编号部队编入其名下。武将等级 = 档次 − 1（档次 0 用默认等级；编号 1–33 且等级为 0 时置 5）。名单中未带兵的武将不自动出场。');
+out.push('> 开局按统辖编号编组，主将以首支部队为锚点在可通行格登场，初始兵力 500，士气 70。水上主将使用旗舰，面板人数只统计所辖部队。名单中指定了档次时，武将等级为档次减一。档次为零时使用默认等级，其中编号 1–33 且等级为零的名单内武将从 5 级开始。名单外武将保留自身等级，未带兵的武将不自动出场。');
 out.push('');
 out.push('## 总览');
 out.push('');

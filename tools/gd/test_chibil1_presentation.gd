@@ -7,7 +7,8 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.get_node("Game").current_map = "chibil1"
-	for dimensions in [Vector2i(640, 480), Vector2i(1920, 1080), Vector2i(1560, 1440)]:
+	var last_width := 0.0
+	for dimensions in [Vector2i(640, 480), Vector2i(1560, 1440), Vector2i(1920, 1080), Vector2i(2560,1440), Vector2i(3840,2160)]:
 		var viewport := SubViewport.new()
 		viewport.size = dimensions
 		root.add_child(viewport)
@@ -16,16 +17,28 @@ func _run() -> void:
 		battle.set_process(false); battle.cli_mode = true
 		await process_frame; await process_frame
 		var view: Node2D = battle.view
-		var expected := minf(float(dimensions.x) / 640.0, float(dimensions.y) / 480.0)
+		var ui := minf(float(dimensions.x) / 640.0, float(dimensions.y) / 480.0)
+		var expected := ui / sqrt(maxf(1.0, minf(dimensions.x / 1920.0, dimensions.y / 1080.0)))
 		assert(is_equal_approx(battle.cam.zoom.x, expected))
 		var area: Rect2 = view.battle_rect()
+		if dimensions.x >= 1920:
+			assert(area.position.is_equal_approx(Vector2(24,48)*ui))
+			# 24 left + 128 content + two 7-unit borders. The field gains
+			# the space reclaimed from the former 157-unit sidebar.
+			assert(area.size.is_equal_approx(Vector2(dimensions)-Vector2(24+128+2*7,48+24)*ui))
+			assert(is_equal_approx(dimensions.x-area.end.x,142.0*ui))
+			assert(area.size.x / expected > last_width)
+			last_width = area.size.x / expected
 		var building: Dictionary = {}
 		for u in battle.units:
 			if int(u.unit) == 0 and int(u.owner) == battle.player_owner: building = u
 		assert(not building.is_empty())
 		var centre: Vector2 = view.get_canvas_transform() * Vector2(building.ax, building.ay - 60)
 		var composition := (centre.x - area.position.x) / area.size.x
-		assert(composition > 0.65 and composition < 0.95, "HQ must stay toward the right")
+		assert(absf(centre.x - area.get_center().x + 44 * expected) < 2, "L1 HQ offset follows the original camera")
+		assert(battle.selected.is_empty() and not view.classic_panel.visible)
+		battle.selected = [battle.world.command_groups.control_group_leader(1)]
+		view.update_panel()
 		assert(battle.selected.size() == 1)
 		var leader: Dictionary = battle.selected[0]
 		var panel: Rect2 = view.right_panel.get_global_rect()
@@ -54,7 +67,7 @@ func _run() -> void:
 		view.set_frame(hero, 0)
 		assert(battle.view.unit_nodes(hero).skin.visible and battle.view.unit_nodes(hero).spr.self_modulate.a < 0.1)
 		var colour: ShaderMaterial = battle.view.unit_nodes(hero).skin.material
-		assert(colour != null and int(battle.view.unit_nodes(hero).skin.get_meta("owner")) == 0, "human army uses original magenta palette slot")
+		assert(colour != null and int(battle.view.unit_nodes(hero).skin.get_meta("owner")) == 2, "Liu Bei uses the same palette as player or opponent")
 		var ramp: GradientTexture1D = colour.get_shader_parameter("team_ramp")
 		var tint := ramp.gradient.sample(0.6)
 		assert(tint.r > tint.g and tint.b > tint.g, "magenta team ramp")

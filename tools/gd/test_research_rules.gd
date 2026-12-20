@@ -19,6 +19,7 @@ func run() -> void:
 	b.set_process(false);b.cli_mode=true;b.ai=null
 	await process_frame;await process_frame
 	b.view.event_view.restore_history()
+	b.selected = [b.world.command_groups.control_group_leader(1)]
 	var leader: Dictionary=b.selected[0]
 	var workers: Array=b.units.filter(func(u):return u.alive and int(u.owner)==b.player_owner and int(u.unit)==30)
 	var worker: Dictionary=workers[0]
@@ -105,15 +106,15 @@ func run() -> void:
 	var hq: Dictionary=b.units.filter(func(u):return int(u.owner)==b.player_owner and int(u.unit)==0)[0]
 	var edge: Vector2=b.world.interaction_paths._edge_point(hq,Vector2(worker.ax,worker.ay),b.DEPOSIT_EDGE_PX)
 	worker.ax=edge.x;worker.ay=edge.y;worker.carry=200;worker.carry_kind="wood"
-	assert(b.world.harvest_orders._deposit_carry(worker) and int(leader.officer.exp)==kill_xp+1)
-	assert(not b.world.harvest_orders._deposit_carry(worker) and int(leader.officer.exp)==kill_xp+1)
+	assert(b.world.harvest_orders._deposit_carry(worker) and int(leader.officer.exp)==kill_xp)
+	assert(not b.world.harvest_orders._deposit_carry(worker) and int(leader.officer.exp)==kill_xp)
 	worker.carry=200;worker.carry_kind="food";b.food=b.world.harvest_orders._food_capacity(b.player_owner)
-	assert(not b.world.harvest_orders._deposit_carry(worker) and int(leader.officer.exp)==kill_xp+1)
+	assert(not b.world.harvest_orders._deposit_carry(worker) and int(leader.officer.exp)==kill_xp)
 	worker.carry=0;worker.carry_kind=""
 	hq.site=true
 	for member in workers:member.build_target=hq
 	b.world.construction_orders._complete_site(hq)
-	var build_total: int=kill_xp+1+int(Growth.reward(0).killXp)
+	var build_total: int=kill_xp+int(Growth.reward(0).killXp)
 	assert(int(leader.officer.exp)==build_total)
 	b.world.construction_orders._complete_site(hq);assert(int(leader.officer.exp)==build_total)
 	b.rules.apply_effect({"kind":"officer_experience","officer":int(leader.officer.index)+1})
@@ -123,7 +124,8 @@ func run() -> void:
 	b.rules.apply_effect({"kind":"officer_experience","officer":int(leader.officer.index)+1,"amount":1})
 	assert(int(leader.officer.level)==1 and leader.officer.exp==0 and leader.hp==333 and Combat.defence(leader)==defence_before)
 	panel([leader],"worker",[16130,16131,16138,16139,16141,16134,16136,16142])
-	assert(b.view.classic_panel.values[2].text=="0/500")
+	assert(b.view.classic_panel.values[2].text=="0" and b.view.classic_panel.captions[5].text=="人数")
+	assert(not b.view.classic_panel.captions[0].visible and not b.view.classic_panel.captions[1].visible)
 	assert(b.session_actions.save_game())
 	var saved: Dictionary=root.get_node("Game").load_save()
 	assert(b.saver.apply_snapshot(saved))

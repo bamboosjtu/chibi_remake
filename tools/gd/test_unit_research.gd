@@ -13,7 +13,7 @@ func fixture() -> void:
 	game.current_map="chibil1"
 	b=load("res://main.tscn").instantiate();root.add_child(b)
 	b.set_process(false);b.cli_mode=true;b.ai=null
-	if template.is_empty():template=b.map_data.units.duplicate(true);officer=b.selected[0].officer.duplicate(true)
+	if template.is_empty():template=b.map_data.units.duplicate(true);officer=b.world.command_groups.control_group_leader(1).officer.duplicate(true)
 	while not b.units.is_empty():b.world.battle_simulation._free_unit_at(b.units.size()-1)
 	var land:Array=[];var water:Array=[]
 	for a in range(60):
@@ -39,6 +39,39 @@ func cast(caster:Dictionary,index:int,target:Dictionary) -> void:
 func snap() -> Dictionary:
 	b.world.set_definition(b.map_data)
 	assert(game.save_game(b.units,b.world.economy.player_resources(),b.scene_controller._save_extra()));return game.load_save()
+func check_deployed_recovery(commander: Dictionary, member: Dictionary) -> void:
+	var previous_hp: float = commander.hp
+	var previous_points: float = commander.mou
+	var previous_tick: int = b.sim_tick
+	var member_points: float = member.mou
+	commander.hp -= 20
+	commander.mou = 10.0
+	assert(commander.inspired_t == 0)
+	b.sim_tick = 99
+	b.world.officer_teams._process_officer_recovery()
+	assert(commander.mou == 10 and commander.hp == previous_hp - 20)
+	for tick in range(100, 1801, 100):
+		b.sim_tick = tick
+		b.world.officer_teams._process_officer_recovery()
+	assert(commander.mou == 100 and member.mou == member_points and commander.hp == previous_hp - 20)
+	var threshold := 2 * int(commander.officer.intellect) + 15
+	commander.mou = threshold - 1
+	b.sim_tick = 1900
+	b.world.officer_teams._process_officer_recovery()
+	assert(commander.mou == threshold + 4)
+	b.sim_tick = 2000
+	b.world.officer_teams._process_officer_recovery()
+	assert(commander.mou == threshold + 4)
+	commander.mou = 10.0
+	commander.die_t = 0.0
+	b.sim_tick = 2100
+	b.world.officer_teams._process_officer_recovery()
+	assert(commander.mou == 10 and commander.hp == previous_hp - 20)
+	commander.die_t = -1.0
+	commander.mou = previous_points
+	commander.hp = previous_hp
+	b.sim_tick = previous_tick
+	print("OFFICER RECOVERY PASS deployed without inspiration / 100 ticks / threshold / no healing or death recovery")
 func run() -> void:
 	game=root.get_node("Game");fixture()
 	var reference:Dictionary=JSON.parse_string(FileAccess.get_file_as_string(get_script().resource_path.get_base_dir().path_join("../../research/20-units/data/units.json").simplify_path()))
@@ -108,9 +141,15 @@ func run() -> void:
 	fixture();var caster:=hero(Vector2i(40,30));var member:=spawn(30,Vector2i(41,30));member.group_officer=42
 	var distant:=spawn(30,Vector2i(52,70));distant.group_officer=42
 	var unrelated:=spawn(30,Vector2i(42,30));caster.mou=200
+	check_deployed_recovery(caster, member)
 	var morale:float=caster.status_173
 	cast(caster,0,member)
 	assert(caster.inspired_t==800 and distant.inspired_t==800 and unrelated.inspired_t==0 and caster.status_173==morale and caster.mou==150)
+	var projection := preload("res://app/read_models/unit_projection.gd").new()
+	assert(projection.selection(b)[0].display_morale == int(morale) + 50)
+	caster.inspired_t = 0
+	assert(projection.selection(b)[0].display_morale == int(morale) and caster.status_173 == morale)
+	caster.inspired_t = 800
 	b.sim_tick=100;b.world.officer_teams._process_officer_recovery();assert(caster.mou==155)
 	caster.mou=1000;cast(caster,1,member);assert(member.haste_t==800 and distant.haste_t==800 and unrelated.haste_t==0)
 	for i in range(18):var extra:=spawn(30,Vector2i(45+i%8,80+i));extra.group_officer=42
@@ -132,7 +171,8 @@ func run() -> void:
 	for tick in range(100):b.world.unit_actions._step_unit(enemy,b.SIM_DT)
 	assert(enemy.effect_task==0 and enemy.effect_tasks.is_empty())
 	fixture();caster=hero(Vector2i(40,30));var trap:=spawn(30,Vector2i(42,32));trap.hold=true
-	var victim:=hero(Vector2i(48,34),3,67);victim.hp=200;victim.status_173=70
+	# Put both targets in the worker's actual four-tile sight radius.
+	var victim:=hero(Vector2i(45,34),3,67);victim.hp=200;victim.status_173=70
 	var nearer:=hero(Vector2i(43,32),3,68);nearer.status_173=70
 	cast(caster,5,trap)
 	for tick in range(29):b.world.unit_actions._step_unit(trap,b.SIM_DT)
@@ -142,12 +182,13 @@ func run() -> void:
 	b.world.unit_actions._step_unit(trap,b.SIM_DT);assert(victim.hp==200 and victim.status_173==20 and nearer.status_173==70 and trap.rolling_t==0)
 	for tick in range(35):b.world.unit_actions._step_unit(trap,b.SIM_DT)
 	assert(victim.status_173==20)
-	print("UNIT STRATAGEM PASS team15 / distant members / inspiration MOU / confusion queues behind work and expires / rolling first enemy in vision morale50 once / saved29th tick")
+	print("UNIT STRATAGEM PASS team15 / distant members / temporary inspiration morale / confusion queues behind work and expires / rolling first enemy in vision morale50 once / saved29th tick")
 	fixture();caster=hero(Vector2i(40,30));member=spawn(32,Vector2i(41,30));member.group_officer=42
 	var archer:=spawn(45,Vector2i(42,30));archer.group_officer=42
 	var cavalry:=spawn(36,Vector2i(43,30));cavalry.group_officer=42
 	cast(caster,6,member)
 	assert(b.CombatRules.effective_range(member)==5 and b.CombatRules.effective_range(archer)==7 and not b.CombatRules.ambush(cavalry))
+	assert(b.visibility.effective_vision(member)==5)
 	b.stratagems.set_status(member,4);assert(b.CombatRules.effective_range(member)==5 and b.visibility.effective_vision(member)==10)
 	victim=hero(Vector2i(44,30),3,67);victim.defence=9999;victim.defence_b=9999
 	assert(b.world.combat._damage(member,victim)==30 and b.world.combat._damage(archer,victim)==30)

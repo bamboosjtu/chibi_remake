@@ -29,6 +29,7 @@ func restore(d: Dictionary, arr: Array, plan: Dictionary) -> bool:
 	var speed: int = int(plan.speed)
 	var decor_snapshot: Dictionary = plan.decor
 	# Unit factories must see snapshot technology, never the live world's levels.
+	host.world.technology.research_sites.restore(simulation.get("researchSites",{}))
 	battle.player_tech=simulation.get("playerTech",{}).duplicate(true)
 	battle.army_tech=_numeric_keys.call(simulation.get("armyTech",{})).duplicate(true)
 	# ---- 校验通过：开始交换世界 ----
@@ -45,6 +46,7 @@ func restore(d: Dictionary, arr: Array, plan: Dictionary) -> bool:
 		if target.stock <= 0: host.world.harvest_orders._remove_decor(target)
 
 	host.world.officer_pool._restore_officer_pool(simulation.get("officerPool", {}))
+	host.world.officer_pool.restore_entry(simulation.get("entryOfficers", {}))
 	battle.selected.clear()
 	while not battle.units.is_empty():
 		host.world.battle_simulation._free_unit_at(battle.units.size() - 1)

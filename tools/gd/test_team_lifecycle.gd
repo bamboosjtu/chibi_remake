@@ -8,7 +8,7 @@ func _run() -> void:
 	var b = load("res://main.tscn").instantiate(); root.add_child(b)
 	b.set_process(false); b.cli_mode = true
 	assert(b.world.command_groups.control_group_size(1) > 1, "开局第一支队伍应占据编队1")
-	b.selected.clear()
+	assert(b.selected.is_empty() and not b.view.classic_panel.visible)
 	assert(b.world.command_groups._group_recall(1) and not b.selected.is_empty(), "数字1应呼出编队1")
 	var hero: Dictionary = b.selected.filter(func(u): return not (u.get("officer", {}) as Dictionary).is_empty())[0]
 	var idx := int(hero.officer.index)

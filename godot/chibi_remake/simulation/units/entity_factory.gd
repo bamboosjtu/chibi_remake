@@ -30,10 +30,10 @@ func _make_unit(ob: Dictionary, is_map_object: bool) -> Dictionary:
 	var template := _unit_template(ob)
 	var u := _unit_record(ob, is_map_object, template)
 	battle.sheet_by_unit["%d_%d" % [int(ob.unit), int(ob.owner)]] = str(ob.sheet)
-	# 用户确认首版统一铁矿50000、民居500；保留tail_value供后续规则校准。
 	if is_map_object and Config.STOCK_UNITS.has(int(ob.unit)):
-		u["stock"] = 50000.0 if int(ob.unit) == 22 else 500.0
-		u["stock_max"] = u.stock # 用户确认首版统一存量；逐点差异列入GAP。
+		# The MED value is the individual deposit, including initially empty houses.
+		u["stock"] = float(template.tail_v)
+		u["stock_max"] = u.stock
 	_initialize_unit(u, ob, int(template.w), int(template.h), float(template.k))
 	return u
 

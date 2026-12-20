@@ -45,6 +45,43 @@ func make(uid: int, owner: int, kind: int, cell: Vector2i, hp := 1000.0) -> Dict
 	position(u, cell)
 	return u
 
+## A diagonal wall corner next to a gate, then the back of a nine-cell dock.
+## An adjacent cell can be legal for standing but still outside melee contact.
+func _verify_building_approach(kind: int) -> void:
+	blank()
+	var gate := kind in [16, 17]
+	var origin := Vector2i(15, 16) if gate else Vector2i(15, 10)
+	var attacker := make(1, 3, 35, origin)
+	var building := make(2, 1, kind, Vector2i(16, 15))
+	building.is_building = true
+	building.w = 88; building.h = 90
+	attacker.attack = 40.0; attacker.atk_range = 1.0; attacker.rate = 1000
+	attacker.clips = {"walk": [[0, 1, 2]]}
+	attacker.state = "attack"; attacker.target = building
+	install([attacker, building])
+	if gate:
+		sim.nav.block(Vector2i(16, 16))
+		sim.nav.block(Vector2i(15, 15))
+		sim.nav.register_gate(building)
+		assert(not sim.world.combat._melee_line_clear(attacker, building))
+	else:
+		sim.nav.rebuild_buildings(sim.units)
+	assert(sim.world.interaction_paths._edge_cell_distance(attacker, building) == 1)
+	var start: Vector2 = sim.nav.anchor_of(origin.x, origin.y)
+	var initial := float(building.hp)
+	var moved := false
+	for tick in range(360):
+		var before: Vector2 = Vector2(attacker.ax, attacker.ay)
+		var clear := bool(sim.world.combat._melee_line_clear(attacker, building))
+		sim.world.unit_actions._step_unit_inner(attacker, sim.SIM_DT)
+		var where := Vector2(attacker.ax, attacker.ay)
+		if gate: assert(not building.gate_open, "敌人的攻击不能开启城门")
+		assert(before.distance_to(where) <= sim.SPEED * sim.SIM_DT * 2 + 0.01)
+		if not clear: assert(float(building.hp) == initial, "不能穿过墙角造成伤害")
+		moved = moved or start.distance_to(where) > 1.0
+		if float(building.hp) < initial: break
+	assert(moved and float(building.hp) < initial, "近战应绕到可接触建筑的位置 %d" % kind)
+
 func run() -> void:
 	# 取一个真实单位字典作为字段模板（单位字段随版本增长，手写夹具容易漏键）。
 	root.get_node("Game").current_map = "chibic1"
@@ -53,6 +90,7 @@ func run() -> void:
 	scene.set_process(false); scene.cli_mode = true
 	template = scene.units.filter(func(u): return int(u.unit) == 30 and int(u.owner) == scene.player_owner)[0].duplicate(true)
 	scene.free()
+	for kind in [16, 17, 20]: _verify_building_approach(kind)
 
 	# ---- R05：一圈封锁时不得让位到墙外 ----
 	blank()

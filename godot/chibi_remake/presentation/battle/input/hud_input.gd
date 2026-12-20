@@ -40,8 +40,9 @@ func draw_hover_at(mp: Vector2) -> void:
 	if nm != _ui._art_hover_name:
 		_ui._art_hover_name = nm
 		_ui.art_tip.visible = nm != ""
-		_ui.art_tip.text = "  %s  " % nm
+		_ui.art_tip.text = nm
 		_ui.info.visible = nm == "" and _ui.info.text != ""
+		_dep_selection_info.update_hud_text()
 
 func _clear_console_capture() -> void:
 	if _ui._hot_pressed >= 0: _dep_command_art._set_art_state(_ui._hot_pressed,0)
@@ -73,6 +74,10 @@ func _input(event: InputEvent) -> void:
 			_dep_camera_controller._minimap_navigate(event.position)
 			surface.get_viewport().set_input_as_handled()
 			return
+	if event.is_action_pressed("battle_cancel") and _dep_command_art.placing_building():
+		_ui.host.actions.cancel_placement()
+		surface.get_viewport().set_input_as_handled()
+		return
 	if event.is_action_pressed("battle_cancel") and (_ui.art_sub != "" or _ui.build_menu):
 		_dep_command_art._close_art_sub()
 		surface.get_viewport().set_input_as_handled()
@@ -84,6 +89,17 @@ func _input(event: InputEvent) -> void:
 		return
 	var mb := event as InputEventMouseButton
 	if mb.button_index == MOUSE_BUTTON_RIGHT:
+		if mb.pressed and _ui.build_menu:
+			_dep_command_art._close_art_sub()
+			surface.get_viewport().set_input_as_handled()
+			return
+		if mb.pressed and _ui.minimap != null and _ui.minimap.get_global_rect().has_point(mb.position):
+			var point: Vector2 = _dep_camera_controller.minimap_target(mb.position)
+			var bounds: Vector2 = _ui.host.queries.map.camera_bounds()
+			if Rect2(Vector2.ZERO, bounds).has_point(point) and not _ui.host.queries.unit.selection_views().is_empty():
+				_ui.host.actions.submit_point_order(point, true)
+			surface.get_viewport().set_input_as_handled()
+			return
 		# 右键落在**不透明 HUD 面板**上时不该变成世界命令（原版点面板什么也不做）
 		if mb.pressed and _hud_panel_at(mb.position):
 			surface.get_viewport().set_input_as_handled()

@@ -13,6 +13,7 @@ func run() -> void:
 	battle=load("res://main.tscn").instantiate(); root.add_child(battle)
 	battle.set_process(false); battle.cli_mode=true; battle.ai=null
 	for unit in battle.units: battle.world.command_groups._cancel_unit_command(unit); unit.hold=true
+	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	var captain: Dictionary = battle.selected[0]
 	var uid := int(captain.uid)
 	var option: Dictionary = battle.build_types.filter(func(value): return int(value.unit)==10)[0]

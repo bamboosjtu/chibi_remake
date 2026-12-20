@@ -29,6 +29,7 @@ func run() -> void:
 	var game := root.get_node("Game"); game.current_map = "chibil1"
 	battle = load("res://main.tscn").instantiate(); root.add_child(battle)
 	battle.set_process(false); battle.cli_mode = true; battle.ai = null
+	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	caster = battle.selected[0]
 	enemy = battle.units.filter(func(u): return u.owner != battle.player_owner and not u.get("officer",{}).is_empty())[0]
 	caster.vision = 20

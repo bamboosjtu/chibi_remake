@@ -10,6 +10,10 @@ Game、SaveEnvelope 和恢复器共用版本定义。RulesIdentity 只比较当�
 
 ## 2. 文件结构
 
+当前战斗规则标识为 `battle-rules-v5`。存档外层仍为 v9，旧规则指纹的记录不能直接载入新版战局。保留原存档，使用对应版本读取。
+
+玩家完成研究后，`simulation.researchSites` 按建筑 UID 保存已完成的研究、失去设施后仍有效的加成和大本营实际升级次数。空记录省略。读档先检查记录归属、建筑类型、存活状态、研究种类和数值范围，再按该记录恢复战斗效果。额外的建筑生命奖励同时受研究次数和战场经过时间限制。
+
 顶层必需字段为 v、kind、map、nextUid、gameEnd、units、resources、trainings、simulation、checksum。kind 必须为 save；nextUid 为非负 32 位整数；gameEnd 为 0、1、2。resources 必须且只能包含 gold、wood、food、stone 四个有限非负值。
 
 单位记录由 UnitSchema 的 record 组完整生成，包括 UID、类型、归属、位置、HP、存活、状态、地图对象标记和武将索引。UID 唯一，building 与兵种分类一致。simulation 使用 Schema 的持久字段及关系编码；写入前检查必需标量和关系字段，拒绝 null、未知字段和派生格缓存。既有兼容 v9 的可省略字段沿用读取缺省。库存 stock/stock_max 是显式可选能力，普通建筑不能因缺省填零获得资源点身份。
@@ -48,7 +52,7 @@ read_slot 返回 data 与 source（primary、backup、none）；列表标题和�
 
 ## 7. 验证
 
-test_current_format 验证当前格式读写、旧版本和缺失身份拒绝，并使用历史 v9 夹具检查同图、跨图、备份及续跑；test_save_validity/test_save_boundaries 验证正确 checksum 下的坏字段、有界解析、备份保护与输入隔离。读写续跑、原生/脚本对照和世界回滚分别由完整场景测试覆盖。测试套件是工具清单的权威来源，不由本章固定计数。
+test_current_format 验证当前格式读写、旧版本和缺失身份拒绝，并保留建筑费用变化前的历史 v9 样本以验证拒收与保护当前战场。新规则样本用于验证同图、跨图、备份和第 31 到 38 tick 的续跑。test_save_validity/test_save_boundaries 验证正确 checksum 下的坏字段、有界解析、备份保护与输入隔离。读写续跑、原生/脚本对照和世界回滚分别由完整场景测试覆盖。测试套件是工具清单的权威来源，不由本章固定计数。
 
 ## 保存查询边界
 

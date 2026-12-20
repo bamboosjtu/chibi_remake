@@ -1,6 +1,6 @@
 extends RefCounted
 ## Data rules are fixed for a process. Code-rule changes bump the explicit ABI.
-const ABI := "battle-rules-v4"
+const ABI := "battle-rules-v5"
 ## Code behavior changes require an ABI review; source/export integrity stays in rules_manifest.
 const CATALOG_FIELDS := {
 	"unit_definitions.json": ["units"],

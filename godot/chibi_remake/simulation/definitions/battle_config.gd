@@ -24,6 +24,9 @@ const SIM_HZ := 30.0
 const HQ_TYPES := [0, 1]
 const GATE_TYPES := [16, 17]
 const BUILD_MENU_KINDS := [0, 10, 4, 2, 23, 12, 14, 6, 8, 20, 18, 26, 16]
+# The original grid has holes. Slot 8 on each page is the page switch.
+# The gate is only selectable in free-build mode.
+const BUILD_MENU_SLOTS := [0, 10, 4, 2, 23, 12, 18, 14, -1, 8, 20, 6, 26, 16]
 const FLAG_TYPE := 26
 
 const SIM_DT := 1.0 / 30.0
@@ -38,7 +41,7 @@ const PRODUCE_BY_BUILDING := {
 	8: [34], 9: [34],
 	12: [32, 38, 41, 43], 13: [32, 38, 41, 43],
 	14: [45, 39, 42, 44], 15: [45, 39, 42, 44],
-	20: [46, 47, 48, 49],
+	20: [46, 48, 47, 49],
 }
 
 const RESOURCE_YIELD := {
@@ -109,9 +112,8 @@ const FORM_OFFSETS: Array = [
 ]
 
 const GATHER_REACH := 80.0
-## 高清地图按 2× 地形/格距放大；单位视野（DATA.EXP 格数）同步 ×2，避免雾战半径只有半屏。
-
-const VISION_SCALE := 2.0
+## World tiles keep their original dimensions. The half-cell fog raster performs the pixel conversion.
+const VISION_SCALE := 1.0
 ## 采集/卸货必须贴着目标的**地面占格**（切比雪夫距离 1 格），
 ## 不能用精灵包围盒的 80px 距离 —— 那会让工人在资源/大本营外一格多就隔空采集、隔空卸货。
 
@@ -126,31 +128,3 @@ const DEPOSIT_EDGE_PX := 30.0
 
 
 ## 运输船（兵种 47）：唯一可装载部队的船（原版模式 0xC 要求"目标是运输船"）。
-
-
-
-
-const SCRIPTED_OBJECTIVES := {
-	5: [{"kind": "officer_in_rect", "officer": 40, "rect": [47, 65, 126, 144]},
-		{"kind": "officer_in_rect", "officer": 40, "rect": [87, 105, 266, 284], "win": true}],
-	8: [{"kind": "officer_in_rect", "officer": 34, "rect": [1, 19, 76, 94]},
-		{"kind": "officer_in_rect", "officer": 34, "rect": [91, 109, 291, 309], "win": true},
-		{"kind": "officer_in_rect", "officer": 35, "rect": [82, 100, 264, 282]}],
-	30: [{"kind": "officer_in_rect", "officer": 60, "rect": [11, 29, 34, 52]}],
-	# 第 14 关：任意我方单位进入 [11..29]×[34..52] 即胜（原版 case 0xe 尾部的 return 2）。
-	# 它还有三段「与某单位相距 ±10 格」的锁存链（张飞/关羽/周仓），需要单位引用，
-	# **原型未建模** —— 这里只实现可判定的矩形那条。
-	14: [{"kind": "unit_in_rect", "rect": [11, 29, 34, 52], "win": true}],
-}
-
-## 5 / 8 / 14 / 30 有写死的矩形“胜利返回”；19 / 20 / 27 只写锁存器（事件触发器）。
-## R12：29 的专属出口（第 3 参战方清空）已转入 scenario_rules.json 的 `side_cleared`
-## 胜利阶段，与 `SCRIPTED_OBJECTIVES` 的硬编码矩形表分开维护。
-
-const SCRIPTED_EVENT_MISSIONS := [19, 20, 27, 29]
-
-## 求值器里只写锁存器、没有胜利返回的关卡 —— 胜负走默认歼灭规则（它们不是"无法判定"）
-
-const SPECIAL_OBJECTIVE_MISSIONS := []
-
-## 按归属统计「机动单位 / 建筑」——原版判定同时看这两类，以及资源 1 是否为 0

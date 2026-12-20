@@ -103,9 +103,21 @@ func _edge_neighbors(o: Dictionary, exclude_uid := -1, require_free := false, ow
 				out.append(n)
 	return out
 
-func _edge_interaction_path(u: Dictionary, o: Dictionary, reserved := {}, max_body := -1.0) -> Array:
+# 城门转角和船坞的外沿格可能被墙隔开，或离攻击锚点太远。
+# 近战重试时按战斗的距离和射线规则筛选落脚点，保留双方自身占格。
+func _building_contact(u: Dictionary, building: Dictionary, cell: Vector2i, point: Vector2, reach: float) -> bool:
+	var anchor: Vector2i = _dep_spatial_index._unit_cell(building)
+	var target := Vector2(building.ax, building.ay)
+	if maxi(absi(cell.x - anchor.x), absi(cell.y - anchor.y)) > 2 and point.distance_squared_to(target) > reach * reach:
+		return false
+	var ignore := {}
+	for occupied in _footprint_cells(building): ignore[occupied] = true
+	for occupied in preload("res://simulation/navigation/unit_footprint.gd").shape(int(u.unit), cell): ignore[occupied] = true
+	return _nav.contact_clear(point, target, ignore, _dep_command_groups._nav_layer(u))
+
+func _edge_interaction_path(u: Dictionary, o: Dictionary, reserved := {}, max_body := -1.0, melee_reach := -1.0) -> Array:
 	var ucell: Vector2i = _dep_spatial_index._unit_cell(u)
-	if _edge_cell_distance(u, o) == Config.EDGE_DISTANCE and not reserved.has(ucell) \
+	if melee_reach < 0.0 and _edge_cell_distance(u, o) == Config.EDGE_DISTANCE and not reserved.has(ucell) \
 			and (max_body < 0.0 or _dist_to_obj(u, o) <= max_body):
 		return [Vector2(u.ax, u.ay)]
 	var origin := Vector2(float(u.ax), float(u.ay))
@@ -115,6 +127,7 @@ func _edge_interaction_path(u: Dictionary, o: Dictionary, reserved := {}, max_bo
 		if reserved.has(c): continue
 		var point := _nav.anchor_of(c.x, c.y)
 		if max_body >= 0.0 and _dist_to_obj({"ax": point.x, "ay": point.y}, o) > max_body: continue
+		if melee_reach >= 0.0 and not _building_contact(u, o, c, point, melee_reach): continue
 		var path: Array = _dep_movement._path_to(u, point, true)
 
 		if not path.is_empty() and _nav.cell_of_px(path.back().x, path.back().y) == c: return path

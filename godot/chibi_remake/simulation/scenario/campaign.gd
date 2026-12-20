@@ -4,7 +4,6 @@ const EffectsRuntime = preload("res://simulation/ports/battle_events.gd")
 var _effects: EffectsRuntime
 ## campaign: composed battle behavior.
 const State = preload("res://simulation/state/battle_state.gd")
-const Config = preload("res://simulation/definitions/battle_config.gd")
 var battle: State
 
 func _init(data: State) -> void:
@@ -23,11 +22,12 @@ func _force_counts(owner: int) -> Dictionary:
 	return {"units": cu, "buildings": cb}
 
 func _objective_kind() -> String:
-	if Config.SCRIPTED_OBJECTIVES.has(battle.scenario_mission):
-		return "scripted"
-	if Config.SCRIPTED_EVENT_MISSIONS.has(battle.scenario_mission):
-		return "events"      # 有事件触发器，但胜负走默认规则
-	return "none"
+	if _rules == null: return "none"
+	var stages: Array = _rules.missions.get(str(battle.scenario_mission), {}).get("stages", [])
+	if stages.is_empty(): return "none"
+	for stage in stages:
+		if stage.get("win", false) or stage.get("lose", false): return "scripted"
+	return "events"
 
 func _objective_eval() -> int:
 	return _rules.tick() if _rules != null else 0
@@ -75,7 +75,7 @@ func _check_end() -> void:
 		_show_end(1)
 		print("SCRIPTED VICTORY mission %d objective_done=%s" % [int(battle.scenario_mission), str(battle.objective_done)])
 		return
-	# 原版默认（歼灭战）：胜利 = **所有**敌对参战方的单位与建筑都清空
+	# 重制版沿用首关实测的清残兵规则，详见 docs/10-world/03-campaign.md。
 	if enemy_units == 0 and enemy_buildings == 0:
 		battle.game_end = 1
 		_show_end(1)

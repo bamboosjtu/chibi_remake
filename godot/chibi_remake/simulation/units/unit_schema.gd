@@ -67,6 +67,8 @@ const FIELDS := {
 	"site_entry_x": {"type": "float", "default": 0.0, "persist": true, "derived": false, "group": "scalar"},
 	"site_entry_y": {"type": "float", "default": 0.0, "persist": true, "derived": false, "group": "scalar"},
 	"site_exit_pending": {"type": "bool", "default": false, "persist": true, "derived": false, "group": "scalar"},
+	"planned_build": {"type": "Dictionary", "default": {}, "persist": true, "derived": false, "group": "scalar", "optional": true},
+	"build_leader": {"type": "int", "default": -1, "min": 0, "persist": true, "derived": false, "group": "scalar", "optional": true},
 	"build_cost": {"type": "Dictionary", "default": {}, "persist": true, "derived": false, "group": "scalar"},
 	"rolling_t": {"type": "int", "default": 0, "persist": true, "derived": false, "group": "status", "min": 0, "max": Status.MAX_TICKS},
 	"rolling_ticks": {"type": "int", "default": 0, "persist": true, "derived": false, "group": "elapsed", "min": 0, "max": 29},
@@ -187,6 +189,11 @@ static func valid_value(key: String, value) -> bool:
 			if not value is Array: return false
 		"Dictionary":
 			if not value is Dictionary: return false
+			if key == "planned_build":
+				if value.size() != 3: return false
+				for name in ["unit", "a", "b"]:
+					var n = value.get(name)
+					if not (n is int or n is float) or not is_finite(float(n)) or n != floorf(n) or n < 0 or n > 65535: return false
 			if key == "build_cost" and not preload("res://simulation/definitions/resource_cost.gd").valid(value): return false
 	return not field.has("values") or value in field["values"]
 

@@ -29,7 +29,49 @@ static func _wp_ahead(u: Dictionary, nav, wps: Array) -> Vector2i:
 		origin=wp
 	return own
 
+func _test_unreachable_regions() -> void:
+	var nav = preload("res://simulation/navigation/nav.gd").new()
+	var walk := []
+	walk.resize(9 * 15)
+	walk.fill(1)
+	var map := {"rows":9,"cols":15,"walkable":walk,"terrainWalkable":walk,"terrainW":418,"terrainH":199}
+	nav.setup(map)
+	var a: Vector2 = nav.anchor_of(4, 3)
+	var b: Vector2 = nav.anchor_of(4, 11)
+	var wall := []
+	for x in range(9): wall.append(Vector2i(x, 7))
+	assert(not nav.find_path(a,b,true,0,1).is_empty())
+	# A temporary line of troops can block one query, never the next order.
+	assert(nav.find_path_avoiding(a,b,true,wall,0,1).is_empty())
+	assert(not nav.find_path(a,b,true,0,1).is_empty())
+	for cell in wall: nav.block(cell)
+	var hits: int = nav.paths.unreachable_hits
+	assert(nav.find_path(a,b,true,0,1).is_empty())
+	assert(nav.paths.unreachable_hits == hits)
+	assert(nav.find_path(nav.anchor_of(1,2),nav.anchor_of(7,12),false,0,1).is_empty())
+	assert(nav.find_path_avoiding(b,a,true,[Vector2i(8,14)],0,1).is_empty())
+	assert(nav.paths.unreachable_hits == hits + 2)
+	assert(not nav.find_path(b,nav.anchor_of(4,13),true,0,1).is_empty())
+	# A new gap must invalidate a previous proof of disconnection.
+	nav.unblock(Vector2i(4,7))
+	assert(not nav.find_path(a,b,true,0,1).is_empty())
+	var center: Vector2 = nav.anchor_of(4,7)
+	var gate := {"unit":12,"owner":2,"alive":true,"ax":center.x,"ay":center.y}
+	nav.register_gate(gate)
+	assert(nav.find_path(a,b,true,0,1).is_empty())
+	assert(not nav.find_path(a,b,true,0,2).is_empty())
+	assert(not gate.gate_open and nav.is_solid(Vector2i(4,7)))
+	assert(nav.find_path(b,a,true,0,1).is_empty())
+	nav.set_gate_open(gate,true)
+	assert(not nav.find_path(a,b,true,0,1).is_empty())
+	nav.set_gate_open(gate,false)
+	assert(nav.find_path(a,b,true,0,1).is_empty())
+	nav.remove_gate(gate)
+	assert(not nav.find_path(b,a,true,0,1).is_empty())
+	print("NAV-INV PASS: sealed regions, transient avoidance, owner gates and reopening")
+
 func _run() -> void:
+	_test_unreachable_regions()
 	var nav = load("res://simulation/navigation/nav.gd").new()
 	var walk := []
 	walk.resize(48)

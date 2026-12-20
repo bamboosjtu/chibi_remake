@@ -67,6 +67,7 @@ func selection(data: Object) -> Array:
 	for unit: Dictionary in data.selected:
 		var officer: Dictionary = unit.get("officer", {})
 		key.append_array([unit.uid,unit.hp,unit.maxhp,unit.alive,unit.die_t,unit.state,unit.get("site"),
+			unit.get("mou"), unit.get("status_173"), unit.get("inspired_t"),
 			unit.get("carry"),unit.get("carry_n"),unit.get("stock"),unit.get("group_officer"),officer.get("index"),
 			officer.get("tier"),officer.get("level"),officer.get("exp"),officer.get("hasExp")])
 	if key == _selected_key: return _selected
@@ -157,6 +158,9 @@ func _scalars(unit: Dictionary, fields: Array) -> Dictionary:
 
 func _record(data: Object, unit: Dictionary) -> Dictionary:
 	var result := _scalars(unit,FIELDS)
+	# 00426260 reads the temporary status separately from base morale.
+	var inspiration := 50 if int(unit.get("inspired_t", 0)) > 0 else 0
+	result.display_morale = (int(unit.get("status_173", 70)) + inspiration) & 255
 	result.path_count = unit.get("path",[]).size()
 	var source_officer: Dictionary = unit.get("officer",{})
 	var officer := {}

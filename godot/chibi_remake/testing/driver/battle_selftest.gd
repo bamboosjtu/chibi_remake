@@ -178,106 +178,123 @@ func run() -> void:
 		_check_tombstone_roundtrip(victim)
 	if _check(host.session_actions.save_game(), "自检自动槽写入成功"):
 		_check(Game.repository.read_slot(0).source == "primary", "自检自动槽主档可读")
-	# --- #5：原版胜负判定（单位 **与建筑** 都要清空；资源 1 为 0 也判负）---
-	if host.scenario_mission in host.SPECIAL_OBJECTIVE_MISSIONS:
-		print("SELFTEST endrule: mission %d 是特殊关，跳过默认判定断言" % host.scenario_mission)
-	else:
-		var enemies = []
-		var mine_all = []
-		var my_buildings = 0
-		for u in host.units:
-			if u.owner == host.player_owner:
-				mine_all.append(u)
-				if u.is_building:
-					my_buildings += 1
-			elif u.owner != 0:
-				enemies.append(u)
-		# 前提检查：默认失败规则是「(单位全灭 或 资源为0) **且 建筑为0**」。
-		# 我方本来就没有建筑的图（如 chibil8）上，这条断言的前提不成立 —— 跳过而不是误报。
-		if my_buildings == 0:
-			print("SELFTEST endrule: 该图我方无建筑（默认失败规则前提不成立）—— 跳过")
-			host.game_end = 0
-		else:
-			# 专属出口（如任务 29 的 third-side-cleared）也会写 objective_done；
-			# 这里逐项重置脚本目标状态，确保测的是**默认**歼灭规则，而不是上一次的结果。
-			host.game_end = 0
-			for u in enemies:
-				u.alive = false
-			host.objective_done = false
-			host.task_latches.clear()
-			host.world.campaign._check_end()
-			var e_win = host.game_end
-			for u in enemies:
-				u.alive = true
-			host.game_end = 0
-			for u in mine_all:
-				if not u.is_building:
-					u.alive = false
-			host.objective_done = false
-			host.task_latches.clear()
-			host.world.campaign._check_end()
-			var e_units_only = host.game_end
-			for u in mine_all:
-				u.alive = false
-			host.objective_done = false
-			host.task_latches.clear()
-			host.world.campaign._check_end()
-			print("SELFTEST endrule: 敌军全灭=%d(应1)  只死我单位=%d(应0,建筑还在)  我单位+建筑全灭=%d(应2)" % [e_win, e_units_only, host.game_end])
-			self._check(e_win == 1, "敌军单位+建筑全灭 → 胜利")
-			self._check(e_units_only == 0, "只死单位（建筑还在）→ 尚未失败")
-			self._check(host.game_end == 2, "单位+建筑全灭 → 失败")
-			for u in mine_all:
-				u.alive = true
-			host.game_end = 0
-			self.technology._selftest_build()
+	_check_default_end()
 	self.groups._selftest_group()
 	self.groups._selftest_ctrlgroup()
 	self.gathering._selftest_gather()
 	self.technology._selftest_tech()
 	self.navigation._selftest_naval()
 
-	# --- 脚本目标正向验证（CB.EXE FUN_00404800）---
-	# 把「达成即胜」那条目标要求的武将挪进矩形，应当判**胜利**。
-	if host.world.campaign._objective_kind() == "scripted":
-		var winst: Dictionary = {}
-		for st in host.SCRIPTED_OBJECTIVES.get(host.scenario_mission, []):
-			if bool((st as Dictionary).get("win", false)):
-				winst = st
-				break
-		if winst.is_empty():
-			print("SELFTEST objective: 本关脚本目标没有 win 段 —— 跳过")
-		else:
-			var want: int = int(winst.get("officer", -1))
-			var rr: Array = winst.get("rect", [])
-			var moved = 0
-			for u in host.units:
-				if not u.alive or int(u.owner) != host.player_owner:
-					continue
-				var oo = u.get("officer", null)
-				if want < 0:
-					continue
-				if (oo is Dictionary) and int((oo as Dictionary).get("index", -1)) == want:
-					print("SELFTEST objective: 武将 index=%d 当前 A=%d B=%d，目标矩形=%s" % [
-						want, int(u.A), int(u.B), str(rr)])
-					u.A = int((int(rr[0]) + int(rr[1])) / 2)
-					u.B = int((int(rr[2]) + int(rr[3])) / 2)
-					moved += 1
-					break
-			host.game_end = 0
-			host.objective_done = false
-			host.world.campaign._check_end()
-			if moved == 0:
-				print("SELFTEST objective: **该图我方没有武将 index=%d** —— 无法验证" % want)
-			else:
-				print("SELFTEST objective: 移入矩形后 game_end=%d(应1=胜利)  objective_done=%s" % [
-					host.game_end, str(host.objective_done)])
-				self._check(host.game_end == 1, "脚本目标：武将进入矩形 → 胜利（FUN_00404800）")
-			host.game_end = 0
-			host.objective_done = false
-
+	_check_scripted_exit()
 	await host.scene_controller._screenshot()
 	self._selftest_summary()      # 按失败数决定退出码（不再是永远退出 0）
 	return
+
+func _check_default_end() -> void:
+	var enemies = []
+	var mine_all = []
+	var my_buildings = 0
+	for u in host.units:
+		if u.owner == host.player_owner:
+			mine_all.append(u)
+			if u.is_building:
+				my_buildings += 1
+		elif u.owner != 0:
+			enemies.append(u)
+	# 前提检查：默认失败规则是「(单位全灭 或 资源为0) **且 建筑为0**」。
+	# 我方本来就没有建筑的图（如 chibil8）上，这条断言的前提不成立 —— 跳过而不是误报。
+	if my_buildings == 0:
+		print("SELFTEST endrule: 该图我方无建筑（默认失败规则前提不成立）—— 跳过")
+		host.game_end = 0
+	else:
+		# 专属出口（如任务 29 的 third-side-cleared）也会写 objective_done；
+		# 这里逐项重置脚本目标状态，确保测的是**默认**歼灭规则，而不是上一次的结果。
+		host.game_end = 0
+		for u in enemies:
+			u.alive = false
+		host.objective_done = false
+		host.task_latches.clear()
+		host.world.campaign._check_end()
+		var e_win = host.game_end
+		for u in enemies:
+			u.alive = true
+		host.game_end = 0
+		for u in mine_all:
+			if not u.is_building:
+				u.alive = false
+		host.objective_done = false
+		host.task_latches.clear()
+		host.world.campaign._check_end()
+		var e_units_only = host.game_end
+		for u in mine_all:
+			u.alive = false
+		host.objective_done = false
+		host.task_latches.clear()
+		host.world.campaign._check_end()
+		print("SELFTEST endrule: 敌军全灭=%d(应1)  只死我单位=%d(应0,建筑还在)  我单位+建筑全灭=%d(应2)" % [e_win, e_units_only, host.game_end])
+		self._check(e_win == 1, "敌军单位+建筑全灭 → 胜利")
+		self._check(e_units_only == 0, "只死单位（建筑还在）→ 尚未失败")
+		self._check(host.game_end == 2, "单位+建筑全灭 → 失败")
+		for u in mine_all:
+			u.alive = true
+		host.game_end = 0
+		self.technology._selftest_build()
+
+# Test actual fresh mission actors, separately from the camera, command,
+# training and save probes that have already modified the displayed scene.
+func _check_scripted_exit() -> void:
+	if host.world.campaign._objective_kind() != "scripted": return
+	var candidate := preload("res://app/saves/candidate_world.gd").new()
+	var issue := candidate.prepare_map_id(host.map_id)
+	if _check(issue.is_empty(), "独立任务战场加载 " + str(host.map_id) + " " + issue):
+		_test_exit(candidate.world)
+	candidate.dispose()
+
+func _test_exit(world: RefCounted) -> void:
+	var state: RefCounted = world.state
+	var mission := int(state.scenario_mission)
+	var latch := ""
+	world.campaign._check_end()
+	if not _check(state.game_end == 0, "脚本战场开局不结算"): return
+	match mission:
+		5:
+			if not _move_officer(world, 40, 2, Vector2i(96,275)): return
+			latch = "5/win"
+		8:
+			if not _move_officer(world, 34, 2, Vector2i(100,300)): return
+			world.campaign._check_end()
+			_check(state.game_end == 0, "赵云未救主时不能直接过关")
+			if not _move_officer(world, 34, 2, Vector2i(10,84)): return
+			world.campaign._check_end()
+			_check(state.game_end == 0 and state.task_latches.has("8/a") and state.terrain_changes.size() == 4, "救主后桥头四格更新")
+			if not _move_officer(world, 34, 2, Vector2i(100,300)): return
+			latch = "8/b"
+		14:
+			if not _move_officer(world, 60, 3, Vector2i(26,46)): return
+			latch = "14/c"
+		29:
+			for unit in state.units:
+				if int(unit.owner) == 2: unit.alive = false
+			_check(state.units.any(func(u): return u.alive and int(u.owner) == 1), "孙权军仍在场")
+			latch = "29/win"
+		30:
+			if not _move_officer(world, 60, 3, Vector2i(12,35)): return
+			latch = "30/rect"
+		_:
+			_check(false, "脚本任务缺少独立出口用例 " + str(mission))
+			return
+	world.campaign._check_end()
+	_check(state.game_end == 1 and state.objective_done and state.task_latches.has(latch), "脚本目标达成 " + latch)
+
+func _move_officer(world: RefCounted, id: int, owner: int, cell: Vector2i) -> bool:
+	for unit in world.state.units:
+		if not unit.alive or int(unit.owner) != owner: continue
+		if int(unit.get("officer", {}).get("index", -1)) + 1 != id: continue
+		var anchor: Vector2 = world.nav.anchor_of(cell.x, cell.y)
+		unit.A = cell.x; unit.B = cell.y; unit.ax = anchor.x; unit.ay = anchor.y
+		world.battle_simulation._place_unit(unit)
+		return true
+	return _check(false, "脚本目标需要归属 %d 的武将 %d" % [owner, id])
 
 func _check_tombstone_roundtrip(victim: Dictionary) -> void:
 	var uid := int(victim.uid)

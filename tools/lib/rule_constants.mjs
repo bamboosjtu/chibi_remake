@@ -23,7 +23,7 @@ export function documentation(tech,roles,balance){
  const table=(head,rows)=>[head,'|'+head.split('|').slice(1,-1).map(()=>'---').join('|')+'|',...rows.map(row=>'| '+row.join(' | ')+' |')].join('\n');
  return {
   limits:`每方实体上限 ${balance.armyCap}，主将上限 ${balance.commanderCap}，每队成员上限 ${balance.teamMaxMembers}（主将另计），运输船载员上限 ${balance.transportCapacity}；研究周期 ${tech.researchTicks} tick。`,
-  headquarters:table('| 目标 | 金 | 木 | 铁 | 关卡门槛 | 其他条件 |',tech.rows.slice(0,3).map((r,i)=>[['二级','三级','四级'][i],...r.v.slice(0,3),'≥ '+(i+2),['木材场、武器库已建成；战斗成员 ≥ 2','木材场、武器库已建成；战斗成员 ≥ 3','战斗成员 ≥ 4；弓术 ≥ 2 且兵器 ≥ 2'][i]])),
+  headquarters:table('| 目标 | 金 | 木 | 铁 | 关卡门槛 | 其他条件 |',tech.rows.slice(0,3).map((r,i)=>[['二级','三级','四级'][i],...r.v.slice(0,3),'≥ '+(i+2),['木材场、武器库已建成','骑兵所、车兵所已建成','弓术 ≥ 2 且兵器 ≥ 2'][i]])),
   costs:table('| 项 | 金 | 木 | 铁 |',tech.rows.filter(row=>!row.sell).map(row=>[row.name,...row.v.slice(0,3)])),
   effects:table('| 研究 | '+roles.technologyCategories.map((ids,i)=>`${['一','二','三','四'][i]}档（类型 ${ids.join('/')}）`).join(' | ')+' |',tech.rows.slice(3,12).map(row=>[row.name,...row.v.slice(4).map(v=>'+'+v)]))
  };

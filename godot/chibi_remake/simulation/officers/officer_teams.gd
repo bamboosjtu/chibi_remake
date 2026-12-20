@@ -7,7 +7,9 @@ var _nav: NavRuntime
 const EffectsRuntime = preload("res://simulation/ports/battle_events.gd")
 var _effects: EffectsRuntime
 const Balance = preload("res://simulation/definitions/balance_rules.gd")
+const Roles = preload("res://simulation/definitions/unit_roles.gd")
 const Config = preload("res://simulation/definitions/battle_config.gd")
+const FLAGSHIP := 52
 ## officer teams: composed battle behavior.
 const State = preload("res://simulation/state/battle_state.gd")
 var battle: State
@@ -40,34 +42,49 @@ func _grant_officer_exp(u: Dictionary, amount: float) -> void:
 		if _effects != null:_effects.sound("play_id", [106])
 	if _effects != null:_effects.visual("update_panel", [])
 
+# MED loading and order 14 both call 0045D810. 00442EB9 chooses the
+# flagship body for a naval team, while 00442FD9 keeps the officer's HP.
+func commander_type(member: Dictionary, officer: Dictionary) -> int:
+	return FLAGSHIP if Roles.is_naval(int(member.unit)) else int(officer.get("heroType", -1))
+
+func initialize_commander(commander: Dictionary, officer: Dictionary) -> void:
+	_dep_entity_factory._attach_officer(commander, officer)
+	UnitLifecycle.set_base_maxhp(commander, float(officer.get("hp", commander.base_maxhp)))
+	UnitLifecycle.set_maxhp(commander, commander.base_maxhp)
+	UnitLifecycle.set_hp(commander, commander.base_maxhp)
+	_dep_technology._apply_tech_bonuses(commander)
+
 func _form_hero_unit(u: Dictionary, idx: int, actors = null) -> bool:
 	if _dep_production._army_count(int(u.owner)) >= Balance.army_cap() or _dep_production._commander_count(int(u.owner)) >= Balance.commander_cap(): return false
 	if u.is_building or not u.alive or u.die_t >= 0.0 or _dep_officer_pool.officer_in_use(idx): return false
 	var o: Dictionary = _dep_officer_pool._officer_by_index(idx)
 	if o.is_empty(): return false
-	var hero_type := int(o.get("heroType", -1))
+	var naval := Roles.is_naval(int(u.unit))
+	if naval and not _nav.has_water: return false
+	var hero_type := commander_type(u, o)
 	var meta: Dictionary = battle.map_data.units.get(str(hero_type), {})
 	if meta.is_empty() or _dep_entity_factory._sheet_ref_for(hero_type, int(u.owner)) == "": return false
 	var members: Array = []
 	for member in battle.selected if actors == null else actors:
+		if Roles.is_naval(int(member.unit)) != naval: continue
 		if member.alive and member.die_t < 0.0 and not member.is_building and member.owner == u.owner and member.get("officer", {}).is_empty() and int(member.get("group_officer", -1)) < 0:
 			members.append(member)
 			if members.size() == Balance.team_max_members(): break
 	if members.is_empty(): return false
 	var w := int(meta.get("w", 64))
 	var h := int(meta.get("h", 64))
-	var want_cell := _nav.near_walkable(_nav.cell_of_px(u.ax, u.ay - battle.tile_hh * 2))
-	var cell: Vector2i = _dep_spatial_index._free_unit_cell(want_cell, 0, -1, hero_type)
+	var layer := 1 if naval else 0
+	var first: Dictionary = members[0]
+	var anchor_y := float(first.ay) if naval else float(first.ay) - battle.tile_hh * 2
+	var want_cell := _nav.near_walkable(_nav.cell_of_px(first.ax, anchor_y), layer)
+	var cell: Vector2i = _dep_spatial_index._free_unit_cell(want_cell, layer, -1, hero_type)
 	if cell.x < 0: return false
 	var anchor := _nav.anchor_of(cell.x, cell.y)
 	var commander: Dictionary = _dep_entity_factory._make_unit({"unit": hero_type, "owner": int(u.owner), "A": cell.x, "B": cell.y,
 		"px": anchor.x - w * 0.5, "py": anchor.y - h, "w": w, "h": h,
 		"tail": [], "sheet": _dep_entity_factory._sheet_ref_for(hero_type, int(u.owner))}, false)
-	_dep_entity_factory._attach_officer(commander, o)
+	initialize_commander(commander, o)
 	commander.team_kind="worker" if members.any(func(member):return _dep_technology._is_harvester_unit(member)) else "combat"
-	UnitLifecycle.set_base_maxhp(commander, float(o.get("hp", commander.base_maxhp)))
-	UnitLifecycle.set_maxhp(commander, commander.base_maxhp); UnitLifecycle.set_hp(commander, commander.base_maxhp)
-	_dep_technology._apply_tech_bonuses(commander)
 	UnitLifecycle.append_to_units(battle, commander)
 	if actors == null or battle.selected == actors: CommandState.replace_selection(battle, [commander])
 	for member in members:
@@ -217,16 +234,16 @@ func _process_officer_recovery() -> void:
 	if battle.sim_tick % 100 != 0:
 		return
 	for u in battle.units:
-		if not bool(u.get("alive", false)) or bool(u.is_building):
+		if not bool(u.get("alive", false)) or u.die_t >= 0.0 or bool(u.is_building):
 			continue
 		var off: Dictionary = u.get("officer", {})
 		if off.is_empty():
 			continue
-		if float(u.get("inspired_t", 0.0)) > 0.0:
-			var cap := 2.0 * float(off.get("intellect", 0.0)) + 15.0
-			UnitLifecycle.set_mou(u, minf(cap, float(u.get("mou", 0.0)) + 5.0))
-		else:
-			UnitLifecycle.set_hp(u, minf(float(u.get("maxhp", 0.0)), float(u.get("hp", 0.0)) + 10.0))
+		# CB.EXE 45B447 checks the roster's deployed flag (442FCF), not the
+		# unit's temporary inspiration status. Test the threshold before +5.
+		var points := float(u.get("mou", 0.0))
+		if points < 2.0 * float(off.get("intellect", 0.0)) + 15.0:
+			UnitLifecycle.set_mou(u, points + 5.0)
 
 func bind_dependencies(world: Object) -> void:
 	_dep_abilities = world.abilities

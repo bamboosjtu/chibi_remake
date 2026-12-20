@@ -62,7 +62,7 @@ func _population() -> void:
 	var game: Node = root.get_node("Game"); game.current_map = "chibic1"
 	var battle: Node2D = load("res://main.tscn").instantiate(); root.add_child(battle); battle.set_process(false)
 	var original: Array = battle.units.duplicate()
-	var leader: Dictionary = battle.selected[0]
+	var leader: Dictionary = battle.world.command_groups.control_group_leader(1)
 	var worker: Dictionary = battle.units.filter(func(u): return int(u.owner) == battle.player_owner and Roles.can_harvest(int(u.unit)))[0]
 	var headquarters: Dictionary = battle.units.filter(func(u): return int(u.owner) == battle.player_owner and int(u.unit) in [0,1])[0]
 	battle.gold=100000.;battle.wood=100000.;battle.stone=100000.;battle.food=100000.

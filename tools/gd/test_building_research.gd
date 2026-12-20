@@ -19,6 +19,39 @@ func gates() -> void:
 		count+=1
 	assert(count==4)
 
+func wall_depth(terrain: Node2D) -> void:
+	var row: Array=[]
+	for spans in terrain._walls._columns.values():
+		if spans.size()==1 and spans[0][2]-spans[0][1]>24:
+			row=spans[0];break
+	assert(not row.is_empty())
+	# Headless runs skip the opening camera prefetch. Load just this section.
+	terrain.update_visible(Rect2(row[0],row[1],1,row[2]-row[1]),true)
+	var visible := 0
+	for tile in terrain.active.values():
+		if not tile.visible:continue
+		for wall in tile.get_children():
+			if not wall.has_meta("wall_occluder"):continue
+			assert(wall.texture==tile.texture and wall.material==tile.material)
+			assert(not wall.z_as_relative and wall.polygon==wall.uv)
+			visible+=1
+	assert(visible>0,"curtain walls must use the active terrain textures")
+	# Cut a real column in half. Both chunks must sort at the foot of the
+	# entire wall, with UVs confined to their own tile at every resident LOD.
+	for lod in [1,2,4]:
+		for offset in [-16,-8]:
+			var sample:=Sprite2D.new()
+			sample.position=Vector2(row[0],row[2]+offset)
+			sample.scale=Vector2.ONE/float(lod)
+			sample.texture=ImageTexture.create_from_image(Image.create(lod,8*lod,false,Image.FORMAT_RGBA8))
+			terrain._walls.add_chunk(sample)
+			assert(sample.get_child_count()==1)
+			var sheet: Polygon2D=sample.get_child(0)
+			assert(sheet.z_index==int(row[2]) and not sheet.z_as_relative)
+			assert(sheet.uv[0]==Vector2.ZERO and sheet.uv[2]==Vector2(lod,8*lod))
+			sample.free()
+	print("WALL DEPTH PASS shared terrain / cross-chunk sorting / 1x 2x 4x")
+
 func run() -> void:
 	root.get_node("Game").current_map="chibil1"
 	battle=load("res://main.tscn").instantiate();root.add_child(battle)
@@ -39,6 +72,7 @@ func run() -> void:
 	var occluders:int=0
 	for terrain in battle.view.get_children():
 		if terrain.has_method("_setup_gate_apertures"):
+			wall_depth(terrain)
 			for face in terrain.get_children():
 				if face.has_meta("gate_occluder"):
 					assert(not face.z_as_relative and face.texture!=null and face.material==terrain.gate_material)
@@ -89,11 +123,11 @@ func run() -> void:
 	assert(house.hp<hp,"issuing the attack must actually damage the house")
 	print("HOUSE INTERACTION PASS neutral selection / read-only HUD / explicit attack / damage")
 	# Building fees and source-confirmed menu dependencies, independent of HQ.
-	assert(battle.world.ai_economy.ai_unit_cost(0)=={"gold":30.0,"wood":500.0,"food":1000.0,"stone":500.0})
+	assert(battle.world.ai_economy.ai_unit_cost(0)=={"gold":1000.0,"wood":500.0,"food":0.0,"stone":500.0})
 	assert(battle.world.ai_economy.ai_unit_cost(30)=={"gold":400.0,"wood":50.0,"food":50.0,"stone":0.0})
-	assert(battle.world.technology.tech_rows_for_building(4).has(3) and battle.world.technology.tech_rows_for_building(14).is_empty())
-	for row in [13,16]:assert(battle.world.technology.tech_cost(row).stone in [1000.0,5000.0] and battle.world.technology.tech_cost(row).food==0)
-	for row in [14,17]:assert(battle.world.technology.tech_cost(row).food in [1000.0,5000.0] and battle.world.technology.tech_cost(row).stone==0)
+	assert(battle.world.technology.tech_rows_for_building(4).is_empty() and battle.world.technology.tech_rows_for_building(14).is_empty())
+	for row in [13,16]:assert(battle.world.technology.tech_cost(row).food in [1000.0,5000.0] and battle.world.technology.tech_cost(row).stone==0)
+	for row in [14,17]:assert(battle.world.technology.tech_cost(row).stone in [1000.0,5000.0] and battle.world.technology.tech_cost(row).food==0)
 	var rules=load("res://simulation/definitions/building_rules.gd")
 	var frames:=[]
 	for hp_fraction in [0.0,0.34,0.67,1.0]:frames.append(rules.construction_frame(hp_fraction*2400,2400,battle.map_data.units["0"],10))
@@ -102,10 +136,13 @@ func run() -> void:
 		battle.player_tech.level=tier
 		var infantry: Array=battle.world.production.train_types_for(12)
 		assert(infantry.size()==tier+1 and infantry.back().unit==[32,38,41,43][tier])
+		var ships: Array=battle.world.production.train_types_for(20).map(func(entry):return entry.unit)
+		assert(ships==[[46],[46,48],[46,48,47],[46,48,47]][tier])
 		battle.scenario_sides[0].init[0]=(tier+1)%3
 		assert(battle.world.production.train_types_for(12)==infantry,"scenario init[0] must not override the building's production tier")
 	assert(battle.world.production.train_types_for(8)[0].unit==34)
-	assert(battle.world.production.train_types_for(20).map(func(entry):return entry.unit)==[46,47,48,49])
+	battle.player_tech.bow=3;battle.player_tech.weapon=3
+	assert(battle.world.production.train_types_for(20).map(func(entry):return entry.unit)==[46,48,47],"Liu missions do not expose linked ships")
 	assert(not battle.world.ai_economy._dock_can_launch(Vector2(400,2200)),"inland waterless ground is not a dock site")
 	print("BUILDING RESEARCH PASS costs / bow / sales / construction stages / HQ tiers / catapult / four ships / shoreline")
 	battle.free()
@@ -116,6 +153,25 @@ func run() -> void:
 	battle.set_process(false);battle.cli_mode=true;battle.ai=null
 	battle.player_tech.level=3
 	battle.gold=500000;battle.wood=500000;battle.food=500000;battle.stone=500000
+	var dock: Dictionary=battle.units.filter(func(u):return int(u.unit)==20 and int(u.owner)==battle.player_owner)[0]
+	var balance: Dictionary=battle.world.economy.player_resources()
+	assert(battle.world.technology.tech_rows_for_building(20).is_empty())
+	assert(not battle.world.production._queue_train(battle.player_owner,dock,49))
+	assert(battle.world.production.find_training_building(battle.player_owner,49).is_empty())
+	assert(not battle.world.technology._queue_research(battle.player_owner,dock,21))
+	assert(battle.world.economy.player_resources()==balance)
+	battle.player_tech.bow=2;battle.player_tech.weapon=2
+	assert(battle.world.technology.tech_rows_for_building(20)==[20,22])
+	assert(battle.world.production.train_types_for(20).map(func(entry):return entry.unit)==[46,48,47,49])
+	battle.player_tech.bow=3
+	assert(battle.world.technology.tech_rows_for_building(20)==[20] and battle.world.production.train_types_for(20).size()==3)
+	battle.player_tech.weapon=3
+	assert(battle.world.technology.tech_rows_for_building(20)==[20,21,22])
+	battle.selected=[dock]
+	assert(battle.world.technology._start_tech(21),"warship upgrade is independent of fast ships")
+	for tick in range(200): battle.world.technology._process_tech(battle.SIM_DT)
+	assert(battle.world.technology.tech_rows_for_building(20)==[20,22] and not battle.world.technology._start_tech(21))
+	assert(not battle.world.production.find_training_building(battle.player_owner,49).is_empty())
 	for pair in [[9,34],[7,40],[13,41],[13,43],[15,42],[15,44],[20,46],[20,47],[20,48],[20,49]]:
 		var building: Dictionary=battle.units.filter(func(u):return int(u.unit)==int(pair[0]) and int(u.owner)==battle.player_owner)[0]
 		var before:int=battle.units.size()
@@ -127,5 +183,13 @@ func run() -> void:
 		assert(int(unit.unit)==int(pair[1]) and unit.officer.is_empty())
 		if int(pair[0])==20:
 			assert(battle.world.command_groups._nav_layer(unit)==1 and battle.nav.is_water(Vector2i(unit.A,unit.B)),"ships must actually launch on navigable water")
+			if int(pair[1])==46: assert(unit.attack_b_bonus==0)
+			if int(pair[1])==48: assert(unit.attack_b_bonus==15)
+	assert(battle.world.technology._start_tech(22))
+	for tick in range(200): battle.world.technology._process_tech(battle.SIM_DT)
+	assert(battle.world.technology.tech_rows_for_building(20)==[20])
+	assert(not battle.world.production._queue_train(battle.player_owner,dock,49),"double grade three with armor returns before bit 6")
+	battle.player_tech.bow=2;battle.player_tech.weapon=2
+	assert(battle.world.production.train_types_for(20).size()==4,"double grade two retains linked ships after armor")
 	print("RESEARCHED PRODUCTION PASS catapult / 500 cavalry / 500-1000 infantry+archer / four ship types launch on water")
 	battle.free();done=true;quit()

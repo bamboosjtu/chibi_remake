@@ -1,7 +1,55 @@
 {
   "schemaVersion": 1,
-  "source": "CB.EXE FUN_00404800 / FUN_004045a0 / FUN_0041ab30",
+  "source": "CB.EXE 404650, 404800, 4045A0, 45FF6B, 45B100, 454C7F / SET/EVENTEX.EXT",
   "missions": {
+    "2": {
+      "stages": [
+        {
+          "id": "fire",
+          "condition": {
+            "kind": "player_fire",
+            "map": "chibil3",
+            "ground": 2,
+            "exclude": true
+          },
+          "effects": [
+            {
+              "kind": "status_delta",
+              "side": "enemy",
+              "amount": -40
+            },
+            {
+              "kind": "event",
+              "id": 1
+            }
+          ]
+        }
+      ]
+    },
+    "3": {
+      "stages": [
+        {
+          "id": "fire",
+          "condition": {
+            "kind": "player_fire",
+            "map": "chibil4",
+            "ground": 2,
+            "exclude": false
+          },
+          "effects": [
+            {
+              "kind": "status_delta",
+              "side": "enemy",
+              "amount": -20
+            },
+            {
+              "kind": "event",
+              "id": 2
+            }
+          ]
+        }
+      ]
+    },
     "5": {
       "stages": [
         {
@@ -40,7 +88,10 @@
               284
             ]
           },
-          "win": true
+          "win": true,
+          "unless": [
+            "a"
+          ]
         }
       ]
     },
@@ -88,29 +139,12 @@
           ]
         },
         {
-          "id": "b",
-          "requires": [
-            "a"
-          ],
-          "condition": {
-            "kind": "officer_in_rect",
-            "officer": 34,
-            "rect": [
-              91,
-              109,
-              291,
-              309
-            ]
-          },
-          "win": true
-        },
-        {
           "id": "c",
           "condition": {
             "kind": "all",
             "conditions": [
               {
-                "kind": "unit_in_rect",
+                "kind": "any_officer_in_rect",
                 "rect": [
                   78,
                   96,
@@ -140,6 +174,47 @@
             {
               "kind": "event",
               "id": 7
+            }
+          ]
+        },
+        {
+          "id": "b",
+          "requires": [
+            "a"
+          ],
+          "condition": {
+            "kind": "officer_in_rect",
+            "officer": 34,
+            "rect": [
+              91,
+              109,
+              291,
+              309
+            ]
+          },
+          "win": true
+        }
+      ]
+    },
+    "13": {
+      "stages": [
+        {
+          "id": "fire",
+          "condition": {
+            "kind": "player_fire",
+            "map": "chibil13",
+            "ground": 3,
+            "exclude": false
+          },
+          "effects": [
+            {
+              "kind": "status_delta",
+              "side": "enemy",
+              "amount": -20
+            },
+            {
+              "kind": "event",
+              "id": 8
             }
           ]
         }
@@ -224,7 +299,7 @@
             ],
             "side": "enemy"
           },
-          "lose": true
+          "win": true
         }
       ]
     },
@@ -236,7 +311,7 @@
             "kind": "all",
             "conditions": [
               {
-                "kind": "unit_in_rect",
+                "kind": "any_officer_in_rect",
                 "rect": [
                   41,
                   59,
@@ -245,18 +320,26 @@
                 ]
               },
               {
-                "kind": "enemy_mobile_present"
+                "kind": "enemy_officer_present"
               }
             ]
           },
           "effects": [
             {
-              "kind": "enemy_order",
+              "kind": "enemy_fire",
               "target": [
                 50,
                 60
-              ],
-              "experienceParameter": "eventExperience"
+              ]
+            },
+            {
+              "kind": "status_delta",
+              "side": "player",
+              "amount": -20
+            },
+            {
+              "kind": "event",
+              "id": 1
             }
           ]
         }
@@ -270,7 +353,7 @@
             "kind": "all",
             "conditions": [
               {
-                "kind": "unit_in_rect",
+                "kind": "any_officer_in_rect",
                 "rect": [
                   54,
                   72,
@@ -279,18 +362,26 @@
                 ]
               },
               {
-                "kind": "enemy_mobile_present"
+                "kind": "enemy_officer_present"
               }
             ]
           },
           "effects": [
             {
-              "kind": "enemy_order",
+              "kind": "enemy_fire",
               "target": [
                 63,
                 241
-              ],
-              "experienceParameter": "eventExperience"
+              ]
+            },
+            {
+              "kind": "status_delta",
+              "side": "player",
+              "amount": -20
+            },
+            {
+              "kind": "event",
+              "id": 2
             }
           ]
         }
@@ -317,11 +408,12 @@
       "stages": [
         {
           "id": "event",
+          "minTick": 101,
           "condition": {
             "kind": "all",
             "conditions": [
               {
-                "kind": "unit_in_rect",
+                "kind": "any_officer_in_rect",
                 "rect": [
                   45,
                   63,
@@ -330,18 +422,26 @@
                 ]
               },
               {
-                "kind": "enemy_mobile_present"
+                "kind": "enemy_officer_present"
               }
             ]
           },
           "effects": [
             {
-              "kind": "enemy_order",
+              "kind": "enemy_fire",
               "target": [
                 54,
                 171
-              ],
-              "experienceParameter": "eventExperience"
+              ]
+            },
+            {
+              "kind": "status_delta",
+              "side": "player",
+              "amount": -20
+            },
+            {
+              "kind": "event",
+              "id": 8
             }
           ]
         },
@@ -357,6 +457,20 @@
     },
     "30": {
       "stages": [
+        {
+          "id": "rect",
+          "condition": {
+            "kind": "officer_in_rect",
+            "officer": 60,
+            "rect": [
+              11,
+              29,
+              34,
+              52
+            ]
+          },
+          "win": true
+        },
         {
           "id": "a",
           "condition": {
@@ -417,19 +531,6 @@
             }
           ],
           "win": true
-        },
-        {
-          "id": "rect",
-          "condition": {
-            "kind": "unit_in_rect",
-            "rect": [
-              11,
-              29,
-              34,
-              52
-            ]
-          },
-          "win": true
         }
       ]
     }
@@ -442,16 +543,13 @@
       "mode": "army"
     },
     "chibic14": {
-      "mode": "escort",
-      "requiredOfficer": 60
+      "mode": "army"
     },
     "chibil6": {
-      "mode": "escort",
-      "requiredOfficer": 40
+      "mode": "army"
     },
     "chibil8": {
-      "mode": "escort",
-      "requiredOfficer": 34
+      "mode": "army"
     },
     "chibil14": {
       "mode": "intercept"

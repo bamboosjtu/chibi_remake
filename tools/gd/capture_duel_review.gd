@@ -22,6 +22,7 @@ func run() -> void:
 		if child.get_script()!=null and child.get_script().resource_path.ends_with("terrain_stream.gd"):
 			while not (child._pending.is_empty() and not child._wanted.is_empty() and child._wanted.keys().all(func(k):return child.active.has(k))):
 				await create_timer(0.01,true).timeout
+	b.selected = [b.world.command_groups.control_group_leader(1)]
 	var caster:Dictionary=b.selected[0]
 	var enemy:Dictionary=b.units.filter(func(u):return u.owner!=b.player_owner and not u.get("officer",{}).is_empty())[0]
 	enemy.ax=caster.ax+88;enemy.ay=caster.ay

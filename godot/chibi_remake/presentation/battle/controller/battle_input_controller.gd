@@ -86,7 +86,8 @@ func _battle_action(event: InputEvent) -> void:
 			node.actions.submit_command("assign_group", -1, group)
 			return
 		if event.is_action_pressed("battle_group_%d" % group, false, true):
-			node.actions.focus_group(group)
+			# A single number key recalls the team without moving the battlefield.
+			node.actions.focus_group(group, false)
 			return
 	if event.is_action_pressed("battle_toggle_buildings"):
 		scene.show_buildings = not scene.show_buildings

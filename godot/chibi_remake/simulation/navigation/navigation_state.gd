@@ -12,7 +12,7 @@ var map_data: Dictionary = {}
 
 var astar := AStar2D.new()
 ## 水面层（2026-10-17 水战批次）：同一套格坐标，另一张 AStar2D。
-## 水面格 = `waterWalkable[i] == 1`（MED ground set ∈ {3,4}，见 tools/lib/water_grid.mjs）。
+## 深水格 = `waterWalkable[i] == 1`（MED 第 3 组 C 列，见 tools/lib/water_grid.mjs）。
 ## 水军/运输船（46/47/48/49/52）在这一层寻路；陆军仍走 `astar`（默认层 0）。
 
 var water_astar := AStar2D.new()

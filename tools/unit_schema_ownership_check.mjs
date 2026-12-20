@@ -11,7 +11,8 @@ const OWNERS = new Set(['units', 'movement', 'navigation', 'combat', 'visibility
 export function validateUnit(schemaText, ownership) {
   const errors = [];
   const fields = [];
-  for (const m of schemaText.matchAll(/^\s*"(\w+)":\s*\{([^}]*)\}/gm)) {
+  // A dictionary default ({}) is part of a field, not its closing brace.
+  for (const m of schemaText.matchAll(/^\s*"(\w+)":\s*\{((?:[^{}]|\{[^{}]*\})*)\}/gm)) {
     fields.push({
       name: m[1],
       persist: /"persist":\s*true/.test(m[2]),

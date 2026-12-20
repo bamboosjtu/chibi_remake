@@ -333,12 +333,14 @@ static func is_level_doc(data) -> bool:
 func list_levels() -> Array:
 	return campaign.list_levels()
 
-func next_level(map_id: String) -> Dictionary:
-	return campaign.next_level(map_id)
+func next_level(map_id: String, scripted := false) -> Dictionary:
+	return campaign.next_level(map_id, scripted)
 
-func advance_campaign(map_id: String) -> bool:
-	var entry := campaign.next_level(map_id)
-	return not entry.is_empty() and change_battle(str(entry.map)) == OK
+func advance_campaign(map_id: String, scripted := false, progress := {}) -> bool:
+	return campaign.continue_battle(map_id, get_tree().change_scene_to_file.bind("res://main.tscn"), progress, scripted) == OK
+
+func retry_campaign(map_id: String, progress: Dictionary) -> bool:
+	return campaign.continue_battle(map_id, get_tree().change_scene_to_file.bind("res://main.tscn"), progress, false, true) == OK
 
 func change_battle(map_id: String, slot := -1) -> Error:
 	return campaign.transition(map_id, get_tree().change_scene_to_file.bind("res://main.tscn"), slot)

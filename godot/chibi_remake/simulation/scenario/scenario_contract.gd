@@ -17,11 +17,14 @@ static func _stages(stages) -> bool:
 	for stage in stages:
 		if not stage is Dictionary or not stage.get("id") is String or stage.id.is_empty() or seen.has(stage.id): return false
 		if not _condition(stage.get("condition")): return false
-		if not stage.get("requires", []) is Array or not stage.get("effects", []) is Array: return false
-		for prerequisite in stage.get("requires", []):
-			if not prerequisite is String or not seen.has(prerequisite): return false
+		if not stage.get("effects", []) is Array or not _integer(stage.get("minTick", 0)): return false
+		for field in ["requires", "unless"]:
+			if not stage.get(field, []) is Array: return false
+			for prerequisite in stage.get(field, []):
+				if not prerequisite is String or not seen.has(prerequisite): return false
 		for field in ["win", "lose", "yield"]:
 			if stage.has(field) and not stage[field] is bool: return false
+		if stage.get("win", false) and stage.get("lose", false): return false
 		for effect in stage.get("effects", []):
 			if not _effect(effect): return false
 		seen[stage.id] = true
@@ -37,13 +40,21 @@ static func _condition(value, depth := 0) -> bool:
 				if not _condition(child, depth + 1): return false
 			return true
 		"side_cleared": return _integer(value.get("sideIndex"))
-		"officer_in_rect", "unit_in_rect":
+		"officer_in_rect", "unit_in_rect", "any_officer_in_rect":
 			if not _coordinates(value.get("rect"), 4): return false
-			return value.rect[0] <= value.rect[1] and value.rect[2] <= value.rect[3] and (value.kind == "unit_in_rect" or _integer(value.get("officer"), 1))
+			return value.rect[0] <= value.rect[1] and value.rect[2] <= value.rect[3] and (value.kind != "officer_in_rect" or _integer(value.get("officer"), 1))
 		"officers_near":
 			return _integer(value.get("officer"), 1) and _integer(value.get("otherOfficer"), 1) and _integer(value.get("radius"), 1) and value.get("otherSide") in ["player", "enemy"]
 		"unit_type_present": return _integer(value.get("unit"))
-		"enemy_mobile_present": return true
+		"enemy_officer_present": return true
+		"player_fire":
+			if depth != 0 or not value.get("map") is String or value.map.is_empty(): return false
+			if not _integer(value.get("ground")) or value.ground > 15 or not value.get("exclude") is bool: return false
+			if not _integer(value.get("cols"), 1) or not value.get("mask") is Array or value.mask.is_empty(): return false
+			for row in value.mask:
+				if not row is String or row.length() != ceili(float(value.cols)/4.0) or not row.is_valid_hex_number(false): return false
+				if row.begins_with("-") or row.begins_with("+"): return false
+			return true
 	return false
 
 static func _effect(value) -> bool:
@@ -58,7 +69,7 @@ static func _effect(value) -> bool:
 			for cell in value.cells:
 				if not _coordinates(cell, 2): return false
 			return true
-		"enemy_order": return _coordinates(value.get("target"), 2) and value.get("experienceParameter") is String
+		"enemy_fire": return _coordinates(value.get("target"), 2)
 	return false
 
 static func _integer(value, minimum := 0) -> bool:

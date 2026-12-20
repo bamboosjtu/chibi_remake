@@ -34,7 +34,7 @@ func prepare_map(map_id: String) -> String:
 	world.prepare_map()
 	return ""
 
-func populate(opening_selection: bool) -> bool:
+func populate(opening_selection: bool, carried_officers := {}) -> bool:
 	if not world.seed_map_units(): return false
 	world.spatial_index._rebuild_unit_index()
 	world.nav.rebuild_buildings(battle.units)
@@ -43,7 +43,7 @@ func populate(opening_selection: bool) -> bool:
 	world.movement._resolve_navigation_overlaps()
 	_build_train_types()
 	_build_build_types()
-	_load_officers()
+	_load_officers(carried_officers)
 	_assign_officers()
 	for unit in battle.units:
 		if not unit.get("officer", {}).is_empty():
@@ -54,15 +54,19 @@ func populate(opening_selection: bool) -> bool:
 	return true
 
 func _select_opening_team() -> void:
+	# The CD registers the deployed teams in placement order. In L3, 1 is
+	# Zhuge Liang and 2 is Zhao Yun. No unit is selected on entry.
+	CommandState.replace_selection(battle, [])
+	var slot := 1
 	for unit in battle.units:
 		if int(unit.owner) != battle.player_owner or unit.get("officer", {}).is_empty(): continue
-		CommandState.replace_selection(battle, [unit])
+		var team := [unit]
 		for member in battle.units:
 			if member.group_officer == int(unit.officer.index) and member.owner == battle.player_owner:
-				CommandState.add_selection(battle, member)
-		world.command_groups._group_assign(1)
-		CommandState.replace_selection(battle, [unit])
-		return
+				team.append(member)
+		world.command_groups._group_assign(slot, team)
+		if slot == 10: break
+		slot += 1
 
 func _apply_scenario() -> void:
 	var sc = battle.map_data.get("scenario", null)
@@ -108,13 +112,11 @@ func _build_train_types() -> void:
 
 func _build_build_types() -> void:
 	WorldInputs.clear_build_types(battle)
-	var variant := 0 if str(battle.map_data.get("scenario", {}).get("avi", "")).to_lower().begins_with("liu") else 1
-	for u in battle.units:
-		if u.owner == battle.player_owner and int(u.unit) in Config.HQ_TYPES:
-			variant = int(u.unit)
-			break
-	# 通用建造规则（FUN_00428810 两组掩码）：第一页 9 项 + 第二页 船坞/箭楼/大旗/城门。
-	# 第二页掩码 bit3 从不清零 → 城门无额外前置；bit4/bit6 恒清零 = 16180/16186 不是建造项。
+	var variant := 0
+	if not battle.scenario_sides.is_empty():
+		var flags: Array = battle.scenario_sides[0].get("init", [])
+		if flags.size() >= 3: variant = clampi(int(flags[2]), 0, 1)
+	# Keep the definition index stable. Only menu_slot controls presentation.
 	var menu_types := Config.BUILD_MENU_KINDS
 	for slot in range(menu_types.size()):
 		var kind: int = menu_types[slot]
@@ -122,44 +124,39 @@ func _build_build_types() -> void:
 		var meta: Dictionary = battle.map_data.units.get(str(bid), {})
 		if meta.is_empty() or world.entity_factory._sheet_ref_for(bid, battle.player_owner) == "": continue
 		var costs: Array = meta.get("costs", [0, 0, 0])
-		WorldInputs.append_to_build_types(battle, {"unit": bid, "menu_slot": slot, "name": str(meta.get("name", "?")), "gold": float(costs[0]), "wood": float(costs[1]), "food": float(costs[2]), "stone": float(meta.get("costStone", 0))})
+		var menu_slot := Config.BUILD_MENU_SLOTS.find(kind)
+		WorldInputs.append_to_build_types(battle, {"unit": bid, "menu_slot": menu_slot, "name": str(meta.get("name", "?")), "gold": float(costs[0]), "wood": float(costs[1]), "food": float(costs[2]), "stone": float(meta.get("costStone", 0))})
 	print("build types: ", battle.build_types)
 
-func _load_officers() -> void:
-	OfficerState.set_officer_pool(battle, preload("res://app/battle/startup/opening_officers.gd").pool(battle.scenario_sides))
+func _load_officers(carried_officers: Dictionary) -> void:
+	const Opening = preload("res://app/battle/startup/opening_officers.gd")
+	OfficerState.set_officer_pool(battle, Opening.pool(battle.scenario_sides))
+	# Restore defaults must not depend on how the current scene was entered.
 	OfficerState.set_officer_initial_state(battle, world.officer_pool._officer_pool_state())
+	if not carried_officers.is_empty():
+		world.officer_pool._restore_officer_pool(carried_officers)
+		Opening.apply_ranks(battle._officer_pool, battle.scenario_sides)
+		world.officer_pool.capture_entry()
 	print("officers loaded: 117 in %d blocks" % battle._officer_pool.size())
 
 func _assign_officers() -> void:
 	var by_owner := {}
 	for u in battle.units:
-		if u.is_building:
+		# L8 has 49 neutral civilians with zero MED commander IDs.
+		if u.is_building or int(u.owner) == 0:
 			continue
 		if not by_owner.has(u.owner):
 			by_owner[u.owner] = []
 		by_owner[u.owner].append(u)
 
 	# --- 1) 战役表点名的武将 ---
-	for si in range(battle.scenario_sides.size()):
-		var side: Dictionary = battle.scenario_sides[si]
+	for side: Dictionary in battle.scenario_sides:
 		var owner := int(side.get("owner", -1))
 		if not by_owner.has(owner):
 			continue
 		var roster: Array = side.get("roster", [])
-		var ranks: Array = side.get("ranks", [])
-		if roster.is_empty():
-			continue
-		var officers: Array = []
-		for k in range(roster.size()):
-			var o: Dictionary = world.officer_pool._officer_by_index(int(roster[k]) - 1)
-			if o.is_empty():
-				continue
-			var c: Dictionary = (o as Dictionary).duplicate()
-			if k < ranks.size():
-				c["rank"] = int(ranks[k])
-			c["from"] = "battle.exp"
-			officers.append(c)
-		if officers.is_empty():
+		# The pool already applied ranks. The MED can name extra officers.
+		if not roster.any(func(id): return not world.officer_pool._officer_by_index(int(id) - 1).is_empty()):
 			continue
 		# MED 尾部保存原版将领编号：同一编号的士兵属于同一队。
 		# 不能把战役「可用名单」首位当开局将领（刘备第一关实际为 43=徐庶）。
@@ -172,14 +169,14 @@ func _assign_officers() -> void:
 				continue
 			var initial: Dictionary = world.officer_pool._officer_by_index(officer_id)
 			if initial.is_empty(): continue
-			var hero_type := int(initial.get("heroType", -1))
+			var hero_type := world.officer_teams.commander_type(soldier, initial)
 			if hero_type < 0: continue
 			# FUN_0045d810 → FUN_00442e40 另申请将领槽；保留四名工人。
 			# The first member supplies the spawn anchor, not an occupied final cell.
 			# Normal placement checks the whole footprint and registers the chosen cell.
 			if world.entity_factory._spawn_unit(hero_type, owner, float(soldier.ax), float(soldier.ay)):
 				var hero: Dictionary = battle.units.back()
-				world.entity_factory._attach_officer(hero, initial.duplicate())
+				world.officer_teams.initialize_commander(hero, initial.duplicate())
 				formed[officer_id] = true
 		var member_counts := {}
 		for soldier in us:
@@ -188,7 +185,7 @@ func _assign_officers() -> void:
 			if formed.has(index) and int(member_counts.get(index, 0)) < Balance.team_max_members():
 				soldier["group_officer"] = index
 				member_counts[index] = int(member_counts.get(index, 0)) + 1
-		print("officers: MED 开局编制 %d 队；战役可用名单 %d 人" % [formed.size(), officers.size()])
+		print("officers: MED 开局编制 %d 队；战役可用名单 %d 人" % [formed.size(), roster.size()])
 		OfficerState.set_officer_policy(battle, "battle.exp")
 		by_owner.erase(owner)
 

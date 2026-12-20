@@ -31,6 +31,7 @@ func run() -> void:
 	b = load("res://main.tscn").instantiate(); root.add_child(b)
 	b.set_process(false); b.cli_mode = true; b.ai = null
 	await process_frame; await process_frame
+	b.selected = [b.world.command_groups.control_group_leader(1)]
 	var leader: Dictionary = b.selected[0]
 	leader.team_kind = "combat"; leader.mou = 10000
 	var view = b.view

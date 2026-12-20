@@ -30,13 +30,14 @@ func update_at(world: Vector2, on_battle := true) -> void:
 	var size: Vector2 = placement.unit_size
 	if size.x <= 0 or size.y <= 0: visible = false; return
 	visible = true
-	var appearance := [bid, size, placement.sprite_k]
+	var appearance := [bid, size, placement.sprite_k, host.queries.map_id]
 	if ghost == null or _appearance != appearance:
 		if ghost != null: ghost.free()
 		ghost = Sprite2D.new(); ghost.centered = false; add_child(ghost)
 		var k := float(placement.sprite_k)
 		ghost.scale = Vector2.ONE / k
-		host.remaster_art.create_unit_skin(ghost, bid, 0, Vector2i(int(size.x*k),int(size.y*k)))
+		var color_slot: int = 0 if host.queries.player_owner == 2 else host.queries.player_owner
+		host.remaster_art.create_unit_skin(ghost, bid, color_slot, Vector2i(int(size.x*k),int(size.y*k)))
 		kind = bid
 		_appearance = appearance
 	ghost.position = placement.anchor - Vector2(size.x*0.5,size.y)

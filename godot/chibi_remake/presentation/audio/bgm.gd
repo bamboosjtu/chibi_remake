@@ -9,6 +9,12 @@ func _ready() -> void:
 	_player.volume_db = -9.0
 	add_child(_player)
 
+# Disc BATTLE.EXP assigns 0..11, 0..4 to each 17-map campaign.
+func play_chapter(mission: int) -> void:
+	var index := posmod(posmod(mission, 17), 12) if mission >= 0 else 0
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/db/audio_index.json"))
+	play(str(catalog.entries[index].music))
+
 func play(path: String) -> void:
 	if _player == null or path == _path: return
 	if DisplayServer.get_name() == "headless": return

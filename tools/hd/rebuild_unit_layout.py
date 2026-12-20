@@ -20,8 +20,19 @@ def read(path):
     return json.loads(path.read_text(encoding="utf-8-sig"))
 
 
-def bounds(alpha, single):
+def bounds(alpha, single, trim_rows=False):
     solid = alpha > 96
+    if trim_rows:
+        # A few naval and siege cells include a sliver of a neighbouring
+        # mast, wheel or ladder. Require both a gap and a dominant body.
+        visible_rows = np.flatnonzero(solid.sum(axis=1) >= 3)
+        if len(visible_rows):
+            bands = np.split(visible_rows, np.flatnonzero(np.diff(visible_rows) > 5) + 1)
+            if len(bands) > 1:
+                principal = max(bands, key=lambda b: int(solid[b].sum()))
+                if int(solid[principal].sum()) >= solid.sum()*0.91:
+                    solid[:principal[0]] = False
+                    solid[principal[-1]+1:] = False
     columns = np.flatnonzero(solid.sum(axis=0) >= 3)
     rows = np.flatnonzero(solid.sum(axis=1) >= 3)
     if not len(columns) or not len(rows):
@@ -72,6 +83,157 @@ def worker_regions(catalog, textures):
     return result
 
 
+def civilian_layout(entry, source):
+    """Locate the four painted strides in each heading without editing PNGs."""
+    texture = entry["texture"]
+    alpha = np.asarray(Image.open(PROJECT / texture.removeprefix("res://")).getchannel("A"))
+    columns, rows = entry["grid"]
+    if (columns, rows) != (4, 6) or alpha.shape[0] % rows:
+        raise ValueError(f"Unexpected civilian sheet: {texture}")
+    cells = []
+    row_height = alpha.shape[0] // rows
+    for row in range(rows):
+        y0 = row * row_height
+        band = alpha[y0:y0 + row_height, :] > 96
+        xs = np.flatnonzero(band.sum(axis=0) >= 3)
+        groups = np.split(xs, np.flatnonzero(np.diff(xs) > 5) + 1)
+        if len(groups) != columns or any(len(g) < 50 for g in groups):
+            raise ValueError(f"Expected four separate figures: {texture} row {row}")
+        for g in groups:
+            left, right = int(g[0]) - 2, int(g[-1]) + 3
+            ys = np.flatnonzero(band[:, left:right].sum(axis=1) >= 2)
+            if not len(ys) or ys[0] == 0 or ys[-1] == row_height - 1:
+                raise ValueError(f"Figure crosses row edge: {texture} row {row}")
+            top = max(0, int(ys[0]) - 2)
+            bottom = min(row_height, int(ys[-1]) + 3)
+            cells.append([left, top + y0, right - left, bottom - top])
+    result = {}
+    for index in range(37):
+        direction, stride = divmod(index, 4)
+        # All four gait phases for each of five headings. Mirroring diagonals
+        # preserves the north/south component and leaves the foot anchor fixed.
+        slot = min(direction, 8-direction)*4+stride if index < 32 else [20,21,22,23,23][index-32]
+        region = cells[slot]
+        pose = source["frameBounds"][index]
+        height = float(pose[3])
+        if index == 35:
+            height = min(height, 11.0)
+        width = height * region[2] / region[3]
+        bottom = float(pose[1]+pose[3])
+        center = float(pose[0]) + pose[2]*0.5
+        result[str(index)] = {
+            "texture": texture, "region": region,
+            "flipX": 20 <= index < 32,
+            "draw": [round(center - width*0.5, 5), bottom-height, round(width,5), height],
+        }
+    return result
+
+
+def infantry_sheet(entry):
+    """Measure ink extents. The outstretched spears can cross a nominal cell
+    boundary, so use the clear gaps in the artwork as the actual dividers."""
+    texture = entry["texture"]
+    alpha = np.asarray(Image.open(PROJECT / texture.removeprefix("res://")).getchannel("A"))
+    solid = alpha > 130
+    ys = np.flatnonzero(solid.sum(axis=1) >= 4)
+    bands = np.split(ys, np.flatnonzero(np.diff(ys) > 5) + 1)
+    if len(bands) != entry["grid"][1]:
+        raise ValueError(f"Unexpected row count in {texture}")
+    result = []
+    for band in bands:
+        xs = np.flatnonzero(solid[band[0]:band[-1]+1].sum(axis=0) >= 3)
+        groups = np.split(xs, np.flatnonzero(np.diff(xs) > 8) + 1)
+        if len(groups) != entry["grid"][0]:
+            raise ValueError(f"Joined silhouettes in {texture}, row {band[0]}")
+        for g in groups:
+            x0, x1 = int(g[0])-4, int(g[-1])+5
+            strip = solid[band[0]:band[-1]+1, x0:x1]
+            rows = np.flatnonzero(strip.sum(axis=1) >= 2)
+            y0, y1 = int(band[0]+rows[0])-4, int(band[0]+rows[-1])+5
+            if x0 < 0 or y0 < 0 or x1 > alpha.shape[1] or y1 > alpha.shape[0]:
+                raise ValueError(f"Clipped spear in {texture}")
+            # Pin the body, excluding the horizontal spear and tassels.
+            mass = strip.sum(axis=0)
+            torso = np.flatnonzero(mass > mass.max()*0.46)
+            center = float(torso.mean()) + 0.5
+            result.append(([x0,y0,x1-x0,y1-y0],center))
+    return result
+
+
+def infantry_layout(entries, result):
+    march, thrust = entries["infantry-march"], entries["infantry-thrust"]
+    idle, strikes = infantry_sheet(march), infantry_sheet(thrust)
+    for direction in range(8):
+        source = min(direction, 8-direction)
+        flip = direction > 4
+        for phase in range(7):
+            index = direction*7+phase
+            if phase < 3:
+                cell, cx = idle[source*4 + (0,3,1)[phase]]
+                scale = 28.0 / 245.0
+                texture = march["texture"]
+            else:
+                cell, cx = strikes[source*4 + phase-3]
+                scale = 24.0 / 228.0
+                texture = thrust["texture"]
+            width, height = cell[2]*scale, cell[3]*scale
+            center = (cell[2]-cx if flip else cx)*scale
+            result[str(index)] = {"region": cell, "texture":texture, "flipX":flip,
+                "draw":[round(32-center,5),round(35-height,5),round(width,5),round(height,5)]}
+    for index, slot in zip((62,69,76,83,90),(20,21,22,23,23)):
+        cell, _ = idle[slot]
+        width, height = cell[2]*0.104, cell[3]*0.104
+        result[str(index)] = {"region":cell, "texture":march["texture"],
+            "draw":[round(32-width/2,5),round(35-height,5),round(width,5),round(height,5)]}
+
+
+def formation_heading(uid, entries, atlas, clips, result):
+    """Keep the original formation footprint as the anchor of every pose.
+    The turn strip is the stride cycle. The walk strip is weapon action.
+    Neither the source coordinates nor the animation clocks change here.
+    """
+    if uid == 38:
+        # The old south strip contains a second rear view. Use the existing
+        # painted front-facing file, without modifying either master sheet.
+        for phase, frame in enumerate(clips["turn"][4]):
+            source = clips["turn"][3][phase]
+            use = dict(result[str(source)])
+            use["texture"] = atlas["frames"][source].get("texture", atlas["texture"])
+            result[str(frame)] = use
+        return
+    entry = entries[f"formation-{uid}-north"]
+    alpha = np.asarray(Image.open(PROJECT / entry["texture"].removeprefix("res://")).getchannel("A"))
+    rows, cols = 3, 4
+    if entry["grid"] != [cols,rows] or alpha.shape[0] % rows or alpha.shape[1] % cols:
+        raise ValueError(f"Expected 12 aligned formation cells for {uid}")
+    dy, dx = alpha.shape[0]//rows, alpha.shape[1]//cols
+    cells = []
+    for row in range(rows):
+        for col in range(cols):
+            # Several separate silhouettes make up one tile. Measure the
+            # complete group in its own padded cell, including the spears.
+            x0, y0 = col*dx, row*dy
+            ys, xs = np.nonzero(alpha[y0:y0+dy,x0:x0+dx] > 130)
+            if not len(xs) or min(xs.min(),ys.min(),dx-1-xs.max(),dy-1-ys.max()) < 5:
+                raise ValueError(f"Incomplete formation {uid} at {col}/{row}")
+            cells.append([int(x0+xs.min()-4),int(y0+ys.min()-4),int(xs.max()-xs.min()+9),int(ys.max()-ys.min()+9)])
+    width, height, center, foot = (50, 47, 52, 54) if uid == 41 else (53, 51, 56, 60)
+
+    def pose(index, row, phase, flip=False):
+        rect = cells[row*4+phase]
+        # Fixed world bounds suppress subpixel sway in generated margins.
+        # Keep the bottom of each formation planted as spears tip forward.
+        h = height if row < 2 else round(height * min(1., rect[3]/cells[8][3]), 4)
+        result[str(index)] = {"texture":entry["texture"],"region":rect,"flipX":flip,
+                              "skip":False,"draw":[center-width/2,round(foot-h,4),width,h]}
+    for direction in (0,1,7):
+        for phase, index in enumerate(clips["turn"][direction]):
+            pose(index, 0 if direction == 0 else 1, phase, direction == 7)
+    action = clips["walk"][0]
+    for i, index in enumerate(action):
+        pose(index, 2, (0,1,2,3,3,2,1,0)[i * 8 // len(action)])
+
+
 def main():
     manifest = read(PROJECT / "art/full/manifest.json")
     catalog = read(PROJECT / "art/production/catalog.json")
@@ -79,12 +241,19 @@ def main():
     for path in sorted((PROJECT / "data").glob("chibi*.json")):
         for uid, definition in read(path)["units"].items():
             definitions.setdefault(uid, definition)
+    # Map tables omit the flagship body created for deployed naval officers
+    # and some special sprites that cannot be recruited directly.
+    for uid, definition in read(PROJECT / "data/db/unit_definitions.json")["units"].items():
+        definitions.setdefault(uid, definition)
     layouts, textures = {}, {}
     worker = worker_regions(catalog, textures)
     for source in catalog["assets"]:
         if source.get("category") != "units":
             continue
         uid = int(source["sourceId"])
+        if uid in (27, 28):
+            layouts[str(uid)] = civilian_layout(manifest["runtimeAssets"][f"civilian-{uid}"], source)
+            continue
         atlas = manifest["atlases"].get(str(uid), {})
         clips = definitions.get(str(uid), {}).get("clips", {})
         turn_all = {f for row in clips.get("turn", []) for f in row}
@@ -102,7 +271,8 @@ def main():
             if path not in textures:
                 textures[path] = np.array(Image.open(PROJECT / path.removeprefix("res://")).getchannel("A"))
             x, y, w, h = worker[index] if uid == 30 else map(int, entry["region"])
-            crop = bounds(textures[path][y:y+h, x:x+w], uid in {27, 28, 29, 30, 31, 32, 33, 35, 36, 45})
+            crop = bounds(textures[path][y:y+h, x:x+w], uid in {29, 30, 31, 32, 33, 35, 36, 45},
+                          uid in {34,46,47,48,49,50,51,52} and index in living)
             if crop is None:
                 continue
             left, top, right, bottom = crop
@@ -135,6 +305,10 @@ def main():
             replacement["texture"] = atlas["frames"][nearest].get("texture", atlas["texture"])
             replacement["skip"] = False
             result[str(index)] = replacement
+        if uid == 32:
+            infantry_layout(manifest["runtimeAssets"], result)
+        if uid in (38, 41, 43):
+            formation_heading(uid, manifest["runtimeAssets"], atlas, clips, result)
         layouts[str(uid)] = result
     output = {"source": "HD pixels + art/production/catalog.json source frameBounds; tools/hd/rebuild_unit_layout.py",
               "units": layouts}

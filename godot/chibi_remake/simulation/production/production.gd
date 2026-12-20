@@ -21,10 +21,10 @@ func train_types_for(bid: int, owner: int = -1) -> Array:
 	if owner < 0: owner = battle.player_owner
 	var ids: Array = Config.PRODUCE_BY_BUILDING.get(bid, [])
 	var out: Array = []
-	var tier := _training_tier(owner)
+	var mask := _training_mask(bid, owner)
 	for position in range(ids.size()):
-		if _required_training_tier(bid, position) > tier: continue
 		var uid := int(ids[position])
+		if not _training_allowed(mask, bid, uid, position): continue
 		var meta := _trainable_meta(uid, owner)
 		if meta.is_empty(): continue
 		var c: Array = meta.get("costs", [])
@@ -41,7 +41,7 @@ func train_types_for(bid: int, owner: int = -1) -> Array:
 func find_training_building(owner: int, unit_id: int) -> Dictionary:
 	var roster_owner := owner if owner >= 0 else battle.player_owner
 	if _trainable_meta(unit_id, roster_owner).is_empty(): return {}
-	var tier := -1
+	var mask := -1
 	for building: Dictionary in battle.units:
 		if not building.is_building or int(building.owner) != owner or not building.alive \
 				or building.die_t >= 0 or building.get("site", false):
@@ -50,22 +50,22 @@ func find_training_building(owner: int, unit_id: int) -> Dictionary:
 		var ids: Array = Config.PRODUCE_BY_BUILDING.get(bid, [])
 		var position := ids.find(unit_id)
 		if position < 0: continue
-		var required_tier := _required_training_tier(bid, position)
-		if required_tier > 0:
-			if tier < 0: tier = _training_tier(roster_owner)
-			if required_tier > tier: continue
+		if mask < 0: mask = _training_mask(bid, roster_owner)
+		if not _training_allowed(mask, bid, unit_id, position): continue
 		if not _dep_technology._building_work_busy(building):
 			return building
 	return {}
 
-func _training_tier(owner: int) -> int:
-	# 生产等级取已建成且存活的大本营的升级状态，详见 research/40-buildings 的 A-01。
-	var has_hq := battle.units.any(func(u):
-		return u.alive and u.die_t < 0 and int(u.owner) == owner and int(u.unit) in Config.HQ_TYPES and not u.get("site", false))
-	return clampi(_dep_ai_economy.ai_level(owner), 0, 3) if has_hq else 0
+func _training_mask(bid: int, owner: int) -> int:
+	if bid == 20: return _dep_technology.dock_mask(owner)
+	if bid in [0, 1, 8, 9]: return 1
+	return (1 << (int(_dep_technology.production_level(owner)) + 1)) - 1
 
-func _required_training_tier(bid: int, position: int) -> int:
-	return 0 if bid in [0, 1, 8, 9] else position
+func _training_allowed(mask: int, bid: int, uid: int, position: int) -> bool:
+	if position < 0: return false
+	# 船坞 0x1174C 的第四到六位是三个独立研究，连船占第七格。
+	var slot := 6 if bid == 20 and uid == 49 else position
+	return (mask & (1 << slot)) != 0
 
 func _trainable_meta(uid: int, owner: int) -> Dictionary:
 	var meta: Dictionary = battle.map_data.units.get(str(uid), {})
@@ -83,9 +83,8 @@ func _queue_train(owner: int, building: Dictionary, uid: int) -> bool:
 	var ids: Array = Config.PRODUCE_BY_BUILDING.get(bid, [])
 	var position := ids.find(uid)
 	if position < 0: return false
-	var required_tier := _required_training_tier(bid, position)
 	var roster_owner := owner if owner >= 0 else battle.player_owner
-	if required_tier > 0 and required_tier > _training_tier(roster_owner): return false
+	if not _training_allowed(_training_mask(bid, roster_owner), bid, uid, position): return false
 	var meta := _trainable_meta(uid, roster_owner)
 	if meta.is_empty(): return false
 	if _dep_technology._building_work_busy(building): return false

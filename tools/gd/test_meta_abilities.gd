@@ -18,7 +18,7 @@ func fixture() -> void:
 	b.ai = null
 	if template.is_empty():
 		template = b.map_data.units.duplicate(true)
-		officer = b.selected[0].officer.duplicate(true)
+		officer = b.world.command_groups.control_group_leader(1).officer.duplicate(true)
 	while not b.units.is_empty(): b.world.battle_simulation._free_unit_at(b.units.size()-1)
 	var land: Array = []
 	land.resize(60*120); land.fill(1)

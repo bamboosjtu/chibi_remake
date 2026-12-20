@@ -3,7 +3,7 @@ extends RefCounted
 const MANIFEST := "res://art/full/manifest.json"
 const Textures = preload("res://presentation/battle/resources/runtime_textures.gd")
 const TEAM_SHADER = preload("res://art/full/team_color.gdshader")
-const TEAM_COLORS := {0: Color("c54ea0"), 1: Color("18b9ee"), 2: Color("cf4231"), 3: Color("38b4a7"), 4: Color("57ac55")}
+const TEAM_COLORS := {0: Color("dc0000"), 1: Color("dc0000"), 2: Color("d200aa"), 3: Color("009191"), 4: Color("9494c4")}
 var _data: Dictionary = {}
 var _textures: Dictionary = {}
 const TEXTURE_CACHE_BYTES := 268435456
@@ -16,7 +16,7 @@ var _gate_terrain := {}
 var _palette: Dictionary = {}
 var _unit_layouts: Dictionary = {}
 var _display_frames: Dictionary = {}
-var _recruitment_portraits: Dictionary = {}
+var _production_icons: Dictionary = {}
 
 func _init() -> void:
 	var file := FileAccess.open(MANIFEST, FileAccess.READ)
@@ -58,11 +58,14 @@ func background_texture(key: String) -> Texture2D:
 	var entry: Dictionary = _data.get("backgrounds", {}).get(str(key), {})
 	return _texture(str(entry.get("texture", "")))
 
-func unit_icon(unit_id: int) -> Texture2D:
+func unit_icon(unit_id: int, frame_index := 0) -> Texture2D:
 	var atlas: Dictionary = _data.get("atlases", {}).get(str(unit_id), {})
 	var frames: Array = atlas.get("frames", [])
-	if frames.is_empty(): return null
-	var frame: Dictionary = frames[0]
+	if frame_index < 0 or frame_index >= frames.size(): return null
+	var frame: Dictionary = frames[frame_index]
+	if _unit_layouts.has(str(unit_id)):
+		frame = frame.merged(_unit_layouts[str(unit_id)].get(str(frame_index), {}), true)
+	if not frame.has("region"): return null
 	var texture := _texture(str(frame.get("texture", atlas.get("texture", ""))))
 	if texture == null: return null
 	var region: Array = frame.region
@@ -73,21 +76,34 @@ func unit_icon(unit_id: int) -> Texture2D:
 	return icon
 
 func recruitment_portrait(unit_id: int) -> Texture2D:
-	var entry := runtime_info("recruitment-portraits")
+	var entry := runtime_info("fleet-icons" if unit_id in [34, 46, 47, 48, 49] else "recruitment-portraits")
 	var cell := int(entry.get("unitCells", {}).get(str(unit_id), -1))
-	if cell < 0: return null
-	if not _recruitment_portraits.has(cell):
-		var texture := _texture(str(entry.texture))
-		if texture == null: return null
-		var grid := Vector2i(int(entry.grid[0]), int(entry.grid[1]))
-		if cell >= grid.x * grid.y: return null
-		var size := texture.get_size() / Vector2(grid)
-		var portrait := AtlasTexture.new()
-		portrait.atlas = texture
-		portrait.region = Rect2(Vector2(cell % grid.x, floori(float(cell) / grid.x)) * size, size)
-		portrait.filter_clip = true
-		_recruitment_portraits[cell] = portrait
-	return _recruitment_portraits[cell]
+	return _production_cell(entry, cell)
+
+func technology_icon(tech_id: int, building_id: int) -> Texture2D:
+	var entry := runtime_info("fleet-icons" if tech_id >= 18 else "technology-icons")
+	var cell := int(entry.get("techCells", {}).get(str(tech_id), -1))
+	var alternate: Array = entry.get("alternateHeadquarters", [])
+	if building_id == 1 and tech_id >= 0 and tech_id < alternate.size():
+		cell = int(alternate[tech_id])
+	return _production_cell(entry, cell)
+
+func _production_cell(entry: Dictionary, cell: int) -> Texture2D:
+	if cell < 0 or not entry.has("texture") or not entry.has("grid"): return null
+	var key := "%s/%d" % [entry.texture, cell]
+	if _production_icons.has(key): return _production_icons[key]
+	var grid := Vector2i(int(entry.grid[0]), int(entry.grid[1]))
+	if grid.x <= 0 or grid.y <= 0 or cell >= grid.x * grid.y: return null
+	var texture := _texture(str(entry.texture))
+	if texture == null: return null
+	var size := texture.get_size() / Vector2(grid)
+	var start := Vector2(cell % grid.x, floori(float(cell) / grid.x)) * size
+	var icon := AtlasTexture.new()
+	icon.atlas = texture
+	icon.region = Rect2(start, size)
+	icon.filter_clip = true
+	_production_icons[key] = icon
+	return icon
 
 func runtime_info(key: String) -> Dictionary:
 	return _data.get("runtimeAssets", {}).get(key, {})
@@ -114,9 +130,16 @@ func terrain_info(map_id: String) -> Dictionary:
 		return {"streamingManifest": chunks}
 	return {}
 
-func _team_material(owner: int) -> ShaderMaterial:
-	# 高清母版为青蓝阵营色；owner 是显示色槽，不能把 army 2 固定为母版色。
-	var key := str(owner)
+func _team_material(owner: int, unit_id: int) -> ShaderMaterial:
+	# The ship's wake belongs to the water, even when it shares the hue of
+	# flags and banners. Only hull details above its waterline take a tint.
+	var waterline := Vector2.ZERO
+	match unit_id:
+		20: waterline = Vector2(0.73,0.48)
+		46: waterline = Vector2(0.46,0.12)
+		47: waterline = Vector2(0.69,0.53)
+		48,49,52: waterline = Vector2(0.735,0.65)
+	var key := Vector3i(owner, roundi(waterline.x*1000), roundi(waterline.y*1000))
 	if not _materials.has(key):
 		if _palette.is_empty():
 			var file := FileAccess.open("res://art/full/team_palette.json", FileAccess.READ)
@@ -132,6 +155,7 @@ func _team_material(owner: int) -> ShaderMaterial:
 			neutral.fill(Color.WHITE)
 			_neutral_mask = ImageTexture.create_from_image(neutral)
 		material.set_shader_parameter("team_mask", _neutral_mask)
+		material.set_shader_parameter("waterline", waterline)
 		material.set_shader_parameter("use_redrawn_blue", true)
 		material.set_shader_parameter("team_color", TEAM_COLORS.get(owner, TEAM_COLORS[2]))
 		if _palette.has("owners"):
@@ -166,11 +190,13 @@ func create_skin(parent: Sprite2D, unit_id: int, owner: int, frame_size: Vector2
 	var skin := Sprite2D.new()
 	skin.name = "FullRemasterSkin"
 	skin.texture = texture
+	skin.set_meta("base_texture",texture)
 	skin.centered = false
 	skin.region_enabled = true
 	if bool(entry.get("teamTintable", true)):
-		skin.material = _team_material(owner)
+		skin.material = _team_material(owner, unit_id)
 	skin.set_meta("owner", owner)
+	skin.set_meta("unit_id", unit_id)
 	skin.set_meta("team_tintable", bool(entry.get("teamTintable", false)))
 	var frames: Array = entry.get("frames", [])
 	if _display_frames.has(unit_id):
@@ -209,9 +235,12 @@ func update_frame(skin: Sprite2D, frame: int) -> bool:
 			skin.visible = false
 			return true
 		skin.texture = texture
+	else:
+		skin.texture = skin.get_meta("base_texture")
 	if bool(skin.get_meta("team_tintable", false)):
-		skin.material = _team_material(int(skin.get_meta("owner", 2)))
+		skin.material = _team_material(int(skin.get_meta("owner", 2)), int(skin.get_meta("unit_id",-1)))
 	var k: Vector2 = skin.get_meta("parent_scale")
+	skin.flip_h = bool(entry.get("flipX", false))
 	skin.region_rect = Rect2(float(region[0]), float(region[1]), float(region[2]), float(region[3]))
 	skin.position = (Vector2(float(draw[0]), float(draw[1])) + skin.get_meta("wall_offset", Vector2.ZERO)) * k
 	skin.scale = Vector2(float(draw[2]) / float(region[2]), float(draw[3]) / float(region[3])) * k

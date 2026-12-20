@@ -6,7 +6,19 @@ var _attempted := false
 var _errors: Array = []
 var _levels: Array = []
 var _next: Dictionary = {}
+var _scripted_next: Dictionary = {}
 var read_count := 0
+
+# CB.EXE 454C7F–454EEF. BATTLE.EXP lists maps, including mutually exclusive
+# branches. Result 1 normally advances one entry. Result 2 always advances one.
+const NORMAL_BRANCHES := {
+	"chibil6": "chibil7b",
+	"chibil7a": "chibil8",
+	"chibil14": "chibil16",
+	"chibic13": "chibic16",
+}
+const FINALES := ["chibil15", "chibil16", "chibic15", "chibic17"]
+const SPLITS := ["chibil6", "chibil14", "chibic13"]
 
 func _init(reader := Callable()) -> void:
 	_reader = reader
@@ -25,17 +37,23 @@ func initialize() -> Array:
 	for index in range(owned.order.size()-1):
 		var current: Dictionary = by_id[owned.order[index]]
 		var next: Dictionary = by_id[owned.order[index+1]]
-		if current.campaign == next.campaign: _next[current.id] = next
+		if current.campaign != next.campaign or current.id in FINALES: continue
+		if current.id in SPLITS: _scripted_next[current.id] = next
+		var target: String = NORMAL_BRANCHES.get(current.id, next.id)
+		if by_id.has(target) and current.campaign == by_id[target].campaign:
+			_next[current.id] = by_id[target]
 	_levels = owned.levels
 	_next.make_read_only()
+	_scripted_next.make_read_only()
 	return []
 
 func levels() -> Array:
 	initialize()
 	return _levels
 
-func next_level(map_id: String) -> Dictionary:
+func next_level(map_id: String, scripted := false) -> Dictionary:
 	initialize()
+	if scripted and _scripted_next.has(map_id): return _scripted_next[map_id]
 	return _next.get(map_id, {})
 
 func contains(map_id: String) -> bool:

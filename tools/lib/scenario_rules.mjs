@@ -3,7 +3,35 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'../..');
-export function definitions(){return JSON.parse(fs.readFileSync(path.join(root,'tools/inputs/scenario_rules.source.json'),'utf8'));}
+// CB.EXE 404650 reads bits 8..11 of the layer-zero MED cell at impact.
+// Keep that test independent of walkability, decorations and painted pixels.
+// Each hex character encodes four successive B cells, low bit first.
+function fireMask(condition) {
+  const {map, ground, exclude} = condition;
+  if (!/^chibil\d+$/.test(map) || !Number.isInteger(ground) || ground < 0 || ground > 15 || typeof exclude !== 'boolean') {
+    throw Error('Invalid fire event terrain selector');
+  }
+  const terrain = JSON.parse(fs.readFileSync(path.join(root, 'source/terrain', map + '.json'), 'utf8'));
+  const cells = terrain.layers[0];
+  if (terrain.id !== map || !cells.length || cells.length !== terrain.rows || !(terrain.cols > 0)) throw Error('Invalid terrain for ' + map);
+  condition.cols = terrain.cols;
+  condition.mask = cells.map(row => {
+    if (row.length !== terrain.cols) throw Error('Invalid terrain row for ' + map);
+    const bits = new Uint8Array(Math.ceil(row.length / 4));
+    for (const [b, tile] of row.entries()) {
+      if (!Number.isInteger(tile) || tile < 0 || tile > 65535) throw Error('Invalid terrain cell for ' + map);
+      if ((((tile >> 8) & 15) === ground) !== exclude) bits[b >> 2] |= 1 << (b & 3);
+    }
+    return Array.from(bits, n => n.toString(16)).join('');
+  });
+}
+export function definitions() {
+  const data = JSON.parse(fs.readFileSync(path.join(root, 'tools/inputs/scenario_rules.source.json'), 'utf8'));
+  for (const {stages} of Object.values(data.missions)) {
+    for (const {condition} of stages) if (condition.kind === 'player_fire') fireMask(condition);
+  }
+  return data;
+}
 export function eventIndex(raw){
  const names=new TextDecoder('gbk').decode(Buffer.from(raw.map(x=>x^0x46))).split('\0\0').filter(Boolean);
  const events={schemaVersion:1,events:{}};

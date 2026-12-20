@@ -240,20 +240,20 @@ func run() -> void:
 			8:unit.simulation.aboard_uid=-1
 		assert(not b.saver.apply_snapshot(invalid) and is_same(b.units[0],identity) and b.selected==[identity])
 	assert(b.saver.apply_snapshot(aboard));ship=find(ship_uid)
-	# 载员受全军升级影响时汇总同步；单个载员死亡和整船沉没都不能留下活体孤儿。
+	# 大本营升级不改变船内人数和生命。单个载员死亡和整船沉没都不能留下活体孤儿。
 	b.world.technology._apply_tech_effects(0,b.player_owner)
 	var upgraded:=snapshot();assert(b.saver.apply_snapshot(upgraded));ship=find(ship_uid)
 	assert(ship.carry_hp==1600)
 	b.world.combat._kill(find(people[0]));assert(ship.carry_n==15 and ship.carry_hp==1500)
 	assert(b.saver.apply_snapshot(snapshot()));ship=find(ship_uid)
-	# R01：科技升级的普通部队当前 HP 高于基础上限，这是合法状态；登船/船内升级/受伤都要能读档。
+	# 船内升级不回血。旧版本曾给普通兵额外生命，仍保留旧档的载员校验场景。
 	var troop_cell: Vector2i=b.transports.landing_cell(ship,{})
 	assert(troop_cell.x>=0,"R01: 需要船边可落位格")
 	var troop:=spawn(32,b.nav.anchor_of(troop_cell.x,troop_cell.y))
 	var troop_uid:=int(troop.uid)
-	b.world.technology._apply_tech_effects(1,b.player_owner) # 大本营再升一级：升二级已让新兵携带 +400，本级再 +400
-	assert(troop.hp==float(troop.maxhp)+800.0 and troop.tech_hp_bonus==800 and troop.hp>troop.maxhp)
-	troop.hp=300.0 # 升级后受伤再登船
+	b.world.technology._apply_tech_effects(1,b.player_owner)
+	assert(troop.hp==100 and troop.maxhp==100 and troop.get("tech_hp_bonus",0)==0)
+	troop.hp=300.0;troop.tech_hp_bonus=800.0 # 旧档夹具
 	assert(b.world.transport_orders._attach_to_ship(troop,ship) and ship.carry_n==16)
 	var upgraded_boarding:=snapshot()
 	assert(b.saver.apply_snapshot(upgraded_boarding),"R01: 升级后登船的快照必须可恢复")
@@ -261,10 +261,10 @@ func run() -> void:
 	assert(troop.attached and troop.hp==300.0 and troop.maxhp==100.0 and troop.tech_hp_bonus==800.0)
 	# 船内升级（大本营升四级，科技等级再 +1）后仍可存读。
 	b.world.technology._apply_tech_effects(2,b.player_owner)
-	assert(troop.hp==700.0 and troop.tech_hp_bonus==1200.0 and troop.hp>troop.maxhp)
+	assert(troop.hp==300.0 and troop.tech_hp_bonus==800.0 and troop.hp>troop.maxhp)
 	assert(b.saver.apply_snapshot(snapshot()),"R01: 船内升级后的快照必须可恢复")
 	troop=find(troop_uid);ship=find(ship_uid)
-	assert(troop.attached and troop.hp==700.0 and troop.tech_hp_bonus==1200.0)
+	assert(troop.attached and troop.hp==300.0 and troop.tech_hp_bonus==800.0)
 	var invalid_hp: Dictionary=snapshot()
 	var bad: Dictionary=invalid_hp.units.filter(func(u):return int(u.uid)==troop_uid)[0]
 	bad.hp=99999.0;bad.simulation.tech_hp_bonus=0.0
@@ -275,9 +275,9 @@ func run() -> void:
 	var plain_uid:=int(plain.uid)
 	assert(b.world.transport_orders._attach_to_ship(plain,ship) and ship.carry_n==16)
 	assert(b.saver.apply_snapshot(snapshot()));ship=find(ship_uid);plain=find(plain_uid)
-	assert(plain.attached and plain.hp==plain.maxhp+1200.0) # 对照：新兵同样带满科技当前 HP
+	assert(plain.attached and plain.hp==plain.maxhp and plain.hp==100)
 	b.world.combat._kill(plain);assert(ship.carry_n==15)
-	print("TRANSPORT TECH-HP PASS upgraded hp>maxhp boards / damaged / in-cargo upgrade / inflight HP rejected")
+	print("TRANSPORT TECH-HP PASS legacy hp>maxhp boards / no in-cargo healing / unmodified recruits / invalid HP rejected")
 	ship.carry_n=0;ship.carry_hp=0 # 旧派生计数即使漂移，沉船也按真实关联清理。
 	b.world.combat._kill(ship)
 	assert(ship.carry_n==0 and ship.carry_hp==0 and not ship.loaded)

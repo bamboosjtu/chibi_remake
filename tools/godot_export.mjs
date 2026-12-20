@@ -30,7 +30,7 @@ import { writePng } from './lib/unit2png.mjs';
 import { readPal } from './lib/lwc2png.mjs';
 import { bakeMap, TILE_W } from './lib/terrain_bake.mjs';
 import { waterCells } from './lib/water_grid.mjs';
-import { parseDataExp, UNIT_FIELDS } from './lib/dataexp.mjs';
+import { parseDataExp, officerDisplayName, UNIT_FIELDS } from './lib/dataexp.mjs';
 import { parseBattleExp } from './lib/scenario.mjs';
 
 /** 读 PNG 头部拿宽度（用于按实际尺寸推导每表倍率，支持混合 ×4 / ×2）。 */
@@ -42,12 +42,7 @@ function pngWidth(file) {
   return b.readUInt32BE(16);
 }
 
-// Team recolour offsets added to palette indices 0x4B..0x55 (FUN_00455cb0).
-// VERIFIED: +199 = magenta ramp (BATTLE.PAL 18..28) on a real battle screenshot.
-// The other four target the remaining clean 11-colour army ramps in BATTLE.PAL:
-// +9 red(@84), +31 blue(@106), +97 teal(@172), +141 green(@216).
-// owner -> offset assignment is PROVISIONAL (needs runtime cross-check).
-const TEAM_OFFSETS = [199, 31, 9, 97, 141];   // 2026-10-16 用户订正：o1=蓝/o2=红(刘备)/o3=青绿(曹操)/o4=绿灰
+import { TEAM_OFFSETS } from './lib/battle_palette.mjs';
 
 const argv = process.argv.slice(2);
 if (!argv.length || argv[0].startsWith('--')) {
@@ -92,7 +87,7 @@ const { parseMed } = await import('./lib/medmap.mjs');
 const mm = parseMed(buf);
 // 通行性（**移动**）：layer 0 class ∈ {f,8,9}，且 layer 1/2 无结构装饰。
 //   证据：0x45a9b0 是放置规则（返回值 3/8/2/6/10/0x14 = 能否在此建造）；
-//   移动判定在路径循环里查 layer 0：uVar7 = t0 >> 0xc，必须 ∈ {0xf, 8, 9}。
+//   移动判定先检查 layer 0 的高四位，再按地形组 3、图集列 C 区分水陆。
 //   2026-10-16 订正：层 1/2 非空 = 砖墙/崖壁/岩壁/城垛/木栅栏（LIB 帧 6/7/8/9/12，
 //   全部经渲染分类核对）——**这些结构物必须挡移动**。此前"只查 layer 0"的版本
 //   让单位能穿过栅栏与崖壁（用户实测），已改为两者同时判定。
@@ -160,7 +155,7 @@ fs.mkdirSync(path.join(o.outDir, 'data', 'db'), { recursive: true });
       const heroHp = heroType != null ? (hpOf.get(heroType) ?? null) : null;
       return {
         index: gi++,
-        name: x.name,
+        name: officerDisplayName(x.name),
         might: x.might,        // 武力 (+0x15)
         intellect: x.intellect,// 智力 (+0x16)
         tier: x.tier,          // 档次 (+0x17)
@@ -390,7 +385,7 @@ const data = {
   walkable: walk,
   terrainWalkable: terrainWalk,
   // 水军/运输船的通航层（水战批次）：MED ground set ∈ {3,4} 且 layer1/2 无结构。
-  // 与 tools/lib/water_grid.mjs 同一实现；陆军仍用 terrainWalkable（见该文件头注的理由）。
+  // 移动占地检查 45A473..45A4DF 使用互斥的深水、陆地通行表。
   waterWalkable: Array.from(waterCells(mm)),
   decor,
   navigation: {

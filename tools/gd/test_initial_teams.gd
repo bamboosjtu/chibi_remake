@@ -20,6 +20,9 @@ func run() -> void:
 		assert(battle.world.command_groups._selected_construction_workers().size() == 4)
 		if map_id == "chibil3":
 			assert(leaders.size() == 2)
+			assert(battle.world.command_groups.control_group_leader(1).officer.index == 41)
+			assert(battle.world.command_groups.control_group_leader(2).officer.index == 33)
+			assert(battle.world.command_groups.control_group_size(2) == 12)
 			var zhao: Dictionary = leaders.filter(func(u): return int(u.officer.index) == 33)[0]
 			assert(str(zhao.officer.name).replace(" ", "") == "赵云")
 			var fighters: Array = battle.units.filter(func(u): return int(u.owner) == battle.player_owner and int(u.get("group_officer", -1)) == 33)
@@ -74,7 +77,7 @@ func run() -> void:
 			assert(battle.saver.apply_snapshot(legacy))
 			assert(battle.world.officer_pool._officer_by_index(index).get("exp",0) == 0)
 			battle.world.officer_pool._restore_officer_pool({})
-			assert(battle.world.officer_pool._officer_by_index(0).level == 5)
+			assert(battle.world.officer_pool._officer_by_index(0).level == 0, "Unlisted Wu officer keeps the base level")
 			print("TEAM SNAPSHOT PASS hp=",maximum," rollbackExp=",restored.get("exp",0))
 		print("INITIAL TEAMS PASS ",map_id," confirmed commanders / four workers / mixed army / independent worker cannot build")
 		battle.free()
@@ -82,6 +85,7 @@ func run() -> void:
 	root.get_node("Game").current_map = "chibil1"
 	var battle: Node2D = load("res://main.tscn").instantiate(); root.add_child(battle)
 	battle.set_process(false); battle.cli_mode = true; battle.ai = null
+	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	assert(battle.world.officer_teams._order_disband() == 1)
 	var original: Array = battle.units.filter(func(u): return int(u.owner) == battle.player_owner and int(u.unit) == 30)
 	for i in range(12): assert(battle.world.entity_factory._spawn_unit(30,battle.player_owner,original[0].ax,original[0].ay,true))

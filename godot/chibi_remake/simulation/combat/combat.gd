@@ -258,12 +258,21 @@ func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 func repath_attack(u: Dictionary,t: Dictionary,attack_range: float) -> void:
 	# 近战不能把“敌方占格”当终点（不叠格会停在两格外），
 	# 改寻到目标占格旁的落脚格；远程仍寻到目标本身。
+	var fixed_target := bool(t.get("is_building", false))
+	var retry_contact := attack_range <= 1 and fixed_target and int(u.get("route_failures", 0)) > 0
 	if attack_range <= 1:
-		UnitPath.set_points(u, _dep_interaction_paths._edge_interaction_path(u, t))
+		var reach: float = attack_range * battle.tile_w if retry_contact else -1.0
+		var path: Array = _dep_interaction_paths._edge_interaction_path(u, t, {}, -1.0, reach)
+		# 进入重寻路前已确认打不到目标。原地停留无法靠近固定建筑。
+		if fixed_target and path.size() == 1 and Vector2(u.ax, u.ay).is_equal_approx(path.front()):
+			path = []
+		UnitPath.set_points(u, path)
 	else:
 		UnitPath.set_points(u, _dep_movement._path_to(u,Vector2(t.ax,t.ay),false))
 	UnitPath.reset_cursor(u)
-	UnitMotion.set_route_failures(u, mini(3,int(u.get("route_failures",0))+1) if u.path.is_empty() else 0)
+	# 绕行期间沿用可攻击的落点。进入攻击范围或接受新命令时清零。
+	var failures := mini(3, int(u.get("route_failures", 0)) + 1) if u.path.is_empty() else int(retry_contact)
+	UnitMotion.set_route_failures(u, failures)
 	# Stable UID phases spread synchronized retry bursts without using
 	# wall time or RNG; the remaining delay is saved with the order.
 	UnitMotion.set_repath(u, 0.8*pow(2.0,maxi(0,int(u.route_failures)-1))+(int(u.uid)%11)*Config.SIM_DT)

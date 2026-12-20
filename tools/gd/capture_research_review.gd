@@ -38,6 +38,7 @@ func run() -> void:
 		var click:=InputEventMouseButton.new();click.position=point;click.global_position=point
 		click.button_index=MOUSE_BUTTON_LEFT;click.pressed=pressed;root.push_input(click,false)
 	assert(not b.view.briefing.is_open and not paused,"the real Complete button resumes the battle")
+	b.selected = [b.world.command_groups.control_group_leader(1)]
 	var leader: Dictionary=b.selected[0]
 	var workers: Array=b.units.filter(func(u):return int(u.owner)==b.player_owner and int(u.unit)==30)
 	var target:=Vector2(leader.ax,leader.ay)

@@ -26,7 +26,7 @@ func run() -> void:
 	var cached: Dictionary=terrain.active.duplicate()
 	terrain.update_visible(terrain.last_rect,false)
 	assert(terrain._pending.is_empty() and terrain.active==cached,"revisiting resident chunks must not decode/upload again")
-	var leader: Dictionary=battle.selected[0]
+	var leader: Dictionary=battle.world.command_groups.control_group_leader(1)
 	var worker: Dictionary=battle.units.filter(func(u):return int(u.owner)==battle.player_owner and int(u.unit)==30)[0]
 	assert(battle.world.entity_factory._spawn_unit(45,battle.player_owner,600,2200,true))
 	var archer: Dictionary=battle.units.back()
@@ -149,6 +149,7 @@ func run() -> void:
 	battle=load("res://main.tscn").instantiate();root.add_child(battle)
 	battle.set_process(false);battle.cli_mode=true
 	await process_frame;await process_frame
+	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	battle.world.world_orders._move_selected_to(battle.nav.anchor_of(20,190))
 	var endpoints:=[]
 	for actor in battle.world.command_groups._command_units():

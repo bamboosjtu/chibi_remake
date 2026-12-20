@@ -80,9 +80,10 @@ func _prepare_battle(want_view: bool) -> bool:
 	node.add_child(scene.sfx)
 	scene.bgm = _presentation.create_bgm()
 	node.add_child(scene.bgm)
-	scene.bgm.play("res://media/music/record01.ogg")
+	scene.bgm.play_chapter(battle.scenario_mission)
 	_dep_scene_controller._build_terrain()
-	if not opening.populate(not Game.pending_load):
+	var retrying: bool = Game.campaign.retry_pending and not Game.pending_load
+	if not opening.populate(not Game.pending_load, Game.campaign.take_officer_progress(battle.map_id)):
 		_dep_scene_controller._fatal("地图实体已经初始化")
 		return false
 	if scene.view!=null and DisplayServer.get_name()!="headless":node.world.nav.warm_runtime_shapes()
@@ -113,7 +114,7 @@ func _prepare_battle(want_view: bool) -> bool:
 		if battle.game_end != 0: _dep_campaign._show_end(battle.game_end)
 	# 章节开场过场：读档进入、测试模式与 --no-intro 时跳过（battle_view 内再判一次参数）。
 	if scene.view != null and not had_pending_load:
-		scene.view.maybe_play_intro(str(battle.map_data.get("scenario", {}).get("avi", "")))
+		scene.view.maybe_play_intro("" if retrying else str(battle.map_data.get("scenario", {}).get("avi", "")))
 
 	print("Chibi RTS: %s terrain %dx%d units=%d player=%d" % [battle.map_id, int(battle.map_data.terrainW), int(battle.map_data.terrainH), battle.units.size(), battle.player_owner])
 

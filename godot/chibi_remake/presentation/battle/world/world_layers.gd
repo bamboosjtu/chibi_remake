@@ -28,6 +28,10 @@ func terrain_plan(map_id: String) -> Dictionary:
 	return preload("res://presentation/battle/world/terrain_stream.gd").read_manifest(map_id)
 
 func prepare_opening_layers() -> void:
+	# A skipped intro can reach the briefing before the async stream's first
+	# frame. Finish the starting viewport only, then resume normal streaming.
+	if terrain != null and _ui.cam != null and DisplayServer.get_name() != "headless":
+		terrain.load_opening_view(_ui.cam)
 	if _ui.resource_layer != null: _ui.resource_layer._process(0.0)
 	if _ui.fog_sprite != null: _ui.fog_sprite._process(0.0)
 

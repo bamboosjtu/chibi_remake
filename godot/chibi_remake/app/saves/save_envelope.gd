@@ -46,6 +46,16 @@ static func valid(data: Dictionary) -> bool:
 static func known_world_fields(simulation: Dictionary) -> bool:
 	for key in simulation:
 		if key not in Format.WORLD_FIELDS: return false
+	if simulation.has("entryOfficers"):
+		if not simulation.entryOfficers is Dictionary: return false
+		for key in simulation.entryOfficers:
+			if not key is String or not key.is_valid_int() or str(int(key)) != key or int(key) < 0 or int(key) >= 117: return false
+			var row = simulation.entryOfficers[key]
+			if not row is Dictionary or row.size() != 3 or not row.get("hasExp") is bool: return false
+			for field in ["exp","level"]:
+				var n = row.get(field)
+				if not (n is int or n is float) or not is_finite(float(n)) or n < 0 or n > 2147483647 or n != floorf(n): return false
+			if row.level > 9 or (not row.hasExp and row.exp != 0): return false
 	for key in ["contentRevision","rulesRevision"]:
 		if not simulation.get(key) is String or simulation[key].length()!=64: return false
 	return true
@@ -54,7 +64,7 @@ static func valid_new(data: Dictionary) -> bool:
 	if not valid(data): return false
 	var world: Dictionary = data.simulation
 	for field in Format.WORLD_FIELDS:
-		if field != "autoControl" and not world.has(field): return false
+		if field not in Format.OPTIONAL_WORLD_FIELDS and not world.has(field): return false
 	if not world.objectiveDone is bool or not world.explored is String: return false
 	if not world.decorResources is Dictionary or not world.officerPool is Dictionary: return false
 	for record in data.units:

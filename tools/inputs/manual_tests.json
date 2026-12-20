@@ -28,8 +28,14 @@
     {
       "script": "build_gate_terrain",
       "category": "tool",
-      "reason": "Offline asset/review artifact producer; writes outputs and requires declared source assets.",
-      "command": "Godot_v4.7.2-stable_win64.exe --path godot/chibi_remake --script tools/gd/build_gate_terrain.gd -- --no-intro --save-test-id=manual-build_gate_terrain"
+      "reason": "Rebuilds gate, road, corner and occlusion data using the HD terrain sources in a new staging directory.",
+      "command": "node tools/build_gate_terrain.mjs --check"
+    },
+    {
+      "script": "wall_coverage",
+      "category": "tool",
+      "reason": "The gate terrain baker calls this helper to split connected masonry spans between resident terrain, corners and apertures.",
+      "command": "node tools/build_gate_terrain.mjs --check"
     },
     {
       "script": "build_terrain_lods",

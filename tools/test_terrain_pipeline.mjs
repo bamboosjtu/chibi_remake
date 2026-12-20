@@ -25,5 +25,21 @@ const pointer=JSON.parse(fs.readFileSync(path.join(cache,'current/build.json')))
 const bin=fs.readdirSync(entry).find(name=>name.endsWith('.bin'));fs.writeFileSync(path.join(entry,bin),'corrupt');assert.match(build(),/1 rebuilt/);
 fs.writeFileSync(path.join(cache,'build.lock'),'2147483000');assert.match(build(),/0 rebuilt/);
 fs.writeFileSync(path.join(cache,'build.lock'),String(process.pid));build([],1);fs.unlinkSync(path.join(cache,'build.lock'));
+// The empty north diamond in the first Liu Bei map should be continuous
+// with its neighbours. An empty interior diamond can belong to a cliff.
+layout.rows=4;layout.cols=4;layout.width=264;layout.height=204;
+layout.layers=[0xf0c3,65535,65535].map(tile=>Array.from({length:4},()=>Array(4).fill(tile)));
+layout.layers[0][0][0]=0xf0d0;
+function paintedSurface(){
+  writeLayout();refresh();assert.match(build(),/1 rebuilt/);
+  return [1,2,4].map(scale=>fs.readFileSync(path.join(path.dirname(projection),'0_0_0_'+scale+'.bin')));
+}
+const solid=paintedSurface();
+layout.layers[0][1][0]=65535;
+const repaired=paintedSurface();
+for(let i=0;i<solid.length;i++)assert(solid[i].equals(repaired[i]),'North rim gap at LOD '+(1<<i));
+layout.layers[0][1][2]=65535;
+const cliff=paintedSurface();
+for(let i=0;i<solid.length;i++)assert(!repaired[i].equals(cliff[i]),'Interior terrain changed at LOD '+(1<<i));
 fs.unlinkSync(path.join(source,'masks/terrain-00-source.png'));build([],1);
 console.log('TERRAIN PIPELINE PASS cold / cache hit / one-map invalidation / corruption rebuild / interrupted publication / stale and active lock / missing input rejection: '+fixture);

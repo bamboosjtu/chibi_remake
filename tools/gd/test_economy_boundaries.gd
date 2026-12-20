@@ -63,8 +63,11 @@ func run() -> void:
 	assert(b.world.harvest_orders._deposit_carry(workers[2]) and workers[2].carry == 0)
 	assert(b.food == b.world.harvest_orders._food_capacity(b.player_owner) - 50 and not b.world.harvest_orders._deposit_carry(workers[2]))
 	b.food -= 350
-	for worker in workers.slice(0,2): assert(b.world.harvest_orders._deposit_carry(worker))
-	assert(b.food == b.world.harvest_orders._food_capacity(b.player_owner) and b.economy.balance(3).food == 0)
+	assert(b.world.harvest_orders._deposit_carry(workers[0]))
+	assert(not b.world.harvest_orders._deposit_carry(workers[1]) and workers[1].carry == 200)
+	b.food -= 1
+	assert(b.world.harvest_orders._deposit_carry(workers[1]))
+	assert(b.food == b.world.harvest_orders._food_capacity(b.player_owner) - 1 and b.economy.balance(3).food == 0)
 	assert(workers.all(func(w): return w.carry == 0 and not b.world.harvest_orders._deposit_carry(w)))
 	assert(b.world.entity_factory._spawn_unit(10,3,own.ax+44,own.ay,true))
 	var another: Dictionary=b.units.back()

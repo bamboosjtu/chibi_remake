@@ -15,6 +15,15 @@ func click_at(point: Vector2, button: MouseButton) -> void:
 		root.push_input(event, false)
 	battle.player_commands.apply_tick(battle.sim_tick + 1)
 	battle.view.update_panel()
+
+func press_key(code: Key) -> void:
+	for pressed in [true,false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = pressed
+		root.push_input(event,false)
+	battle.view.update_panel()
+
 func run() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.size = Vector2i(1920, 1080)
@@ -36,7 +45,7 @@ func run() -> void:
 		var point := Vector2(target.ax, target.ay) - Vector2(22,60) + Vector2(draw[0]+draw[2]*0.5, draw[1]+draw[3]*0.5)
 		battle.cam.position = point - (battle.view.battle_rect().get_center() - root.get_visible_rect().size*0.5) / battle.cam.zoom
 		battle.view.clamp_camera(); battle.cam.force_update_scroll()
-		battle.selected = [battle.selected[0]] # 点击将领也必须派出麾下四名工人。
+		battle.selected = [battle.world.command_groups.control_group_leader(1)] # 点击将领也必须派出麾下四名工人。
 		battle.world.command_groups._cmd_begin("move")
 		var screen := battle.get_canvas_transform() * point
 		assert(battle.view.battle_rect().has_point(screen))
@@ -74,51 +83,43 @@ func run() -> void:
 	await process_frame; await process_frame
 	battle.view.event_view.restore_history()
 	var view: Node2D = battle.view
+	assert(battle.selected.is_empty())
+	assert(battle.actions.focus_group(1, false) and battle.selected.size() == 5)
 	for i in range(2):
 		click_at(view.art_buttons[i].btn.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 		assert(battle.world.world_orders.cmd_pending_kind() == ["move", "attack"][i])
 	battle.world.world_orders._clear_pending()
 	click_at(view.art_buttons[3].btn.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 	assert(view.build_menu and battle.build_types.size() == 13 and view.cmd_page_count == 2)
-	assert(battle.build_types[0].gold == 30 and battle.build_types[0].food == 1000 and battle.build_types[0].stone == 500)
-	var expected := [0, 10, 4, 2, 23, 12, 14, 6, 8, 20, 18, 26, 16]
-	var seen := 0
-	var pg_count: int = view.cmd_page_count
-	for page in range(pg_count):
-		assert(view.cmd_page == page)
+	assert(battle.build_types[0].gold == 1000 and battle.build_types[0].food == 0 and battle.build_types[0].stone == 500)
+	for page in range(2):
+		assert(view.cmd_page == page and not view.cmd_next.visible and not view.cmd_prev.visible)
+		var labels := ["帅帐","粮仓","木材场","武器库","钱庄","","","","下一页"] if page == 0 else ["","","","大旗","","","","","上一页"]
 		for slot in range(9):
 			var btn: Button = view.cmd_buttons[slot]
-			var index: int = page * 9 + slot
-			var is_option: bool = index < expected.size() and battle.build_types.any(func(opt): return int(opt.unit) == expected[index])
-			assert(btn.visible == is_option, "建造格 %d 不应因为缺项而移动" % index)
-			if not is_option:
-				continue
-			assert(btn.get_global_rect().end.y <= view.back_button.get_global_rect().position.y)
-			assert(btn.icon != null and btn.text == "" and view.back_button.visible)
-			assert(btn.tooltip_text == "" and str(btn.get_meta("build_hint", "")) != "", "建筑说明统一显示在左下，不重复浮窗")
-			assert(int(battle.build_types[seen].unit) == expected[index])
-			assert(btn.get_meta("build_hint").begins_with(battle.build_types[seen].name))
-			seen += 1
-		if page == 0:
-			assert(not view.cmd_buttons[8].disabled, "二吕进犯开局可选车兵所")
-		if page < pg_count-1:
-			click_at(view.cmd_next.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-	assert(seen == battle.build_types.size())
-	assert(view.cmd_next.disabled and not view.cmd_prev.disabled)
-	assert(not view.cmd_buttons[3].disabled)
-	click_at(view.cmd_buttons[3].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-	assert(battle.world.world_orders.cmd_pending_kind() == "build" and int(battle.cmd_pending_data.unit) == 16)
-	battle.world.world_orders._clear_pending()
-	click_at(view.art_buttons[3].btn.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-	click_at(view.cmd_next.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-	click_at(view.cmd_prev.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+			assert(btn.visible == (labels[slot] != ""), "建造格 %d 不应因为缺项而移动" % slot)
+			if not btn.visible: continue
+			assert(view.right_panel.get_global_rect().encloses(btn.get_global_rect()))
+			assert(btn.icon != null and btn.text == "" and not view.back_button.visible)
+			assert(btn.tooltip_text == "" and str(btn.get_meta("build_hint")).begins_with(labels[slot]))
+		click_at(view.cmd_buttons[8].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
 	assert(view.cmd_page == 0)
-	click_at(view.cmd_buttons[8].get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-	assert(battle.world.world_orders.cmd_pending_kind() == "build" and int(battle.cmd_pending_data.unit) == 8)
-	battle.world.world_orders._clear_pending()
-	click_at(view.art_buttons[3].btn.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
-	click_at(view.back_button.get_global_rect().get_center(), MOUSE_BUTTON_LEFT)
+	click_at(view.cmd_buttons[1].get_global_rect().get_center(), MOUSE_BUTTON_RIGHT)
 	assert(not view.build_menu and view.art_buttons[0].btn.visible)
+	press_key(KEY_A)
+	assert(view.build_menu and view.cmd_page == 0)
+	press_key(KEY_D)
+	assert(view.build_menu and battle.cmd_pending.is_empty(), "Unavailable slot must stay empty")
+	press_key(KEY_C)
+	assert(view.build_menu and view.cmd_page == 1)
+	press_key(KEY_W)
+	assert(view.build_menu and battle.cmd_pending.is_empty(), "Empty slot must not use the previous page")
+	press_key(KEY_C)
+	assert(view.build_menu and view.cmd_page == 0)
+	press_key(KEY_W)
+	assert(not view.build_menu and battle.cmd_pending == "build" and int(battle.cmd_pending_data.unit) == 10)
+	press_key(KEY_ESCAPE)
+	assert(battle.cmd_pending.is_empty())
 	# 仅选队长，从图标落地粮仓，验证缺失建筑定义确实能生成并由麾下施工。
 	battle.selected = [battle.selected[0]]
 	var captain: Dictionary = battle.selected[0]
@@ -142,8 +143,14 @@ func run() -> void:
 	view.clamp_camera(); battle.cam.force_update_scroll()
 	var location: Vector2 = battle.get_canvas_transform() * placement.anchor
 	click_at(location, MOUSE_BUTTON_LEFT)
+	assert(battle.selected == [captain] and captain.has("planned_build"))
+	assert(battle.world.economy.player_resources() == before_build)
+	for tick in 600:
+		for u in [captain] + builders: battle.world.unit_actions._step_unit(u,battle.SIM_DT)
+		battle.world.construction_orders._process_sites(battle.SIM_DT)
+		if not captain.has("planned_build"): break
 	var sites: Array = battle.units.filter(func(u): return bool(u.get("site", false)) and int(u.unit) == 10 and u.owner == battle.player_owner)
-	assert(sites.size() == 1 and battle.gold == before_build.gold-30 and battle.food == before_build.food-200 and battle.wood == before_build.wood-100 and battle.stone == before_build.stone-100)
+	assert(sites.size() == 1 and battle.selected.is_empty() and battle.gold == before_build.gold-200 and battle.food == before_build.food and battle.wood == before_build.wood-100 and battle.stone == before_build.stone-100)
 	assert(builders.size() == 4)
 	for worker in builders: assert(worker.state == "build" and worker.build_target == sites[0])
 	# 中止后右键已有粮仓工地继续施工；必须优先于“己方粮仓是卸货点”。
@@ -177,6 +184,9 @@ func run() -> void:
 	assert(not bool(sites[0].site) and sites[0].hp == sites[0].maxhp)
 	battle.selected = [captain]
 	var gate_opt: Dictionary = battle.build_types[12]
+	assert(battle.world.construction_orders.building_block_reason(16) != "")
+	# Exercise gate navigation and save/restore independently of the L1 menu.
+	battle.cheat_build_any = true
 	var gate_pos := Vector2.ZERO
 	for dx in range(-9,10):
 		var at: Vector2 = battle.nav.anchor_of(origin.x+dx,origin.y+5)
@@ -187,6 +197,7 @@ func run() -> void:
 	var gold: float = battle.gold
 	assert(battle.world.construction_orders._build_site_at(gate_pos, gate_opt))
 	var gate: Dictionary = battle.units.back()
+	battle.cheat_build_any = false
 	assert(gate.unit == 16 and gate.site and battle.gold == gold - gate_opt.gold)
 	for step in range(4000):
 		# The route crosses an existing automatic gate. Keep its normal tick phase.
@@ -206,5 +217,5 @@ func run() -> void:
 	assert(not battle.nav.gates.has(gate))
 	snapshot.simulation.contentRevision = "unknown"
 	assert(not battle.saver.apply_snapshot(snapshot))
-	print("BUILD INPUT PASS 13 buildings, 9-slot grid, catapult workshop, HD icons, paging/back, costs; command order move/attack; current identity required")
+	print("BUILD INPUT PASS original two-page grid, fixed holes, gate restriction, HD icons, paging/back, costs; command order move/attack; current identity required")
 	battle.free(); done = true; quit()

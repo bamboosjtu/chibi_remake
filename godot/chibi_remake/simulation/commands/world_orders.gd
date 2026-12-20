@@ -116,7 +116,7 @@ func _resolve_pending(pos: Vector2) -> void:
 			_dep_construction_orders._order_repair(own)
 		"build":
 			var opt: Dictionary = battle.cmd_pending_data
-			if _dep_construction_orders._build_site_at(pos, opt): _clear_pending()
+			if _dep_construction_orders.order_foundation(pos, opt): _clear_pending()
 		"board":
 			_clear_pending()
 			_dep_transport_orders._cmd_board_at(pos)

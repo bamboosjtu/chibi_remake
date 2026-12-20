@@ -14,8 +14,8 @@ static func id_list(value, unique := true) -> bool:
 
 static func technology(data: Dictionary) -> bool:
 	if not data.get("rows") is Array or data.rows.size() != 23 or not whole(data.get("researchTicks"), 1): return false
-	if not data.get("limits") is Dictionary or data.limits.keys().size() != 7: return false
-	for key in ["level", "bow", "weapon", "armor", "catapult", "ship_atk", "ship_def"]:
+	if not data.get("limits") is Dictionary or data.limits.keys().size() != 8: return false
+	for key in ["level", "bow", "weapon", "armor", "catapult", "ship_atk", "ship_war", "ship_def"]:
 		if not whole(data.limits.get(key), 1): return false
 	var attained := {}
 	for row in data.rows:
@@ -34,7 +34,7 @@ static func technology(data: Dictionary) -> bool:
 	if attained.size() != data.limits.size(): return false
 	for key in data.limits:
 		if int(attained.get(key, 0)) != int(data.limits[key]): return false
-	# The existing HP rule applies a uniform increment per HQ level.
+	# All three HQ rows give the same increment to existing buildings.
 	for index in range(int(data.limits.level)):
 		if index >= data.rows.size() or data.rows[index].v[4] != data.rows[0].v[4]: return false
 	return _technology_lines(data)
@@ -54,7 +54,7 @@ static func _technology_lines(data: Dictionary) -> bool:
 			if line == "sell":
 				if not row.has("sell"): return false
 			elif line == "ship":
-				if not row.completion.keys()[0] in ["ship_atk", "ship_def"]: return false
+				if not row.completion.keys()[0] in ["ship_atk", "ship_war", "ship_def"]: return false
 			elif not row.completion.has("level" if line == "hq" else line): return false
 			seen[int(id)] = true
 	if seen.size() != data.rows.size(): return false

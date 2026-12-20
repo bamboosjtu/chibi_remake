@@ -63,7 +63,8 @@ func run() -> void:
 	var b: Node2D = load("res://main.tscn").instantiate(); root.add_child(b)
 	b.set_process(false); b.cli_mode = true; b.ai = null
 	var orders = b.world.harvest_orders
-	var building: Dictionary = b.units.filter(func(u): return u.unit == 24)[0]
+	var building: Dictionary = b.units.filter(func(u): return u.unit == 24 and u.stock > 0)[0]
+	var empty_house: Dictionary = b.units.filter(func(u): return u.unit == 24 and u.stock == 0)[0]
 	var click := Vector2(building.ax, building.ay - building.h * 0.5)
 	assert(is_same(orders._resource_at(click), building))
 	var sight = b.world.visibility
@@ -78,6 +79,12 @@ func run() -> void:
 	building.owner = 3
 	assert(orders.player_resource_at(click).is_empty())
 	building.owner = 0
+	var empty_point := Vector2(empty_house.ax, empty_house.ay - empty_house.h * 0.5)
+	scout.ax = empty_house.ax
+	scout.ay = empty_house.ay
+	sight.update([scout],1)
+	assert(sight.is_visible(Vector2(empty_house.ax, empty_house.ay)))
+	assert(orders.player_resource_at(empty_point).is_empty(), "Empty MED houses cannot be harvested even in sight")
 	sight.update(b.units, b.player_owner)
 	var hero: Dictionary = b.units.filter(func(u):return u.owner == b.player_owner and b.world.command_groups._is_hero_unit(u))[0]
 	var enemy: Dictionary = b.units.filter(func(u):return u.owner != 0 and u.owner != b.player_owner and not u.is_building)[0]

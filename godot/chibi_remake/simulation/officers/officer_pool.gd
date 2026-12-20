@@ -3,9 +3,30 @@ extends Object
 const State = preload("res://simulation/state/battle_state.gd")
 const Config = preload("res://simulation/definitions/battle_config.gd")
 var battle: State
+var _entry_changes := {}
 
 func _init(data: State) -> void:
 	battle = data
+
+## The retry checkpoint is independent of current combat experience. Store
+## only differences from the chapter's default roster in a continuation save.
+func capture_entry() -> void:
+	_entry_changes = {}
+	var current := _officer_pool_state()
+	for key in current:
+		if current[key] != battle._officer_initial_state.get(key, {}):
+			_entry_changes[key] = current[key]
+
+func restore_entry(changes: Dictionary) -> void:
+	_entry_changes = changes.duplicate(true)
+
+func entry_changes() -> Dictionary:
+	return _entry_changes.duplicate(true)
+
+func retry_officers() -> Dictionary:
+	var result := battle._officer_initial_state.duplicate(true)
+	result.merge(entry_changes(), true)
+	return result
 
 func _officer_by_index(idx: int) -> Dictionary:
 	for blk in battle._officer_pool:

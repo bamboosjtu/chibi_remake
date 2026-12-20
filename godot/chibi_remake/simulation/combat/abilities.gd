@@ -1,4 +1,5 @@
 extends Object
+signal player_fire_cast(cell: Vector2i)
 const UnitLifecycle = preload("res://simulation/units/unit_lifecycle.gd")
 const CommandState = preload("res://simulation/commands/command_state.gd")
 const VisibilityRuntime = preload("res://simulation/visibility/battle_visibility.gd")
@@ -109,10 +110,10 @@ func _cast_jimou(pos: Vector2, idx: int, caster: Dictionary, tgt: Dictionary) ->
 	if affected.is_empty():_effects.feedback("目标部队已不在战场");return false
 	var msg := ""
 	match idx:
-		0:  # 状态1：每100tick恢复谋略，不直接增加士气。
+		0:  # 426260 displays an extra 50 morale while status 1 is active.
 			for o in affected:
 				_stratagems.set_status(o,1)
-			msg = "激励：%d 支部队加快谋略恢复" % affected.size()
+			msg = "激励使 %d 支部队的士气暂时提高 50" % affected.size()
 		1:  # 加速：状态 2 开、状态 3 关
 			for o in affected:
 				_stratagems.set_status(o,2)
@@ -144,6 +145,7 @@ func _cast_jimou(pos: Vector2, idx: int, caster: Dictionary, tgt: Dictionary) ->
 			msg = "恢复：主将兵力 +50"
 		8:  # 地面单格火场，5/9/.../97 更新各扣10，100更新结束。
 			if not _fire_fields.ignite(pos):_effects.feedback("此处无法施放火攻");return false
+			player_fire_cast.emit(_dep_movement._cell_of_px(pos.x, pos.y))
 			msg = "火攻：地面单格起火，注意避开友军"
 	caster["mou"] = maxf(0.0, float(caster.get("mou", 0.0)) - float(Balance.abilities().cost[idx]))
 	_effects.feedback(msg)

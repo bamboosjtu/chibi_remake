@@ -6,7 +6,7 @@ func run() -> void:
 	root.get_node("Game").current_map="chibic1"
 	var scene=load("res://main.tscn").instantiate();root.add_child(scene);scene.set_process(false)
 	template=scene.units.filter(func(u):return int(u.unit)==30)[0].duplicate(true)
-	leader_template=scene.selected[0].duplicate(true);metadata=scene.map_data.units.duplicate(true)
+	leader_template=scene.world.command_groups.control_group_leader(1).duplicate(true);metadata=scene.map_data.units.duplicate(true)
 	scene.scene.ready_to_save=false;scene.free()
 	for arg in OS.get_cmdline_user_args():
 		if arg.begins_with("--hot-rounds="): rounds=maxi(5,int(arg.get_slice("=",1)))

@@ -114,9 +114,9 @@ gh release upload v0.1.6 dist/package/* --clobber
 
 发布和分卷当前不强制代码签名或 detached checksum 签名；若启用，`tools/sign_release_checksums.ps1` 负责写入/验签，验收、完整性哈希及原子版本切换继续作为发行门禁。
 
-地形缓存键包含实际引擎二进制 SHA-256、源输入、烘焙脚本和编码参数。同版本号的不同引擎构建也必须重新烘焙。`tools/inputs/terrain_equivalence.sha256` 以历史运行 JPEG 的 q78 传输哈希为基线，配套 JSON 记录源输入身份、34 图几何摘要及 LOD 数量。刘备第 1 关以连续墙体转角替代四处平台和石阶，受影响的分块使用对应的烘焙哈希。比较工具逐项检查源素材重建结果，预期哈希在核对画面后更新。
+地形缓存键包含实际引擎二进制 SHA-256、源输入、烘焙脚本和编码参数。同版本号的不同引擎构建也必须重新烘焙。`tools/inputs/terrain_equivalence.sha256` 保留历史 JPEG 的 q78 传输哈希及文件顺序，配套 JSON 记录源输入身份、34 图几何摘要及 LOD 数量。连续地表使用 `tools/inputs/terrain_surface_v2.json` 的逐图摘要。它同时绑定历史路径清单与绘画源输入。重建必须核对每个文件的内容、引用、矩形及 LOD，不能用改写历史清单来接受画面变化。
 
-`contracts` 运行 `compare_terrain_rebuild.mjs --declarations` 检查历史清单完整性和源输入身份，不宣称已生成地形。正式构建在烘焙后运行不带该参数的比较，逐个验证 35,664 个分块及几何；新克隆不再依赖本机历史 `_work` 目录。修改地图源或编码参数需要单独评审其预期变化。
+`compare_terrain_rebuild.mjs --declarations` 检查两份清单完整性和源输入身份。正式构建在烘焙后运行不带该参数的比较，逐个验证 35,664 个分块及几何。复核早期烘焙包可指定 `--historical --generated <目录>`。修改地图源或编码参数需要单独评审其预期变化。
 
 `tools/ci_windows.ps1` 固定执行打包目录安全、发布/回滚/锁及候选锁恢复测试。含非 ASCII 的 PowerShell 脚本使用带 BOM 的 UTF-8，CI 同时检查语法和 Windows PowerShell 5.1 编码兼容性。候选验证使用操作系统独占文件句柄，进程异常结束后自动释放；临时调试引擎采用唯一文件名，旧临时文件不会被误认成正在运行的验证，也不纳入发行哈希清单。
 

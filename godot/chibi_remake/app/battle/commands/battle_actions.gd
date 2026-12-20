@@ -51,18 +51,23 @@ func select_at(position: Vector2, add: bool) -> void:
 	_battle.world.selection._select_click(position, add)
 	_battle.scene_controller._view_hud()
 
+func cancel_placement() -> void:
+	if _battle.world.world_orders.cmd_pending_kind() == "build":
+		_battle.world.world_orders._clear_pending()
+		_battle.scene_controller._view_hud()
+
 func cancel_work(kind: String, uid: int, epoch: int) -> bool:
 	if not is_instance_valid(_battle) or not _battle.is_inside_tree(): return false
 	if epoch != _battle.world.get_instance_id() or kind not in ["site", "training"]: return false
 	return submit_command("cancel_site" if kind == "site" else "cancel_train", uid) > 0
 
-func focus_group(n: int) -> bool:
+func focus_group(n: int, center := true) -> bool:
 	if not _battle.world.command_groups._group_recall(n):
 		return false
 	if _battle.state.selected.is_empty():
 		return true
 	var leader: Dictionary = _battle.state.selected[0]
-	if _battle.scene.cam != null:
+	if center and _battle.scene.cam != null:
 		_battle.scene.cam.position = Vector2(float(leader.ax), float(leader.ay))
 		if _battle.scene.view != null:
 			_battle.scene.view.clamp_camera()

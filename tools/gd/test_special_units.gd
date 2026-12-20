@@ -30,7 +30,7 @@ func run() -> void:
 	assert(b.world.entity_factory._spawn_unit(47,b.player_owner,base.ax,base.ay,true))
 	var ship:Dictionary=b.units.back()
 	assert(cat.hp==100 and cat.maxhp==100 and cat.attack==150 and cat.attack_b==150 and cat.defence==1 and cat.defence_b==2)
-	assert(cat.vision==20 and cat.atk_range==10 and cat.exp_gain==15 and cat.morale_gain==2)
+	assert(cat.vision==10 and cat.atk_range==10 and cat.exp_gain==15 and cat.morale_gain==2)
 	assert(ship.attack==0 and ship.attack_b==0 and ship.defence==0 and ship.defence_b==0 and ship.atk_range==0)
 	assert(b.world.ai_economy.ai_unit_cost(34)=={"gold":800.0,"wood":300.0,"food":100.0,"stone":400.0})
 	assert(b.world.production.train_types_for(8)[0].unit==34 and b.world.production.train_types_for(9)[0].unit==34 and not b.world.production.train_types_for(20).is_empty())

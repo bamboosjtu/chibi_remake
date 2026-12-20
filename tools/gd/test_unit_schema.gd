@@ -50,6 +50,7 @@ func run() -> void:
 	done=true; quit()
 
 func sentinel(key: String):
+	if key == "planned_build": return {"unit":10,"a":11,"b":24}
 	var field: Dictionary = Schema.FIELDS[key]
 	match field.type:
 		"bool": return true

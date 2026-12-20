@@ -35,7 +35,8 @@ func _run() -> void:
 				skins += 1
 				check(battle.view.unit_nodes(u).skin.texture.resource_path.begins_with("res://art/full/"), "building selected texture %d" % u.unit)
 	check(mine.size() == 1, "exactly one initial player officer")
-	check(battle.selected.size() == 1 and battle.selected[0].uid == mine[0].uid, "opening selects commander body for the full team menu")
+	check(battle.selected.is_empty() and not battle.view.classic_panel.visible, "opening has no selection")
+	check(battle.actions.focus_group(1, false) and battle.selected.size() == 5 and battle.selected[0].uid == mine[0].uid, "group one recalls the commander and four workers")
 	check(int(mine[0].officer.index) == 42 and int(mine[0].unit) == 29, "MED 43 = Xu Shu, scholar commander")
 	check(battle.units.filter(func(u): return int(u.unit) == 30 and int(u.owner)==battle.player_owner and int(u.group_officer)==int(mine[0].officer.index)).size() == 4, "four bound workers preserved when commander spawned")
 	check(battle.world.officer_pool.available_officers(2).map(func(o): return int(o.index)) == [39, 35, 34, 33, 46, 45, 42].filter(func(i): return i != 42), "one-based campaign roster")

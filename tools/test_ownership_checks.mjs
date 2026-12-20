@@ -27,6 +27,11 @@ const errors = [];
 const check = (name, got, expected = 0) => { if (got !== expected) errors.push(`${name}: expected ${expected} errors, got ${got}`); };
 
 check('unit valid', validateUnit(schema, unitOwnership()).errors.length);
+const dictionaries = schema.replaceAll('"type": "int", "default": 1', '"type": "Dictionary", "default": {}');
+check('dictionary flags after empty defaults', validateUnit(dictionaries, unitOwnership()).errors.length);
+check('dictionary flag mismatch', validateUnit(dictionaries, unitOwnership({
+  hp: { ...unitOwnership().fields.hp, persist: false }
+})).errors.length, 1);
 check('unit missing field', validateUnit(schema, { fieldCount: 1, fields: { hp: unitOwnership().fields.hp } }).errors.length > 0 ? 1 : 0, 1);
 check('unit wrong persist', validateUnit(schema, unitOwnership({ hp: { ...unitOwnership().fields.hp, persist: false } })).errors.length > 0 ? 1 : 0, 1);
 check('unit invalid owner', validateUnit(schema, unitOwnership({ hp: { ...unitOwnership().fields.hp, owner: 'bogus' } })).errors.length > 0 ? 1 : 0, 1);
@@ -70,4 +75,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  ${e}`);
   process.exit(1);
 }
-console.log('OWNERSHIP TESTS PASS: 8 cases');
+console.log('OWNERSHIP TESTS PASS: 10 cases');

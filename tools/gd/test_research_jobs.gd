@@ -26,7 +26,7 @@ func run() -> void:
 	b.gold=100000; b.wood=100000; b.stone=100000; b.food=100000
 	var archer := spawn(4,b.player_owner); var armory := spawn(2,b.player_owner)
 	var hq := spawn(0,b.player_owner); var hq_uid: int=hq.uid
-	spawn(32,b.player_owner);spawn(32,b.player_owner)
+	spawn(12,b.player_owner);spawn(14,b.player_owner)
 	b.world.technology._ai_side(b.player_owner).init[1]=4
 	var archer_uid: int=archer.uid; var armory_uid: int=armory.uid
 	b.selected=[archer]; assert(b.world.technology._start_tech(3))
@@ -47,6 +47,8 @@ func run() -> void:
 	assert(not b.world.technology._start_tech(0) and b.world.economy.player_resources()==resources and b.trainings.size()==1)
 	assert(b.world.production._cancel_training(hq) and b.world.technology._start_tech(0))
 	assert(not b.world.production._queue_train(b.player_owner,hq,30))
+	# Restoring reads the original map again. Set the fixture's gate for grade two.
+	b.world.technology._ai_side(b.player_owner).init[1]=4
 	assert(b.world.technology._cancel_tech()); b.selected=[archer]; assert(b.world.technology._start_tech(4))
 	b.selected=[armory]; assert(b.world.technology._start_tech(9))
 	var before: Dictionary=b.world.economy.player_resources(); var cost: Dictionary=b.world.technology.tech_cost(9)
@@ -84,6 +86,15 @@ func run() -> void:
 	assert(b.gold==before.gold+500)
 	before=b.world.economy.player_resources(); assert(b.world.technology._start_tech(12) and b.world.technology._cancel_tech())
 	assert(b.wood==before.wood-250 and b.gold==before.gold)
+	assert(b.world.technology.tech_rows_for_building(23)==[13,12,14,16,15,17])
+	for sale in [[12,"wood",1000,500],[13,"food",1000,800],[14,"stone",1000,1000],[15,"wood",5000,2500],[16,"food",5000,4000],[17,"stone",5000,5000]]:
+		before=b.world.economy.player_resources()
+		assert(b.world.technology._start_tech(sale[0]))
+		before[sale[1]]-=sale[2]
+		assert(b.world.economy.player_resources()==before)
+		for tick in range(200): b.world.technology._process_tech(b.SIM_DT)
+		before.gold+=sale[3]
+		assert(b.world.economy.player_resources()==before)
 	var owner: int=b.world.ai_economy.ai_owners()[0]; var mill:=spawn(4,owner)
 	b.economy.write(owner,{"gold":100000.0,"wood":100000.0,"stone":100000.0,"food":100000.0})
 	assert(b.world.technology._queue_research(owner,mill,3,true))

@@ -29,7 +29,7 @@ func run() -> void:
 	root.get_node("Game").current_map="chibic1"
 	var scene=load("res://main.tscn").instantiate();root.add_child(scene);scene.set_process(false)
 	template=scene.units.filter(func(u):return int(u.unit)==30)[0].duplicate(true)
-	leader_template=scene.selected[0].duplicate(true);metadata=scene.map_data.units.duplicate(true);scene.scene.ready_to_save=false;scene.free()
+	leader_template=scene.world.command_groups.control_group_leader(1).duplicate(true);metadata=scene.map_data.units.duplicate(true);scene.scene.ready_to_save=false;scene.free()
 	for delta in [Vector2i(0,-2),Vector2i(0,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(0,2),Vector2i(-1,1),Vector2i(-1,0),Vector2i(-1,-1),Vector2i(2,0),Vector2i(-2,0),Vector2i(1,2),Vector2i(1,-2),Vector2i(-1,2),Vector2i(-1,-2)]:
 		blank();var a:=make(1,3,32,Vector2i(10,10));var b:=make(2,2,32,Vector2i(10,10)+delta);install([a,b]);fight(a,b)
 		assert(b.hp<1000.,"Open melee direction "+str(delta))

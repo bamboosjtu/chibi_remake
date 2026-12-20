@@ -26,20 +26,29 @@ func run() -> void:
 	b.world.battle_simulation._sim_step(b.SIM_DT)
 	# 首轮仍然等待：玩家金 3000 < 15000，电脑方等级 0 < init[1] 1。
 	assert(b.units.all(func(unit):return int(unit.owner)!=2 or str(unit.state)!="attack"),"First cycle still waits for the 15000 gold gate")
-	b.economy.write(3,{"gold":20000,"food":1000,"wood":1000,"stone":1000})
-	for tick in range(2910):
-		b.world.battle_simulation._sim_step(b.SIM_DT)
-		if tick%300==0: await process_frame
-	b.world.battle_simulation._sim_step(b.SIM_DT)
+	# The deployed field slot has a distinct gate and an independent timer.
+	b.economy.write(3,{"gold":9999,"food":1000,"wood":1000,"stone":1000})
+	for tick in range(41): b.world.battle_simulation._sim_step(b.SIM_DT)
+	assert(b.units.all(func(unit):return int(unit.owner)!=2 or str(unit.state)!="attack"))
+	b.economy.write(3,{"gold":10000,"food":1000,"wood":1000,"stone":1000})
+	for tick in range(41): b.world.battle_simulation._sim_step(b.SIM_DT)
+	var advance: Array = b.units.filter(func(u): return int(u.owner)==2 and u.state=="attack")
+	assert(advance.size() == 11 and advance.all(func(u):return b.world.ai_economy.ai_group_of(u) == 37))
+	assert(advance.all(func(u):return int(u.target.uid) == 31))
+	# Isolate the general assault and check it still waits for 15000.
+	cancel()
+	b.ai._assault[2]=71;b.ai._assault_maybe(2)
+	assert(b.units.all(func(u): return int(u.owner)!=2 or u.state!="attack"))
+	b.economy.write(3,{"gold":15000,"food":1000,"wood":1000,"stone":1000})
+	b.ai._assault[2]=71;b.ai._assault_maybe(2)
 	var attacks: Array=b.units.filter(func(unit):return int(unit.owner)==2 and str(unit.state)=="attack")
-	# 原版 FUN_00464B40 只把玩家船坞/运输船当武将目标；chibic1 没有这两类，
-	# 所以首次进攻只由 21 个普通单位发起，吕旷/吕翔按兵不动。
+	# The fleet target scan used by the general assault still has no target.
 	assert(attacks.size()==21,"C1 assault excludes heroes without a dock/transport target")
 	var first_player: Dictionary=b.units.filter(func(unit):return int(unit.owner)==3 and not unit.is_building)[0]
 	for unit in attacks:
 		assert((unit.officer as Dictionary).is_empty(),"FUN_00464B40: no dock/transport target on this map, heroes stay home")
 		assert(unit.target.uid==first_player.uid,"Ordinary units use player slot order")
-	print("AI RESEARCH C1 PASS first assault tick2911 / no tick1230 rush /23 original combatants / slot-order targets")
+	print("AI RESEARCH C1 PASS 2911 cycle / 10000 field squad / 15000 general assault / slot-order targets")
 	save_point_checks()
 	gate_checks()
 	intercept_checks()
@@ -88,8 +97,15 @@ func gate_checks() -> void:
 	cancel();b.scenario_sides[0].init=[0,4,1];b.scenario_sides[1].init=[0,2,1]
 	b.ai._assault[2]=71;b.ai._assault_maybe(2)
 	assert(b.units.all(func(unit):return int(unit.owner)!=2 or unit.state!="attack"))
+	# This fixture uses C1's units. Give the synthetic interception a real
+	# eligible officer, since C1's civilian commander is not a Wulin target.
+	var hero: Dictionary = b.units.filter(func(unit): return int(unit.owner)==3 and not unit.officer.is_empty())[0]
+	var previous: Array = [hero.unit,hero.officer]
+	hero.unit = 35
+	hero.officer = {"index":34}
 	b.scenario_mission=14;b.ai._assault[2]=71;b.ai._assault_maybe(2)
-	assert(b.units.any(func(unit):return int(unit.owner)==2 and unit.state=="attack"),"Mission14 bypasses waiting")
+	assert(b.units.any(func(unit):return int(unit.owner)==2 and unit.state=="attack" and is_same(unit.target,hero)),"Mission14 bypasses waiting and selects Zhang Fei")
+	hero.unit=previous[0];hero.officer=previous[1]
 	cancel();b.scenario_mission=17
 	for unit in b.units:
 		if int(unit.owner)==3:unit.owner=0

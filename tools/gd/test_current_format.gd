@@ -34,20 +34,31 @@ func run() -> void:
 	quit()
 
 func _verify_head_fixtures(game: Node) -> void:
-	var path: String = get_script().resource_path.get_base_dir().path_join("../inputs/save-v9-liu1-east-gate.json")
-	var data = JSON.parse_string(FileAccess.get_file_as_string(path))
-	assert(data is Dictionary and data.fixtures.size() == 2)
+	var folder: String = get_script().resource_path.get_base_dir().path_join("../inputs")
+	var old = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("save-v9-liu1-east-gate.json")))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("save-v9-first-battles.json")))
+	assert(old.fixtures.size() == 2 and data.fixtures.size() == 2)
 	game.current_map = "chibic1"
 	var battle = load("res://main.tscn").instantiate()
 	root.add_child(battle)
 	current_scene = battle
 	battle.set_process(false)
+	# Preserve the historical samples. They are well-formed v9 saves with a
+	# different economy. Loading them must leave the installed battle intact.
+	var original := game.save_checksum(battle.saver.continuation_snapshot(game)) as String
+	for fixture in old.fixtures:
+		var bytes := Marshalls.base64_to_raw(fixture.gzip).decompress(int(fixture.length), FileAccess.COMPRESSION_GZIP)
+		var contents := bytes.get_string_from_utf8()
+		assert(contents.sha256_text() == fixture.sha256)
+		var prior: Dictionary = JSON.parse_string(contents)
+		assert(game.is_valid_save(prior) and not battle.saver.apply_snapshot(prior))
+		assert(game.save_checksum(battle.saver.continuation_snapshot(game)) == original)
 	for fixture in data.fixtures:
 		var raw := Marshalls.base64_to_raw(fixture.gzip).decompress(int(fixture.length), FileAccess.COMPRESSION_GZIP)
 		var text := raw.get_string_from_utf8()
 		assert(text.sha256_text() == fixture.sha256)
 		var snapshot = JSON.parse_string(text)
-		assert(game.is_valid_save(snapshot))
+		assert(game.is_valid_save(snapshot) and snapshot.simulation.tick == 31)
 		var slot := 20 if fixture.map == "chibic1" else 19
 		var slot_path: String = game.save_slot_path(slot)
 		if slot == 19: slot_path += ".bak"

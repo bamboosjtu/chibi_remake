@@ -47,7 +47,7 @@ func retries() -> void:
 	print("REALTIME RETRIES PASS bounded failed queries / explicit order reset / topology recovery")
 func view_and_save() -> void:
 	var scene=load("res://main.tscn").instantiate();root.add_child(scene);scene.set_process(false);scene.cli_mode=true;scene.ai=null
-	var unit: Dictionary=scene.selected[0];unit.route_failures=2;unit.repath=1.25
+	var unit: Dictionary=scene.world.command_groups.control_group_leader(1);unit.route_failures=2;unit.repath=1.25
 	assert(scene.session_actions.save_game())
 	var snapshot: Dictionary=root.get_node("Game").load_save();var uid:=int(unit.uid)
 	assert(snapshot.units.any(func(record):return int(record.uid)==uid and int(record.simulation.route_failures)==2))

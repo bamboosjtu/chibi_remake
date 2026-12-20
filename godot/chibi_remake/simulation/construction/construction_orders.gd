@@ -3,6 +3,7 @@ const UnitMotion = preload("res://simulation/movement/unit_motion.gd")
 const IndexState = preload("res://simulation/navigation/index_state.gd")
 const UnitLifecycle = preload("res://simulation/units/unit_lifecycle.gd")
 const CommandState = preload("res://simulation/commands/command_state.gd")
+const WorkState = preload("res://simulation/construction/work_state.gd")
 const UnitPath = preload("res://simulation/movement/unit_path.gd")
 const NavRuntime = preload("res://simulation/navigation/nav.gd")
 var _nav: NavRuntime
@@ -36,10 +37,17 @@ func building_block_reason(bid: int, owner: int = -1) -> String:
 	var kind := bid - bid % 2 if bid < 20 else bid
 	if kind not in Config.BUILD_MENU_KINDS: return "此建筑不可建造"
 	if owner == battle.player_owner and battle.cheat_build_any: return ""
-	# 每组中任一阵营版本均可；组与组之间为“同时满足”。
-	# 第二页箭楼前置尚未逐位证实，继续沿用木材场，避免凭空扩张。
+	# Player menu masks (CB 428810, 418916..418A50). The CPU build planner
+	# uses a separate admission path. Do not give the human AI-only options.
 	var prerequisites := {23:[[0,1]],12:[[10,11]],14:[[4,5]],18:[[4,5]],6:[[10,11],[4,5]]}
-	var names := {0:"帅帐",10:"粮仓",4:"木材场"}
+	if owner == battle.player_owner:
+		if kind == 16: return "城门由地图预置"
+		if kind in [8,20] and _dep_technology.production_level(owner) < 1: return "需先将帅帐升级至二级"
+		prerequisites[6] = [[10,11],[2,3]]
+		prerequisites[14] = [[10,11],[4,5]]
+		prerequisites[8] = [[10,11],[4,5],[2,3]]
+		prerequisites[20] = [[10,11],[4,5]]
+	var names := {0:"帅帐",10:"粮仓",4:"木材场",2:"武器库"}
 	var missing := PackedStringArray()
 	for need in prerequisites.get(kind,[]):
 		var found := false
@@ -100,7 +108,7 @@ func _site_entry_path(unit: Dictionary, site: Dictionary, future_cells: Array = 
 		if not path.is_empty() and _nav.cell_of_px(path.back().x, path.back().y) == cell: return path
 	return []
 
-func build_placement_at(pos: Vector2, opt: Dictionary, actors = null) -> Dictionary:
+func build_placement_at(pos: Vector2, opt: Dictionary, actors = null, arriving_uid := -1) -> Dictionary:
 	var bid := int(opt.get("unit", -1))
 	var cell: Vector2i = _dep_movement._cell_of_px(pos.x, pos.y)
 	var point := _nav.anchor_of(cell.x, cell.y)
@@ -117,7 +125,7 @@ func build_placement_at(pos: Vector2, opt: Dictionary, actors = null) -> Diction
 	if bid==20 and not _dep_ai_economy._dock_can_launch(point): result.reason="船坞需建在可通航水面旁"; return result
 	if not _nav.can_place(cells): return result
 	for c in cells:
-		if not _dep_spatial_index._cell_unit(c, -1, 0).is_empty(): result.reason = "这里有部队，无法建造"; return result
+		if not _dep_spatial_index._cell_unit(c, arriving_uid, 0).is_empty(): result.reason = "这里有部队，无法建造"; return result
 	var workers: Array = _dep_command_groups._selected_construction_workers(actors)
 	if workers.is_empty(): result.reason = "需要带工人的武将队伍"; return result
 	if not _economy.can_pay(battle.player_owner, _dep_ai_economy.ai_unit_cost(bid)): result.reason = "资源不足"; return result
@@ -154,8 +162,59 @@ func _order_build(site: Dictionary, actors = null) -> int:
 	_effects.feedback("武将已派出 %d 名工人继续建造「%s」" % [count, str(site.get("name", "?"))] if count > 0 else "需选择带工人队伍的武将，并确保工地可达")
 	return count
 
-func _build_site_at(pos: Vector2, opt: Dictionary, actors = null) -> bool:
+# The march is a cancellable order. It reserves neither money nor cells.
+func order_foundation(pos: Vector2, opt: Dictionary, actors = null) -> bool:
 	var placement := build_placement_at(pos, opt, actors)
+	if not placement.valid:
+		_effects.feedback(str(placement.reason))
+		return false
+	var destination: Vector2 = placement.anchor
+	var target := _nav.cell_of_px(destination.x, destination.y)
+	var crew: Array = _dep_command_groups._selected_construction_workers(actors)
+	var captain: Dictionary = _dep_command_groups._commander_for(crew[0])
+	var route: Array = _dep_movement._path_to(captain, destination, true)
+	if route.is_empty() or _nav.cell_of_px(route.back().x,route.back().y) != target:
+		_effects.feedback("武将无法到达建造地点")
+		return false
+	var probe := {"unit":int(opt.unit),"is_building":true,"occupied_cells":placement.cells,"ax":destination.x,"ay":destination.y}
+	var paths := {}
+	for worker in crew:
+		var path := _site_entry_path(worker, probe, placement.cells)
+		if not path.is_empty(): paths[int(worker.uid)] = path
+	if paths.is_empty(): return false
+	_dep_command_groups._cancel_unit_command(captain)
+	captain.planned_build = {"unit":int(opt.unit),"a":target.x,"b":target.y}
+	captain.state = "move"
+	CommandState.set_hold(captain, true)
+	UnitPath.set_points(captain, route)
+	for worker in crew:
+		if not paths.has(int(worker.uid)): continue
+		_dep_command_groups._cancel_unit_command(worker)
+		worker.build_leader = int(captain.uid)
+		worker.state = "move"
+		CommandState.set_hold(worker, true)
+		UnitPath.set_points(worker, paths[int(worker.uid)])
+	_effects.feedback("前往建造「%s」" % str(opt.get("name","")))
+	return true
+
+func _settle_foundation(captain: Dictionary, crew: Array) -> void:
+	var plan: Dictionary = captain.planned_build
+	var cell := Vector2i(int(plan.a),int(plan.b))
+	var commanders := [captain]
+	for worker in crew:
+		var commander: Dictionary = _dep_command_groups._commander_for(worker)
+		if not commander.is_empty() and commander not in commanders: commanders.append(commander)
+	var ready := _nav.cell_of_px(captain.ax,captain.ay) == cell
+	if not crew.is_empty() and not ready and captain.state == "move": return
+	if ready and not crew.is_empty() and _build_site_at(_nav.anchor_of(cell.x,cell.y),plan,commanders,captain,crew):
+		return
+	if not ready or crew.is_empty(): _effects.feedback("无法到达建造地点或已无工人")
+	_dep_command_groups._cancel_unit_command(captain)
+	for worker in crew: _dep_command_groups._cancel_unit_command(worker)
+
+func _build_site_at(pos: Vector2, opt: Dictionary, actors = null, arriving := {}, assigned := []) -> bool:
+	var arriving_uid := int(arriving.get("uid",-1))
+	var placement := build_placement_at(pos, opt, actors, arriving_uid)
 	if not bool(placement.valid): _effects.feedback(str(placement.reason)); return false
 	var bid := int(opt.get("unit", -1))
 	var blocked := building_block_reason(bid)
@@ -164,22 +223,33 @@ func _build_site_at(pos: Vector2, opt: Dictionary, actors = null) -> bool:
 		return false
 	if not battle.build_types.any(func(entry): return int(entry.unit) == bid): return false
 	var workers: Array = _dep_command_groups._selected_construction_workers(actors)
+	if arriving_uid >= 0:
+		workers = workers.filter(func(w): return w in assigned)
+		if not workers.any(func(w): return int(w.group_officer) == int(arriving.officer.index)): return false
 	var cost: Dictionary = _dep_ai_economy.ai_unit_cost(bid) # 执行入口使用定义造价，不信任UI传入价格。
 	if _dep_production._army_count(battle.player_owner) >= Balance.army_cap() or workers.is_empty() or not _economy.pay(battle.player_owner, cost):
 		_effects.feedback("无法建造：需带工人的武将队伍、足够资源且未达%d单位上限" % Balance.army_cap())
 		return false
-	var site := _place_building(battle.player_owner, bid, pos, true, workers, true)
+	var site := _place_building(battle.player_owner, bid, pos, true, workers, true, arriving_uid)
 	if site.is_empty():
 		_economy.refund(battle.player_owner, cost, 100)
 		_effects.feedback("这里放不下「%s」" % str(opt.get("name", "?")))
 		return false
 	site["build_cost"] = cost
+	if arriving_uid >= 0:
+		_dep_command_groups._cancel_unit_command(arriving)
+		var edge: Array = _dep_interaction_paths._edge_neighbors(site)
+		var exit_point: Vector2 = _nav.anchor_of(edge[0].x, edge[0].y) if not edge.is_empty() else pos
+		_construction.enter(arriving, site, exit_point)
+		for selected in battle.selected.duplicate():
+			if selected == arriving or selected in workers: CommandState.forget_selection(battle,selected)
 	var n := 0
 	for w in workers:
 		if _assign_build_worker(w, site): n += 1
 	if n > 0:
-		_construction.order_commander(site, workers)
-		if actors == null or battle.selected == actors: CommandState.replace_selection(battle, [site])
+		_construction.order_commander(site, workers, arriving_uid)
+		if actors == null or battle.selected == actors:
+			CommandState.replace_selection(battle, [])
 	_effects.feedback("开工：「%s」工地已放下，%d 名工人前往建造" % [str(opt.get("name", "?")), n])
 	return true
 
@@ -216,11 +286,27 @@ func _cancel_site(site: Dictionary) -> bool:
 	return true
 
 func _process_sites(_delta: float) -> void:
+	var plans := {}
+	var crews := {}
 	for u in battle.units:
+		if u.has("planned_build") or u.has("build_leader"):
+			if not u.alive or u.die_t >= 0 or u.get("attached",false) or u.state not in ["move","idle"]:
+				WorkState.clear_plan(u)
+			elif u.has("planned_build"):
+				plans[int(u.uid)] = u
+			else:
+				var uid := int(u.build_leader)
+				if not crews.has(uid): crews[uid] = []
+				crews[uid].append(u)
 		if not bool(u.get("alive", false)) or u.die_t >= 0 or not bool(u.is_building):
 			continue
 		var frames: int = maxi(1, int(u.get("count", 1)))
 		if u.has("stock"):
+			# A house placed empty by the map is intact scenery. Only a
+			# previously stocked resource advances to depletion frames.
+			if int(u.unit) in [24,25] and u.get("stock_max", -1) == 0:
+				u["build_frame"] = 0
+				continue
 			var s0: float = maxf(1.0, float(u.get("stock_max", float(u.get("stock", 1.0)))))
 			var left: float = clampf(float(u.get("stock", 0.0)) / s0, 0.0, 1.0)
 			u["build_frame"] = clampi(int(round((1.0 - left) * float(frames - 1))), 0, frames - 1)
@@ -231,8 +317,13 @@ func _process_sites(_delta: float) -> void:
 			_complete_site(u)
 			continue
 		u["build_frame"] = preload("res://simulation/definitions/building_rules.gd").construction_frame(float(u.hp),float(u.maxhp),battle.map_data.units.get(str(int(u.unit)),{}),frames)
+	# Create sites outside both the native unit loop and the buildings scan.
+	for uid in crews:
+		if not plans.has(uid):
+			for worker in crews[uid]: _dep_command_groups._cancel_unit_command(worker)
+	for uid in plans: _settle_foundation(plans[uid],crews.get(uid,[]))
 
-func _place_building(owner: int, building_type: int, near_px: Vector2, as_site := false, access_workers: Array = [], exact_anchor := false) -> Dictionary:
+func _place_building(owner: int, building_type: int, near_px: Vector2, as_site := false, access_workers: Array = [], exact_anchor := false, arriving_uid := -1) -> Dictionary:
 	var bx := near_px.x
 	var by := near_px.y
 	var meta: Dictionary = battle.map_data.units.get(str(int(building_type)), {})
@@ -260,7 +351,7 @@ func _place_building(owner: int, building_type: int, near_px: Vector2, as_site :
 				# R04：建筑选址必须检查移动单位的**整块**占格，不能只看锚点。
 				var occupied := false
 				for footprint_cell in cells:
-					if not _dep_spatial_index._cell_unit(footprint_cell,-1,0).is_empty(): occupied=true;break
+					if not _dep_spatial_index._cell_unit(footprint_cell,arriving_uid,0).is_empty(): occupied=true;break
 				if occupied:
 					continue
 				if not access_workers.is_empty():

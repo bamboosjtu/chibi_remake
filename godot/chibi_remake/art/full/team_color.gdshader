@@ -3,6 +3,7 @@ uniform vec4 team_color : source_color = vec4(0.10, 0.70, 0.92, 1.0);
 uniform sampler2D team_ramp : filter_linear, repeat_disable;
 uniform bool use_source_palette = false;
 uniform bool use_redrawn_blue = false;
+uniform vec2 waterline = vec2(0.0);
 uniform sampler2D team_mask : filter_nearest, repeat_disable;
 void fragment() {
 	// fragment COLOR 已含默认纹理采样；再次相乘会错误压暗材质。
@@ -16,6 +17,11 @@ void fragment() {
 	if (use_redrawn_blue) {
 		float blue_chroma = max(base.g, base.b) - base.r;
 		team_region = smoothstep(0.04, 0.22, blue_chroma) * smoothstep(0.01, 0.09, base.b - base.r) * base.a;
+		if (waterline.x > 0.0) {
+			vec2 cell = (UV - REGION_RECT.xy) / max(REGION_RECT.zw, TEXTURE_PIXEL_SIZE);
+			float edge = waterline.x - waterline.y * abs(cell.x - 0.5);
+			team_region *= 1.0 - smoothstep(edge - 0.015, edge, cell.y);
+		}
 	}
 	float intensity = max(base.r, max(base.g, base.b));
 	vec3 mapped = team_color.rgb * intensity;

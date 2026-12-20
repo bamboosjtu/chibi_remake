@@ -35,7 +35,7 @@
         "TRANSPORT BOARD PASS actual order /16 capacity / duplicate-foreign-stale-dying rejected / cargo preserved / selection removed / status ticks / loaded save",
         "TRANSPORT AI PASS carried units excluded from assault-intercept-rally / focus and threats / manifest remains valid",
         "TRANSPORT LAND PASS water-layer sailing / mixed selection / occupied coast / pending unload save / retry / partial save /16 unique land cells / cargo retained",
-        "TRANSPORT TECH-HP PASS upgraded hp>maxhp boards / damaged / in-cargo upgrade / inflight HP rejected",
+        "TRANSPORT TECH-HP PASS legacy hp>maxhp boards / no in-cargo healing / unmodified recruits / invalid HP rejected",
         "TRANSPORT SNAPSHOT PASS current manifest atomic / exact counts / HQ HP sync / passenger death / sink all / ship removed / no resurrection"
       ],
       "args": [],
@@ -204,6 +204,25 @@
       ]
     },
     {
+      "script": "test_scripted_orders",
+      "markers": [
+        "FIELD ATTACK PASS",
+        "WULIN ORDERS PASS",
+        "RESCUE ORDERS PASS"
+      ],
+      "args": ["--noview"],
+      "timeout": 360
+    },
+    {
+      "script": "test_campaign_growth",
+      "markers": [
+        "FOUNDATION MARCH PASS",
+        "CAMPAIGN GROWTH PASS",
+        "CAMPAIGN RESET PASS"
+      ],
+      "timeout": 240
+    },
+    {
       "script": "test_duel",
       "markers": [
         "DUEL VALIDITY PASS",
@@ -230,7 +249,8 @@
         "HOUSE INTERACTION PASS",
         "BUILDING RESEARCH PASS",
         "RESEARCHED PRODUCTION PASS",
-        "GATE OCCLUSION PASS"
+        "GATE OCCLUSION PASS",
+        "WALL DEPTH PASS"
       ]
     },
     {
@@ -277,6 +297,11 @@
         "BUILD INPUT PASS",
         "CONSTRUCTION INPUT PASS"
       ]
+    },
+    {
+      "script": "test_campaign_gates",
+      "markers": ["CAMPAIGN GATES PASS"],
+      "timeout": 160
     },
     {
       "script": "test_automatic_gates",
@@ -561,9 +586,20 @@
     {
       "script": "test_hud_metrics",
       "markers": [
-        "HUD-METRICS PASS"
+        "HUD-METRICS PASS",
+        "SIDEBAR PASS",
+        "HUD TYPE PASS",
+        "FOOTER CAPTION PASS"
       ],
       "timeout": 240
+    },
+    {
+      "script": "test_research_sites",
+      "markers": [
+        "DISC COMPARISON PASS 17",
+        "RESEARCH SITES PASS"
+      ],
+      "timeout": 360
     },
     {
       "script": "test_l1_assault",

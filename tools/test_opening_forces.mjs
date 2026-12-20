@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { fileURLToPath } from 'node:url';
+import { officerDisplayName } from './lib/dataexp.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = p => fs.readFileSync(path.join(root, p), 'utf8').replaceAll('\r\n', '\n');
@@ -17,6 +18,18 @@ const actualCounts = objects => {
 };
 const chapters = [];
 const names = new Map();
+const art = JSON.parse(read('godot/chibi_remake/art/full/manifest.json')).officers;
+const roster = JSON.parse(read('godot/chibi_remake/data/db/officers.json')).blocks.flatMap(block => block.officers);
+const evidence = JSON.parse(read('research/20-units/data/units.json')).heroes;
+assert.equal(roster.length,117);
+for (const officer of roster) {
+  const i=officer.index, compact=officer.name.replaceAll(' ','');
+  assert.equal(compact,officerDisplayName(evidence[i].rawName));
+  assert.equal(compact,art[i].name);
+  assert.equal(compact,evidence[i].name);
+}
+assert.deepEqual([30,50,69,87,92,93,112].map(i=>art[i].name),
+  ['严畯','夏侯惇','张𫖮','毛玠','张郃','荀彧','李珪']);
 for (const section of read('docs/reference/level-openings.md').split(/^### /m).slice(1)) {
   const id = section.match(/`(chibi[cl]\w*)`/i)[1].toLowerCase();
   const data = JSON.parse(read(`godot/chibi_remake/data/${id}.json`));

@@ -10,12 +10,12 @@ func _initialize() -> void:
 	create_timer(60).timeout.connect(func():
 		if not finished: quit(1))
 	_run.call_deferred()
-func _click(point: Vector2) -> void:
+func _click(point: Vector2, button := MOUSE_BUTTON_LEFT) -> void:
 	var scale_factor := root.get_final_transform().get_scale()
 	for pressed in [true, false]:
 		var event := InputEventMouseButton.new()
 		event.position = point * scale_factor; event.global_position = event.position
-		event.button_index = MOUSE_BUTTON_LEFT; event.pressed = pressed
+		event.button_index = button; event.pressed = pressed
 		root.push_input(event, false)
 	battle.player_commands.apply_tick(battle.sim_tick + 1)
 	battle.view.update_panel()
@@ -42,7 +42,7 @@ func _run() -> void:
 	view.event_view.restore_history()
 	view.update_panel()
 	var hq: Dictionary=battle.units.filter(func(u):return u.owner==battle.player_owner and int(u.unit)==0)[0]
-	var captain: Dictionary=battle.selected[0]
+	var captain: Dictionary=battle.world.command_groups.control_group_leader(1)
 	var worker_unit: Dictionary=battle.units.filter(func(u):return int(u.unit)==30 and int(u.owner)==battle.player_owner)[0]
 	battle.selected=[hq];battle.world.battle_simulation._update_visual(hq)
 	view.update_panel()
@@ -121,9 +121,17 @@ func _run() -> void:
 	var map_size := Vector2(float(battle.map_data.terrainW), float(battle.map_data.terrainH))
 	var ratio := minf(mini.size.x / map_size.x, mini.size.y / map_size.y)
 	var off := (mini.size - map_size * ratio) * 0.5
+	var original_camera: Vector2 = battle.cam.position
+	var destination := Vector2(2992,550)
+	_click(mini.global_position + off + destination * ratio, MOUSE_BUTTON_RIGHT)
+	assert(battle.cam.position == original_camera and not view._minimap_drag)
+	assert(battle.selected[0].state == "move" and not battle.selected[0].path.is_empty())
+	assert(Vector2(battle.selected[0].path.back()).distance_to(destination) < 150)
 	_click(mini.global_position + off + Vector2(map_size.x * 0.5, map_size.y - 1) * ratio)
 	var visible_world := Metrics.visible_world_rect(battle.cam.position, view.battle_rect(), view.get_viewport_rect().size, battle.cam.zoom)
-	assert(is_equal_approx(visible_world.end.y, map_size.y))
+	var last_anchor: Vector2 = battle.nav.anchor_of(0, int(battle.map_data.cols) - 1)
+	assert(is_equal_approx(visible_world.end.y, last_anchor.y + battle.tile_hh * 0.5))
+	assert(visible_world.end.y < map_size.y and visible_world.has_point(Vector2(visible_world.get_center().x, last_anchor.y)))
 	assert(not battle.selecting and not view._minimap_drag and battle.selected.size() == 1)
 	# ---- 拖动小地图到北端：须跟随鼠标且在松开后结束捕获 ----
 	var scale_factor := root.get_final_transform().get_scale()
@@ -184,7 +192,10 @@ func _run() -> void:
 	assert(battle.world.entity_factory._spawn_unit(8,battle.player_owner,600,2200,true))
 	var school: Dictionary=battle.units.back()
 	battle.gold=100000;battle.wood=100000;battle.food=100000;battle.stone=100000
-	battle.selected=[school];assert(battle.world.technology._start_tech(18));view.update_panel()
+	battle.selected=[school]
+	assert(not battle.world.technology._start_tech(18))
+	battle.player_tech.level=1
+	assert(battle.world.technology._start_tech(18));view.update_panel()
 	assert(view.cmd_capsules.size()==1 and not view.cmd_capsules.any(func(spec):return bool(spec.get("production",false))))
 	assert(not view.cmd_capsules.any(func(spec):return spec.text.begins_with("取消生产")))
 	assert(view.cmd_capsules.any(func(spec):return spec.text.begins_with("取消研究") and spec.enabled))

@@ -19,6 +19,8 @@ func _step_rest(u: Dictionary, delta: float) -> void:
 static func initialize_record(unit: Dictionary, apply_technology: Callable) -> void:
 	preload("res://simulation/movement/locomotion.gd").ensure(unit)
 	apply_technology.call(unit)
+	# CB.EXE 0x442A2B：新建实体以当时上限出生。施工入口随后把工地生命置零。
+	if unit.is_building: set_hp(unit, unit.maxhp)
 
 static func release_footprint(unit: Dictionary, nav: Object) -> void:
 	var cells: Array = unit.get("occupied_cells", [])

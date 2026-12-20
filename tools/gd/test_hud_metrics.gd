@@ -9,6 +9,78 @@ extends SceneTree
 var _done := false
 
 const HUD = preload("res://presentation/battle/hud/hud_metrics.gd")
+const Type = preload("res://presentation/battle/hud/hud_typography.gd")
+
+func _fits(label:Label,content:String) -> void:
+	var face:=label.get_theme_font("font")
+	var pixels:=label.get_theme_font_size("font_size")
+	var lines:=content.split("\n")
+	for line in lines:
+		assert(face.get_string_size(line,HORIZONTAL_ALIGNMENT_LEFT,-1,pixels).x<=label.size.x+0.5,
+			"Clipped text %s at %s" % [content,label.size])
+	assert(label.get_line_height()*lines.size()+label.get_theme_constant("line_spacing")*(lines.size()-1)<=label.size.y+0.5,
+		"Clipped row %s at %s" % [content,label.size])
+
+func _officer_labels(view) -> void:
+	var panel = view.classic_panel
+	assert(Type.single_line("刘  备")=="刘　备" and Type.single_line("夏侯惇")=="夏侯惇")
+	assert(Type.officer_rank("屯骑中郎将")=="屯　骑\n中郎将")
+	assert(Type.officer_rank("牙门将军")=="牙　门\n将　军")
+	var officers:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/db/officers.json"))
+	var people:=0
+	for block in officers.blocks:
+		for person in block.officers:
+			_fits(panel.name_label,Type.single_line(person.name))
+			people+=1
+	assert(people==117)
+	var grade:Dictionary=JSON.parse_string(FileAccess.get_file_as_string("res://data/db/officer_progression.json"))
+	for row in grade.gradeTable:
+		for cell in row.cells:_fits(panel.rank_label,Type.officer_rank(cell.rank))
+	for i in range(2,6):
+		_fits(panel.captions[i],panel.captions[i].text)
+		_fits(panel.values[i],"18888")
+	assert(panel.backdrop.size.y-panel.values[5].get_rect().end.y>=view.ui_scale*8.0,"Officer row needs air above the inner frame")
+
+func _sidebar(battle: Node2D) -> void:
+	var view = battle.view
+	var layout = view.hud_metrics
+	var orders: Panel = view.ui_layer.get_node("OrdersFrame")
+	var map_box: Rect2 = view.minimap_box.get_global_rect()
+	var details: Rect2 = view.classic_panel.backdrop.get_global_rect()
+	var commands: Rect2 = orders.get_global_rect()
+	assert(map_box.is_equal_approx(layout.minimap_frame))
+	assert(details.is_equal_approx(layout.details_frame))
+	assert(commands.is_equal_approx(layout.actions_frame))
+	assert(map_box.position.x==details.position.x and details.position.x==commands.position.x)
+	assert(map_box.end.x==details.end.x and details.end.x==commands.end.x)
+	var gap_left: float = map_box.position.x - view.battle_rect().end.x
+	var gap_right: float = view.get_viewport_rect().size.x - map_box.end.x
+	assert(absf(gap_left-gap_right)<=1.0)
+	for edge:float in [gap_left,gap_right]:
+		assert(absf(edge-7.0*view.ui_scale)<=1.0, "Right column should clear only the carving and its inner seam")
+	assert(absf(map_box.size.x-128.0*view.ui_scale)<=0.5,"Narrowing the rail must not shrink the content")
+	assert(map_box.end.y<details.position.y and details.end.y<commands.position.y)
+	assert(absf((details.position.y-map_box.end.y)-(commands.position.y-details.end.y))<=1.0)
+	assert(commands.end.y<battle.view.battle_rect().end.y)
+	assert(orders.visible==view.classic_panel.visible)
+	assert(map_box.encloses(view.minimap.get_global_rect()))
+	assert(map_box.get_center().is_equal_approx(view.minimap.get_global_rect().get_center()))
+	var pad: float = float(layout.RIM)*float(view.ui_scale)
+	for i in 9:
+		var r: Rect2 = layout.command_slot(i)
+		assert(is_equal_approx(r.size.x,r.size.y) and commands.grow(-pad).encloses(r))
+		assert(view.art_buttons[i].btn.get_global_rect().is_equal_approx(r))
+		assert(view.art_buttons[i].control.get_global_rect().is_equal_approx(r))
+		assert(view.art_buttons[9+i].btn.get_global_rect().is_equal_approx(r))
+		if i<8:assert(view.art_buttons[18+i].btn.get_global_rect().is_equal_approx(r))
+		if view.build_menu and view.cmd_buttons[i].visible:
+			assert(view.cmd_buttons[i].get_global_rect().is_equal_approx(r))
+		for j in i:assert(not r.intersects(layout.command_slot(j)))
+	assert(layout.command_slot(4).get_center().is_equal_approx(commands.get_center()))
+	for part in [view.classic_panel.portrait_frame,view.classic_panel.name_label,view.classic_panel.rank_label]:
+		assert(details.encloses(part.get_global_rect()),str(part.get_global_rect()))
+	for label in view.classic_panel.values+view.classic_panel.captions:
+		if label.visible:assert(details.grow(-pad).encloses(label.get_global_rect()),str(label.get_global_rect()))
 
 func _initialize() -> void:
 	create_timer(120.0).timeout.connect(func() -> void:
@@ -105,6 +177,40 @@ func _run() -> void:
 	var visv := HUD.visible_world_rect(view.cam.position, view.battle_rect(), vsize, view.cam.zoom)
 	assert(visv.position.x >= -0.5 and visv.end.y <= float(battle.map_data.terrainH) + 0.5, "夹边未按战场矩形生效")
 	print("HUD-METRICS PASS: live battle_view writes and consumes the rect")
+	if view.briefing.is_open:view.briefing.close()
+	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
+	for dimensions in [Vector2i(640,480),Vector2i(1280,720),Vector2i(1560,1440),Vector2i(1920,1080),Vector2i(2560,1440),Vector2i(3840,2160)]:
+		root.size=dimensions
+		await process_frame
+		view.hud_layout._apply_metrics()
+		battle.selected=[battle.world.command_groups.control_group_leader(1)]
+		view.update_panel()
+		await process_frame
+		_sidebar(battle)
+		_officer_labels(view)
+		battle.feedback_text="上船：点击我方运输船（陆军靠近后自动装载）"
+		view.update_hud_text()
+		var guide: Rect2=view.info.get_global_rect()
+		assert(view.info.has_theme_stylebox_override("normal"))
+		assert(guide.position.y>=view.battle_rect().end.y and guide.end.y<dimensions.y)
+		assert(guide.end.x<dimensions.x and guide.size.x>guide.size.y)
+		battle.feedback_text="训练完成"
+		view.update_hud_text()
+		assert(view.info.visible and view.info.size.x<guide.size.x)
+		battle.feedback_text=""
+		view.update_hud_text()
+		assert(not view.info.visible)
+		view.command_art._open_build_menu()
+		view.update_panel()
+		assert(view.build_menu)
+		_sidebar(battle)
+		view.build_menu=false
+		battle.selected=[]
+		view.update_panel()
+		_sidebar(battle)
+	print("SIDEBAR PASS six viewports / three aligned frames / nine square controls / selection and construction")
+	print("HUD TYPE PASS 117 names / 40 ranks / five-digit values / bottom padding")
+	print("FOOTER CAPTION PASS text width / lower rail / no idle shade")
 	battle.free()
 	_done = true
 	quit()

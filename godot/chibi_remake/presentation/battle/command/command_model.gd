@@ -1,6 +1,10 @@
 extends Object
 ## command model: presentation component.
 const UIState = preload("res://presentation/battle/view/battle_view_state.gd")
+# Stable slots on the 3 × 3 building panel, indexed by research row.
+# Unavailable actions leave their square empty until the prerequisite is met.
+const RESEARCH_SLOTS := [1,2,3, 0,1,2, 0,1,2,3,4,5, 0,1,2,3,4,5, 1,2, 3,4,5]
+const SHIP_SLOTS := {46:0, 48:1, 47:2, 49:6}
 var _ui: UIState
 var surface: Node2D
 var _dep_command_actions: Object
@@ -42,28 +46,17 @@ func _refresh_cmd_panel() -> void:
 	var sel: Array = _ui.host.queries.unit.selection_views()
 	var specs: Array = []
 	var hint: String = ""
+	if _dep_command_art.placing_building():
+		_apply_cmd_specs([{"text":"取消选址", "icon":_ui.command_catalog.icon(170), "icon_command":true,
+			"enabled":true, "tip":"取消选址", "act":_ui.host.actions.cancel_placement}], "")
+		return
 	# 「选择将领」子面板：列出**尚未被占用**的武将（原版列表就是这个集合）
 	if _ui.officer_pick and not sel.is_empty():
 		_apply_cmd_specs(_officer_pick_specs(), "选择将领 · 指派后该武将即被占用")
 		return
 	# 建造清单与主命令共用格位；建筑缩略图来自已接入的高清帧。
 	if _ui.build_menu and not sel.is_empty():
-		var bts0: Array = _ui.host.queries.commands.build_options()
-		for bi in range(bts0.size()):
-			var bopt0: Dictionary = bts0[bi]
-			var reason: String = _ui.host.queries.commands.building_block_reason(int(bopt0.unit))
-			var bok0: bool = _dep_selection_info._can_afford(bopt0) and reason == ""
-			# 没有可用模型的建筑保留空槽，不移动后面的建筑。
-			var slot: int = int(bopt0.get("menu_slot", bi))
-			while specs.size() <= slot:
-				specs.append({})
-			specs[slot] = {
-				"text": "建造 %s   %s" % [str(bopt0.get("name", "?")), _dep_selection_info._cost_text(bopt0)],
-				"enabled": bok0,
-				"tip": "%s · %s。选择后点击空地开始建造。%s" % [str(bopt0.name), _dep_selection_info._cost_text(bopt0), "" if bok0 else (reason if reason != "" else "资源不足。")],
-				"icon": _ui.host.remaster_art.unit_icon(int(bopt0.unit)),
-				"act": _dep_command_actions._act_build.bind(bi),
-			}
+		_build_specs(specs)
 		_apply_cmd_specs(specs, "建造：选择要盖的建筑，然后点地图上的空地")
 		return
 	if sel.is_empty():
@@ -106,6 +99,36 @@ func _refresh_cmd_panel() -> void:
 			hint = "选中的对象没有可用命令"
 	_apply_cmd_specs(specs, hint)
 
+func _build_specs(specs: Array) -> void:
+	var bts0: Array = _ui.host.queries.commands.build_options()
+	if bts0.is_empty(): return
+	specs.resize(2 * UIState.BUILD_PAGE)
+	specs.fill({})
+	for page in range(2):
+		var next := page == 0
+		var label := "下一页" if next else "上一页"
+		specs[(page+1)*UIState.BUILD_PAGE-1] = {
+			"text": label, "tip": label, "enabled": true,
+			"icon": _ui.command_catalog.icon(123 if next else 124),
+			"act": _on_cmd_page.bind(1 if next else -1)}
+	for bi in range(bts0.size()):
+		var bopt0: Dictionary = bts0[bi]
+		var reason: String = _ui.host.queries.commands.building_block_reason(int(bopt0.unit))
+		if not reason.is_empty(): continue
+		var affordable: bool = _dep_selection_info._can_afford(bopt0)
+		# 没有可用模型的建筑保留空槽，不移动后面的建筑。
+		var slot: int = int(bopt0.get("menu_slot", bi))
+		while specs.size() <= slot:
+			specs.append({})
+		specs[slot] = {
+			"text": "建造 %s   %s" % [str(bopt0.get("name", "?")), _dep_selection_info._cost_text(bopt0)],
+			"enabled": true,
+			"tip": "%s · %s。选择后点击空地开始建造。%s" % [str(bopt0.name), _dep_selection_info._cost_text(bopt0), "" if affordable else "资源不足。"],
+			"icon": _ui.host.remaster_art.unit_icon(int(bopt0.unit)),
+			"act": _dep_command_actions._act_build.bind(bi),
+		}
+
+
 func _officer_pick_specs() -> Array:
 	var specs: Array = []
 	# 候选 = 未被占用的 + **选中部队自己持有的**（可移出再指派，原版 CTRL_GROUP_Sub）。
@@ -130,30 +153,35 @@ func _officer_pick_specs() -> Array:
 	return specs
 
 func _append_production_specs(specs: Array, b: Dictionary) -> void:
-	# 生产清单按**建筑类型**取（帅帐→工兵、兵营→对应兵种、船坞→运输船/水军）；
-	# 原版没有生产项的建筑（粮仓/木材场/钱庄/箭楼…）返回空表。
 	var tts: Array = _ui.host.queries.commands.train_types_for(int(b.unit))
 	for i in range(tts.size()):
 		var tt: Dictionary = tts[i]
 		var ok: bool = _dep_selection_info._can_afford(tt)
 		var name := "训练%s" % str(tt.name)
-		var portrait: Texture2D = _ui.host.remaster_art.recruitment_portrait(int(tt.unit))
-		specs.append({
+		var unit := int(tt.unit)
+		var ship := SHIP_SLOTS.has(unit)
+		var portrait: Texture2D = _ui.host.remaster_art.recruitment_portrait(unit)
+		if ship: name = {46:"赶造快船",48:"赶造战船",47:"赶造运输船",49:"赶造连船"}[unit]
+		_place_production_spec(specs, int(SHIP_SLOTS.get(unit, i)), {
 			"text":name, "icon":portrait if portrait != null else _ui.host.remaster_art.unit_icon(int(tt.unit)),
-			"production":true, "recruitment_portrait":portrait != null,
-			"progress_label":"%d人" % int(_ui.host.queries.unit.unit_capacity(int(tt.unit))),
-			"hover":"%s：%s" % [name, _dep_selection_info._cost_text(tt)], "enabled":ok,
-			"tip":"%s：%s\n快捷键 %d%s" % [name, _dep_selection_info._cost_text(tt), i + 1, "" if ok else "；资源不足"],
+			"production":true, "unit":unit, "recruitment_portrait":portrait != null,
+			"capacity":int(_ui.host.queries.unit.unit_capacity(int(tt.unit))),
+			"progress_label":"" if ship else "%d人" % int(_ui.host.queries.unit.unit_capacity(unit)),
+			"hover":"%s  %s" % [name, _dep_selection_info._cost_text(tt)], "enabled":ok,
+			"tip":"%s  %s\n快捷键 %d%s" % [name, _dep_selection_info._cost_text(tt), i + 1, "" if ok else "  资源不足"],
 			"act":_dep_command_actions._act_train.bind(i),
 		})
-	# 科技树（§11.3–§11.4）：建筑类型决定可研线（帅帐 0-2 / 弓兵所 3-5 /
-	# 武器库 6-11 / 钱庄卖资源 12-17 / 车兵所 18-19 / 船坞 20-22）。
 	_add_tech_specs(specs, int(b.unit))
-	# 建造是**工兵的命令**（原版建造菜单 16139 在工人面板上）：这里不再放建造条目，
-	# 选中工兵后用面板第 4 格「建造」下单（main._build_site_at → 工地 HP=0）。
+
+func _place_production_spec(specs: Array, slot: int, spec: Dictionary) -> void:
+	while specs.size() <= slot: specs.append({})
+	spec["building_slot"] = slot
+	specs[slot] = spec
 
 func cmd_page_size() -> int:
-	return UIState.BUILD_PAGE if _ui.build_menu and not _ui.officer_pick else UIState.CMD_PAGE
+	if _ui.build_menu and not _ui.officer_pick: return UIState.BUILD_PAGE
+	if _ui.cmd_capsules.any(func(item): return item.has("building_slot")): return UIState.BUILD_PAGE
+	return UIState.CMD_PAGE
 
 func _apply_cmd_specs(specs: Array, hint: String) -> void:
 	_ui.cmd_capsules = specs
@@ -170,7 +198,7 @@ func _apply_cmd_specs(specs: Array, hint: String) -> void:
 	_ui.cmd_page = mini(_ui.cmd_page, _ui.cmd_page_count - 1)
 	_apply_cmd_page()
 	# 分页按钮：清单超出当前面板容量才出现；两端在首页/末页禁用（几何永远在场，可见性才稳定）
-	var paging := _ui.cmd_page_count > 1
+	var paging: bool = _ui.cmd_page_count > 1 and not (_ui.build_menu and not _ui.officer_pick)
 	_ui.cmd_prev.visible = paging and _ui.cmd_prev != null
 	_ui.cmd_next.visible = paging and _ui.cmd_next != null
 	_ui.cmd_page_label.visible = paging and _ui.cmd_page_label != null and not _ui._topbar_original
@@ -178,7 +206,7 @@ func _apply_cmd_specs(specs: Array, hint: String) -> void:
 		_ui.cmd_prev.disabled = _ui.cmd_page == 0
 		_ui.cmd_next.disabled = _ui.cmd_page == _ui.cmd_page_count - 1
 		_ui.cmd_page_label.text = "%d/%d" % [_ui.cmd_page + 1, _ui.cmd_page_count]
-	_ui.back_button.visible = (_ui.officer_pick or _ui.build_menu) and _ui.back_button != null
+	_ui.back_button.visible = _ui.officer_pick
 	_ui.cmd_hint.visible = specs.is_empty()
 	if specs.is_empty():
 		_ui.cmd_hint.text = hint
@@ -233,30 +261,34 @@ func _place_cmd_button(btn: Button, sp: Dictionary, i: int) -> int:
 	# text layout below is the documented fallback. Never index the slots blindly.
 	if _ui.build_menu and not _ui.officer_pick:
 		var rect := _build_slot_rect(i)
+		if not _ui._topbar_original and i < _ui.art_buttons.size():
+			rect = _ui.art_buttons[i].btn.get_global_rect()
 		_dep_hud_layout._place_left(btn, rect.position.x, rect.position.y, rect.size.x, rect.size.y)
 		if btn.icon != null: btn.text = ""
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		return maxi(1, int(rect.size.x - 4 * _ui.ui_scale))
+		return maxi(1, int(rect.size.x))
 	if (production or icon_command) and i < _ui.art_buttons.size():
-		var slot: Control = _ui.art_buttons[i].btn
-		_dep_hud_layout._place_left(btn, slot.position.x, slot.position.y, slot.size.x, slot.size.y)
+		var slot: Rect2 = _ui.hud_metrics.command_slot(i) if _ui._topbar_original else _ui.art_buttons[i].btn.get_global_rect()
+		_dep_hud_layout._place_left(btn,slot.position.x,slot.position.y,slot.size.x,slot.size.y)
 		btn.text = ""
 		btn.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		icon_width = int(slot.size.x - 4 * _ui.ui_scale)
+		icon_width = int(slot.size.x - (0 if sp.has("building_slot") else 4 * _ui.ui_scale))
+		if sp.has("building_slot"):
+			btn.add_theme_color_override("icon_disabled_color", Color(0.55, 0.55, 0.55))
+		else:
+			btn.remove_theme_color_override("icon_disabled_color")
 		if icon_command and str(sp.get("badge", "")) != "":
 			if progress_badge == null:
 				progress_badge = _dep_hud_build._mk_label(btn, 9, _ui.c_gold, HORIZONTAL_ALIGNMENT_CENTER)
 				progress_badge.name = "ProductionProgress"
+			progress_badge.remove_theme_stylebox_override("normal")
 			progress_badge.text = str(sp.badge)
 			progress_badge.position = Vector2(0, slot.size.y - 12 * _ui.ui_scale)
 			progress_badge.size = Vector2(slot.size.x, 12 * _ui.ui_scale)
 			if progress_badge.get_theme_font_size("font_size") != maxi(8, int(9 * _ui.ui_scale)):
 				progress_badge.add_theme_font_size_override("font_size", maxi(8, int(9 * _ui.ui_scale)))
 			progress_badge.show()
-		if production:
-			var disabled_color := Color(0.55, 0.55, 0.55) if bool(sp.get("recruitment_portrait", false)) else Color.WHITE
-			if btn.get_theme_color("icon_disabled_color") != disabled_color:
-				btn.add_theme_color_override("icon_disabled_color", disabled_color)
+		if production and str(sp.get("progress_label", "")) != "":
 			if progress_badge == null:
 				progress_badge = _dep_hud_build._mk_label(btn, 9, _ui.c_gold, HORIZONTAL_ALIGNMENT_CENTER)
 				progress_badge.name = "ProductionProgress"
@@ -265,17 +297,20 @@ func _place_cmd_button(btn: Button, sp: Dictionary, i: int) -> int:
 			progress_badge.size = Vector2(slot.size.x, 12 * _ui.ui_scale)
 			if progress_badge.get_theme_font_size("font_size") != maxi(8, int(9 * _ui.ui_scale)):
 				progress_badge.add_theme_font_size_override("font_size", maxi(8, int(9 * _ui.ui_scale)))
-			if not bool(sp.get("recruitment_portrait", false)):
-				progress_badge.show()
+			_ui.command_catalog.capacity_label(progress_badge, int(sp.capacity), _ui.ui_scale)
 		return icon_width
 	var vp := surface.get_viewport_rect().size
 	var s := _ui.ui_scale
-	var x := vp.x - 138 * s
-	_dep_hud_layout._place_left(btn, x + (i % 2) * 67 * s, vp.y - 153.5 * s + (i / 2) * 28 * s, 65 * s, 26 * s)
+	if _ui._topbar_original:
+		var text_slot: Rect2 = _ui.hud_metrics.command_text_slot(i,s)
+		_dep_hud_layout._place_left(btn,text_slot.position.x,text_slot.position.y,text_slot.size.x,text_slot.size.y)
+	else:
+		_dep_hud_layout._place_left(btn,vp.x - 138*s + (i % 2) * 67 * s,vp.y - 153.5*s + (i / 2)*28*s,65*s,26*s)
 	btn.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	return icon_width
 
 func _build_slot_rect(slot: int) -> Rect2:
+	if _ui._topbar_original:return _ui.hud_metrics.command_slot(slot)
 	# Keep all nine hit targets above the pager, including in a short window.
 	var s := _ui.ui_scale
 	var gap := 2.0 * s
@@ -283,8 +318,6 @@ func _build_slot_rect(slot: int) -> Rect2:
 	var width := 132.0 * s
 	var footer_y := _ui.back_button.position.y
 	var top := maxf(0.0, footer_y - 132.0 * s)
-	if _ui._topbar_original and _ui.classic_panel != null:
-		top = maxf(top, _ui.classic_panel.position.y + _ui.classic_panel.size.y + gap)
 	var cell := clampf((footer_y - top - 3.0 * gap) / 3.0, 8.0 * s, (width - 2.0 * gap) / 3.0)
 	var grid := 3.0 * cell + 2.0 * gap
 	var origin := Vector2(vp.x - 138.0 * s + (width - grid) * 0.5, footer_y - gap - grid)
@@ -365,7 +398,6 @@ func _refresh_hotkeys() -> void:
 			pip.visible = false
 
 func _add_tech_specs(specs: Array, bid: int) -> void:
-	var active: bool = bool(_ui.host.queries.commands.tech_research_active())
 	var ids: Array = _ui.host.queries.commands.tech_rows_for_building(bid)
 	for id_v in ids:
 		var idx := int(id_v)
@@ -385,25 +417,18 @@ func _add_tech_specs(specs: Array, bid: int) -> void:
 		elif not affordable:
 			tip += " —— 资源不足"
 		var verb := "出售" if sell else "研究"
-		specs.append({
-			# 标签只放名字（面板两列窄按钮；"研究 大本营一级"会被截断）。动词与成本进悬停提示。
+		var icon: Texture2D = _ui.command_catalog.work_icon(row) if sell else _ui.host.remaster_art.technology_icon(idx, bid)
+		_place_production_spec(specs, RESEARCH_SLOTS[idx], {
 			"text": str(row.get("name", "?")),
-			"icon": _ui.command_catalog.work_icon(row) if sell else null,
-			"icon_command": sell,
+			"tech": idx,
+			"icon": icon,
+			"icon_command": icon != null,
 			"sale": sell,
 			"badge": ("5000" if idx >= 15 else "1000") if sell else "",
 			"enabled": ok,
-			"tip": "%s %s\n费用：%s%s" % [verb, tip, str(_ui.host.queries.commands.tech_cost_text(idx)), "" if ok else "\n（当前不可用）"],
+			"hover": "%s  %s%s" % [str(row.get("name","")), str(_ui.host.queries.commands.tech_cost_text(idx)), "" if ok else "  资源不足"],
+			"tip": "%s %s\n费用 %s%s" % [verb, tip, str(_ui.host.queries.commands.tech_cost_text(idx)), "" if ok else "\n（当前不可用）"],
 			"act": _dep_command_actions._act_research.bind(idx),
-		})
-	# 原版取消入口 16025 → 模式 0x18，按 75% 返还（§11.3 第 4 条）。
-	if active:
-		specs.append({
-			"text": "取消研究",
-			"enabled": true,
-			"tip": "取消「%s」，返还已扣费用的 75%%（整除）。剩余 %d tick。" % [
-				str(_ui.host.queries.status.tech_research_name()), int(_ui.host.queries.status.tech_research_remaining())],
-			"act": _dep_command_actions._act_cancel_research,
 		})
 
 func bind_dependencies(components: Object) -> void:

@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "source": "godot/chibi_remake/simulation/units/unit_schema.gd",
- "fieldCount": 117,
+ "fieldCount": 119,
  "fields": {
   "gate_open": {
    "group": "derived",
@@ -559,6 +559,38 @@
    "lifecycle": "unit_construction",
    "backing_store": "unit.site"
   },
+  "planned_build": {
+   "group": "scalar",
+   "owner": "construction",
+   "current_writers": [
+    "simulation/construction/construction_orders.gd",
+    "simulation/construction/work_state.gd"
+   ],
+   "readers": [
+    "*"
+   ],
+   "persist": true,
+   "derived": false,
+   "derived_by": null,
+   "lifecycle": "unit_construction",
+   "backing_store": "unit.planned_build"
+  },
+  "build_leader": {
+   "group": "scalar",
+   "owner": "construction",
+   "current_writers": [
+    "simulation/construction/construction_orders.gd",
+    "simulation/construction/work_state.gd"
+   ],
+   "readers": [
+    "*"
+   ],
+   "persist": true,
+   "derived": false,
+   "derived_by": null,
+   "lifecycle": "unit_construction",
+   "backing_store": "unit.build_leader"
+  },
   "rest_t": {
    "group": "elapsed",
    "owner": "units",
@@ -867,13 +899,13 @@
    "backing_store": "unit.site_exit_pending"
   },
   "build_cost": {
-   "group": "",
+   "group": "scalar",
    "owner": "economy",
    "current_writers": [],
    "readers": [
     "*"
    ],
-   "persist": false,
+   "persist": true,
    "derived": false,
    "derived_by": null,
    "lifecycle": "unit_economy",
@@ -1204,13 +1236,13 @@
    ]
   },
   "officer": {
-   "group": "",
+   "group": "record",
    "owner": "officers",
    "current_writers": [],
    "readers": [
     "*"
    ],
-   "persist": false,
+   "persist": true,
    "derived": false,
    "derived_by": null,
    "lifecycle": "unit_officers",
@@ -1386,15 +1418,15 @@
    "backing_store": "unit.base_vision"
   },
   "clips": {
-   "group": "",
+   "group": "derived",
    "owner": "units",
    "current_writers": [],
    "readers": [
     "*"
    ],
    "persist": false,
-   "derived": false,
-   "derived_by": null,
+   "derived": true,
+   "derived_by": "units",
    "lifecycle": "unit_lifecycle",
    "backing_store": "unit.clips"
   },

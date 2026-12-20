@@ -39,6 +39,7 @@ func make_duel() -> Node2D:
 	var battle: Node2D = load("res://main.tscn").instantiate()
 	root.add_child(battle); battle.set_process(false); battle.cli_mode = true; battle.ai = null
 	battle.view.event_view.restore_history()
+	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	var caster: Dictionary = battle.selected[0]
 	var enemy := enemy_officer(battle)
 	caster.officer.might = 100; caster.officer.level = 9; caster.officer.tier = 1

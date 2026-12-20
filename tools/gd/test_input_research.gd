@@ -33,7 +33,7 @@ func run() -> void:
 	view.event_view.restore_history()
 	var workers: Array=battle.units.filter(func(u):return u.alive and int(u.owner)==battle.player_owner and int(u.unit)==30)
 	assert(workers.size()>=2)
-	var captain: Dictionary=battle.selected[0]
+	var captain: Dictionary=battle.world.command_groups.control_group_leader(1)
 	battle.selected=[captain];view.update_panel()
 	var catalog = view.command_catalog
 	assert(catalog.commands.size()==18 and catalog.frames.size()==116)

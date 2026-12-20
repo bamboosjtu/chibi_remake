@@ -23,9 +23,6 @@ const GATHER_REACH = preload("res://simulation/definitions/battle_config.gd").GA
 const VISION_SCALE = preload("res://simulation/definitions/battle_config.gd").VISION_SCALE
 const EDGE_DISTANCE = preload("res://simulation/definitions/battle_config.gd").EDGE_DISTANCE
 const DEPOSIT_EDGE_PX = preload("res://simulation/definitions/battle_config.gd").DEPOSIT_EDGE_PX
-const SCRIPTED_OBJECTIVES = preload("res://simulation/definitions/battle_config.gd").SCRIPTED_OBJECTIVES
-const SCRIPTED_EVENT_MISSIONS = preload("res://simulation/definitions/battle_config.gd").SCRIPTED_EVENT_MISSIONS
-const SPECIAL_OBJECTIVE_MISSIONS = preload("res://simulation/definitions/battle_config.gd").SPECIAL_OBJECTIVE_MISSIONS
 var session = preload("res://simulation/session/session_state.gd").new()
 var units: Array = []
 

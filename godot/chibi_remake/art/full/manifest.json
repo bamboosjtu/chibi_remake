@@ -368,11 +368,12 @@
             74.0887908935547
           ],
           "region": [
-            15,
-            83,
-            856,
-            755
-          ]
+            48,
+            12,
+            1243,
+            1096
+          ],
+          "texture": "res://art/full/buildings/012-complete-v2.png"
         },
         {
           "draw": [
@@ -386,7 +387,8 @@
             115,
             855,
             727
-          ]
+          ],
+          "texture": "res://art/full/buildings/012-atlas-v1.png"
         }
       ],
       "name": "步兵所",
@@ -39806,11 +39808,12 @@
             85.0
           ],
           "region": [
-            13,
-            14,
-            913,
-            726
-          ]
+            10,
+            4,
+            1386,
+            1102
+          ],
+          "texture": "res://art/full/buildings/006-complete-v2.png"
         },
         {
           "draw": [
@@ -39824,7 +39827,8 @@
             159,
             907,
             582
-          ]
+          ],
+          "texture": "res://art/full/buildings/006-atlas-v1.png"
         }
       ],
       "name": "骑兵所",
@@ -39956,6 +39960,10 @@
     }
   },
   "backgrounds": {
+    "background-picture-3": {
+      "name": "兵败赤壁",
+      "texture": "res://art/full/backgrounds/picture-3-v1.png"
+    },
     "background-bmp-054": {
       "name": "主菜单书桌",
       "texture": "res://art/full/backgrounds/bmp-054-v1.png"
@@ -40295,7 +40303,7 @@
       "texture": "res://art/full/officers/068-portrait-v2.png"
     },
     "69": {
-      "name": "张颌",
+      "name": "张𫖮",
       "texture": "res://art/full/officers/069-portrait-v2.png"
     },
     "7": {
@@ -40432,7 +40440,55 @@
     }
   },
   "runtimeAssets": {
+    "mission-briefing": {
+      "texture": "res://art/full/ui/mission-briefing-v1.png"
+    },
+    "fire-field": {
+      "texture": "res://art/full/ui/fire-painted-v1.png",
+      "grid": [4, 4]
+    },
+    "formation-41-north": {
+      "texture": "res://art/full/units/041/formation-north-v3.png",
+      "grid": [4, 3]
+    },
+    "formation-43-north": {
+      "texture": "res://art/full/units/043/formation-north-v3.png",
+      "grid": [4, 3]
+    },
+    "infantry-march": {
+      "texture": "res://art/full/units/032-idle-v2.png",
+      "grid": [4, 6]
+    },
+    "infantry-thrust": {
+      "texture": "res://art/full/units/032-thrust-v2.png",
+      "grid": [4, 5]
+    },
+    "civilian-27": {
+      "texture": "res://art/full/units/027/civilian-v2.png",
+      "grid": [4, 6]
+    },
+    "civilian-28": {
+      "texture": "res://art/full/units/028/civilian-v2.png",
+      "grid": [4, 6]
+    },
+    "technology-icons": {
+      "texture": "res://art/full/ui/technology-painted-v1.png",
+      "grid": [3, 5],
+      "techCells": {"0": 0, "1": 1, "2": 2, "3": 6, "4": 7, "5": 8, "6": 9, "7": 10, "8": 11, "9": 12, "10": 13, "11": 14},
+      "alternateHeadquarters": [3, 4, 5]
+    },
+    "fleet-icons": {
+      "texture": "res://art/full/ui/fleet-painted-v1.png",
+      "grid": [5, 2],
+      "unitCells": {"46": 0, "48": 1, "47": 2, "49": 3, "34": 4},
+      "techCells": {"20": 5, "21": 6, "22": 7, "18": 8, "19": 9}
+    },
     "recruitment-portraits": {
+      "texture": "res://art/full/ui/recruitment-painted-v2.png",
+      "grid": [2, 2],
+      "unitCells": {"30": 0, "36": 1, "37": 1, "40": 1, "32": 2, "38": 2, "41": 2, "43": 2, "45": 3, "39": 3, "42": 3, "44": 3}
+    },
+    "recruitment-portraits-v1": {
       "texture": "res://art/full/ui/recruitment-portraits-v1.png",
       "grid": [4, 3],
       "unitCells": {"30": 0, "36": 1, "37": 2, "32": 3, "38": 4, "41": 5, "43": 6, "45": 7, "39": 8, "42": 9, "44": 10}

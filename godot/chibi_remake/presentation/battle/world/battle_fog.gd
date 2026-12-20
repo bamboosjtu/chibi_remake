@@ -15,7 +15,27 @@ func _init(read_visibility: Callable, read_planes: Callable) -> void:
 	centered = false
 	scale = Vector2(22, 11)
 	z_index = 4095
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Sample only the display copy. Targeting, saved exploration and minimap
+	# use the original cell mask. Anchor the CD-style stipple to world pixels.
+	if DisplayServer.get_name() != "headless":
+		var edge_shader := Shader.new()
+		edge_shader.code = """shader_type canvas_item;
+void fragment() {
+    vec2 d = TEXTURE_PIXEL_SIZE * 0.55;
+    float a = texture(TEXTURE, UV).a * 0.40;
+    a += (texture(TEXTURE, UV + vec2(d.x, 0.0)).a +
+          texture(TEXTURE, UV - vec2(d.x, 0.0)).a +
+          texture(TEXTURE, UV + vec2(0.0, d.y)).a +
+          texture(TEXTURE, UV - vec2(0.0, d.y)).a) * 0.15;
+    vec2 tile = floor(UV / TEXTURE_PIXEL_SIZE * vec2(22.0, 11.0));
+    float stipple = mod(tile.x + tile.y, 2.0) - 0.5;
+    float alpha = smoothstep(0.04, 0.96, a);
+    COLOR = vec4(0.0, 0.0, 0.0, alpha + 2.6 * stipple * alpha * (1.0 - alpha));
+}"""
+		var edge_material := ShaderMaterial.new()
+		edge_material.shader = edge_shader
+		material = edge_material
 
 func _process(_delta: float) -> void:
 	var values: Dictionary = _read_visibility.call()

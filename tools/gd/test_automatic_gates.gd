@@ -94,6 +94,14 @@ func _run() -> void:
 		assert(gate.gate_open, "rebuild/load derives open state from current friendly presence")
 		battle.nav.remove_gate(gate)
 		assert(not battle.nav.is_solid(Vector2i(5,16)), "destroyed gate leaves a passage")
+		if battle.view != null:
+			# A final blow can end the battle before the death animation advances.
+			gate.gate_open = false
+			gate.die_t = 0.0
+			battle.view.update_visual(gate)
+			var nodes: Dictionary = battle.view.unit_nodes(gate)
+			assert(not nodes.spr.visible and not nodes.hbar.visible and not nodes.diamond.visible, "destroyed gate must disappear on the first defeat frame")
+			gate.die_t = -1.0
 		print("GATE PASS orientation=", orientation, " friendly walk / enemy closure / friendly priority / HD open frame / rebuild / removal")
 		reports.append({"orientation": orientation, "friendlyWalk": true, "enemyClosure": true, "friendlyPriority": true, "cachedEnemyRouteBlocked": true, "hdFramesMatchCollision": true, "rebuild": true, "removal": true})
 	battle.units = actual_units

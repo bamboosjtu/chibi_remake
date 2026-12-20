@@ -1,11 +1,13 @@
 extends Object
 ## hud layout: presentation component.
 const UIState = preload("res://presentation/battle/view/battle_view_state.gd")
+const Typography = preload("res://presentation/battle/hud/hud_typography.gd")
 var _ui: UIState
 var surface: Node2D
 var _dep_camera_controller: Object
 var _dep_command_art: Object
 var _dep_legacy_layout: Object
+var _output_scale := Vector2.ONE
 func _init(data: UIState, node: Node2D) -> void:
 	_ui = data
 	surface = node
@@ -43,14 +45,14 @@ func _pin_bottom_right(c: Control, dist_right: float, w: float, h: float) -> voi
 func _apply_metrics() -> void:
 	var vp: Vector2 = surface.get_viewport_rect().size
 	_ui._vp_cache = vp
-	# 原版是 640x480；用「视口高 / 480」做等比刻度，HUD 各元素即按原版像素等比放大。
-	var s: float = clampf(minf(vp.y / 480.0, vp.x / 640.0), 0.5, 3.0)
+	_output_scale = surface.get_viewport().get_final_transform().get_scale()
+	var s := preload("res://presentation/battle/hud/hud_metrics.gd").interface_scale(vp)
 	_ui.ui_scale = s
 	if _ui.cam != null: _dep_camera_controller.set_zoom()
-	_dep_command_art._layout_cmd_art()
 	if _ui._topbar_original:
 		_dep_legacy_layout._apply_metrics_original(vp, s)
 		return
+	_dep_command_art._layout_cmd_art()
 	var bar_h := 40.0 * s
 	_layout_fallback_header(vp, s, bar_h)
 	var panel_right := _layout_fallback_panel(vp, s, bar_h)
@@ -202,30 +204,50 @@ func _layout_status_labels(vp: Vector2, s: float) -> void:
 	var footer_height := maxf(1.0, vp.y - footer_top)
 	var x := 28.0 * s
 	var width := maxf(100.0, vp.x - 180.0 * s)
-	if _ui.info.get_theme_font_size("font_size") != maxi(9, int(12.0 * s)):
-		_ui.info.add_theme_font_size_override("font_size", maxi(9, int(12.0 * s)))
-	if _ui.status_sub.get_theme_font_size("font_size") != maxi(8, int(9.0 * s)):
-		_ui.status_sub.add_theme_font_size_override("font_size", maxi(8, int(9.0 * s)))
+	var info_font := maxi(8, int((8.0 if _ui.host.show_debug else 14.0) * s))
+	var debug_font := maxi(7, int(7.0 * s))
+	if _ui._topbar_original and not _ui.host.show_debug:
+		var pad:=roundi(4.0*s)
+		var band:=Rect2(roundf(x)-pad,roundf(footer_top+s),floorf(width+2*pad),floorf(footer_height-7.0*s))
+		Typography.footer_caption(_ui.info,band,info_font,pad)
+		Typography.footer_caption(_ui.art_tip,band,maxi(9,int(12*s)),pad)
+		return
+	Typography.clear_caption(_ui.info)
+	if _ui.art_tip!=null and _ui.art_tip.has_meta("footer_layout"):
+		Typography.clear_caption(_ui.art_tip)
+		_ui.art_tip.clip_text=false
+		_ui.art_tip.reset_size()
+	if _ui.info.get_theme_font_size("font_size") != info_font:
+		_ui.info.add_theme_font_size_override("font_size", info_font)
+	if _ui.status_sub.get_theme_font_size("font_size") != debug_font:
+		_ui.status_sub.add_theme_font_size_override("font_size", debug_font)
+	# Preserve the carved frame while keeping thin gold strokes legible on it.
+	for label in [_ui.info, _ui.status_sub, _ui.art_tip]:
+		if label == null: continue
+		if _ui._topbar_original and label!=_ui.status_sub and not label.has_theme_font_override("font"):
+			label.add_theme_font_override("font",Typography.text())
+			label.add_theme_color_override("font_color",Color("fff1c7"))
+		var edge := maxi(1,roundi(1.45*s))
+		if label.get_theme_constant("outline_size") != edge or not label.has_theme_color_override("font_outline_color"):
+			label.add_theme_color_override("font_outline_color",Color("1c0f06"))
+			label.add_theme_constant_override("outline_size",edge)
 	var info_min_height := maxf(1.0, _ui.info.get_combined_minimum_size().y)
-	var info_height := minf(maxf(15.0 * s, info_min_height), footer_height)
+	var info_height := minf(maxf(11.0 * s, info_min_height), footer_height)
 	var info_y: float = footer_top + (footer_height - info_height) * 0.5
 	if _ui.host.show_debug:
 		var debug_min_height := maxf(1.0, _ui.status_sub.get_combined_minimum_size().y)
-		var debug_height := minf(maxf(13.0 * s, debug_min_height), maxf(1.0, footer_height - info_height))
+		var debug_height := minf(debug_min_height, maxf(1.0, footer_height - info_height))
 		var spare := maxf(0.0, footer_height - info_height - debug_height)
 		var pad := minf(2.0 * s, spare * 0.25)
 		var gap := minf(1.0 * s, maxf(0.0, spare - 2.0 * pad))
 		_ui.status_sub.position = Vector2(x, footer_top + pad)
 		_ui.status_sub.size = Vector2(width, debug_height)
 		info_y = footer_top + pad + debug_height + gap
-	else:
-		if _ui.status_sub.get_theme_font_size("font_size") != maxi(8, int(9.0 * s)):
-			_ui.status_sub.add_theme_font_size_override("font_size", maxi(8, int(9.0 * s)))
 	_ui.info.position = Vector2(x, info_y)
 	_ui.info.size = Vector2(width, info_height)
 
 func _refresh_metrics() -> void:
-	if _ui._vp_cache != surface.get_viewport_rect().size:
+	if _ui._vp_cache != surface.get_viewport_rect().size or _output_scale != surface.get_viewport().get_final_transform().get_scale():
 		_apply_metrics()
 
 func _draw_ornament() -> void:

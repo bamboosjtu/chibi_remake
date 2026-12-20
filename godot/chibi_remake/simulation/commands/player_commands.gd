@@ -132,7 +132,7 @@ func _apply_order(command: Dictionary, battle: State, actors: Array, target: Dic
 			if command.source != "player": return _dep_construction_orders.ai_place_building(owner, parameter, actors[0])
 			for option in battle.build_types:
 				if int(option.unit) == parameter:
-					if not _dep_construction_orders._build_site_at(pos, option, actors): return false
+					if not _dep_construction_orders.order_foundation(pos, option, actors): return false
 					if battle.cmd_pending == "build" and int(battle.cmd_pending_data.get("unit", -1)) == parameter:
 						_dep_world_orders._clear_pending()
 					return true

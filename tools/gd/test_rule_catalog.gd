@@ -32,6 +32,7 @@ func run() -> void:
 	root.add_child(battle); battle.set_process(false)
 	assert(is_same(battle.command_rules.model, Catalog.get_catalog("command_variants.json").three_layer_model))
 	assert(is_same(battle.rules.missions, Catalog.get_catalog("scenario_rules.json").missions))
+	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	var actor: Dictionary = battle.selected[0]
 	Stratagem.set_status(actor, 2); Stratagem.set_status(actor, 4)
 	assert(actor.haste_t == tuning.statusTicks and actor.farsight_t == tuning.statusTicks)
@@ -81,7 +82,10 @@ func _contracts() -> void:
 	var opening = preload("res://app/battle/startup/opening_officers.gd")
 	var first: Array = opening.pool([]); var second: Array = opening.pool([])
 	first[0][0].level = 9
-	assert(second[0][0].level == 5 and Catalog.get_catalog("officers.json").blocks[0].officers[0].level == 0)
+	assert(second[0][0].level == 0 and Catalog.get_catalog("officers.json").blocks[0].officers[0].level == 0)
+	var listed: Array = opening.pool([{"roster":[1, 2, 3, 34], "ranks":[0, 1, 8, 0]}])
+	assert(listed[0][0].level == 5 and listed[0][1].level == 0 and listed[0][2].level == 7)
+	assert(listed[0][17].level == 0 and listed[1][0].level == 0)
 	var rules = preload("res://simulation/definitions/unit_rules.gd")
 	var buildings = preload("res://simulation/definitions/building_rules.gd")
 	var map_a := {"units":{}}; var map_b := {"units":{}}

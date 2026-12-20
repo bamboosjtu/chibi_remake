@@ -12,8 +12,6 @@ const PRODUCE_BY_BUILDING = Config.PRODUCE_BY_BUILDING
 const GATHER_REACH = Config.GATHER_REACH
 const EDGE_DISTANCE = Config.EDGE_DISTANCE
 const DEPOSIT_EDGE_PX = Config.DEPOSIT_EDGE_PX
-const SCRIPTED_OBJECTIVES = Config.SCRIPTED_OBJECTIVES
-const SPECIAL_OBJECTIVE_MISSIONS = Config.SPECIAL_OBJECTIVE_MISSIONS
 const BootstrapService = preload("res://app/battle/startup/bootstrap.gd")
 var bootstrap: BootstrapService
 const CheatControllerService = preload("res://app/battle/runtime/cheat_controller.gd")

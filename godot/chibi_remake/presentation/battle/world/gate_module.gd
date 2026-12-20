@@ -14,6 +14,9 @@ const PASSAGE_HEIGHT := 47.0
 const PIER_WIDTH := 7.0
 const WALL_DEPTH := 34.0
 const LINTEL := 4.0
+# Visible masonry spans the 55 px face and two rows of 22 px cap tiles.
+# Occlusion must include the back edge of the cap, beyond the inner lintel.
+const WALL_PROFILE_HEIGHT := 55.0 + 2.0 * 22.0
 static var material_texture: Texture2D
 var panel: Polygon2D
 var aperture := PackedVector2Array()
@@ -61,11 +64,17 @@ func _init(unit_id: int, _old_texture: Texture2D, _tint: Material, foundation :=
 	var head_depth := depth.normalized()*5
 	_surface(frame,PackedVector2Array([outer_left,outer_right,outer_right+head_depth,outer_left+head_depth]),2,Color(0.88,0.88,0.89))
 	var returns := Node2D.new()
+	# The far wall is behind any unit traversing the tunnel. Derive its
+	# depth from the rear sill, independent of the MED object anchor.
+	var rear_depth := floori(minf(p.y,p.y+edge.y)+PASSAGE_HEIGHT+depth.y-88.0)
+	returns.z_index=rear_depth
 	add_child(returns)
 	_surface(returns,PackedVector2Array([p,p+depth,p+down+depth,p+down]),3,Color(0.62,0.62,0.64))
 	_surface(returns,PackedVector2Array([p+edge,p+edge+depth,p+edge+down+depth,p+edge+down]),3,Color(0.76,0.76,0.78))
 	_surface(returns,PackedVector2Array([p,p+edge,p+edge+depth,p+depth]),3,Color(0.42,0.42,0.44))
 	recess = Node2D.new()
+	recess.z_as_relative=false
+	recess.z_index=-8
 	add_child(recess)
 	var shadow := Polygon2D.new()
 	shadow.polygon = PackedVector2Array([p+down,p+edge+down,p+edge+down+depth,p+down+depth])
@@ -74,6 +83,7 @@ func _init(unit_id: int, _old_texture: Texture2D, _tint: Material, foundation :=
 	# Both leaves are set back into the wall; their bottom is on the road plane.
 	var door_recess := depth*0.12
 	panel = _surface(self,PackedVector2Array([p+door_recess,p+edge+door_recess,p+edge+down+door_recess,p+down+door_recess]),1,Color.WHITE)
+	panel.z_index=roundi(minf(p.y,p.y+edge.y)+PASSAGE_HEIGHT-88.0)
 	var door_material := ShaderMaterial.new()
 	door_material.shader = preload("res://art/full/gate_wood.gdshader")
 	panel.material = door_material
@@ -85,9 +95,17 @@ func _init(unit_id: int, _old_texture: Texture2D, _tint: Material, foundation :=
 	panel.add_child(seam)
 	var front := Node2D.new()
 	add_child(front)
+	# The lintel overlaps both piers. Each jamb, however, sorts against its
+	# own sill. A common depth clips units exiting on the uphill side.
+	var face_depth := ceili(maxf(outer_left.y,outer_right.y)+LINTEL+PASSAGE_HEIGHT-88.0)+1
+	front.z_index=face_depth
+	frame.z_index=face_depth
 	var bottom := PASSAGE_HEIGHT+LINTEL
-	_masonry(front,outer_left,along*PIER_WIDTH,Vector2(0,bottom),Color(0.82,0.82,0.83))
-	_masonry(front,crown+edge,along*PIER_WIDTH,Vector2(0,bottom),Color(0.82,0.82,0.83))
+	for start:Vector2 in [outer_left,crown+edge]:
+		var pier:=Node2D.new()
+		add_child(pier)
+		pier.z_index=ceili(maxf(start.y,start.y+along.y*PIER_WIDTH)+bottom-88.0)+1
+		_masonry(pier,start,along*PIER_WIDTH,Vector2(0,bottom),Color(0.92,0.92,0.94))
 	_masonry(front,crown,edge,Vector2(0,LINTEL),Color(0.84,0.84,0.85))
 
 	_surface(front,PackedVector2Array([outer_left-Vector2(0,1.5),outer_right-Vector2(0,1.5),outer_right+Vector2(0,1),outer_left+Vector2(0,1)]),2,Color(0.78,0.78,0.79))

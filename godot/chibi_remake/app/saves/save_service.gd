@@ -199,6 +199,10 @@ func save_extra() -> Dictionary:
 		"ai": host.world.ai.snapshot() if host.world.ai != null else {},
 	}}
 	if battle.auto_control: extra.simulation["autoControl"] = true
+	var sites: Dictionary = host.world.technology.research_sites.snapshot()
+	if not sites.is_empty(): extra.simulation["researchSites"]=sites
+	var changes: Dictionary = host.world.officer_pool.entry_changes()
+	if not changes.is_empty(): extra.simulation["entryOfficers"] = changes
 	return extra
 
 ## Supplementary full-state digest; historical simulation baselines stay intact.

@@ -41,6 +41,15 @@ function tokenize(text) {
   return text.split(/\s+/).filter(Boolean).map((t) => t.replace(/,+$/, ''));
 }
 
+// HZK reserves seven box-drawing positions for officer names. Preserve the
+// source strings in parseDataExp and normalize only the display export.
+// HZK/COMPLEX.EXP shows 合+阝 in ┯ and 岂+页 in ┰. These are different
+// officers, also distinguishable by their deployments in C7 and C3.
+const HZK_OFFICER_GLYPHS = { '┭':'畯', '┲':'惇', '┰':'𫖮', '┱':'玠', '┯':'郃', '┮':'彧', '┳':'珪' };
+export function officerDisplayName(raw) {
+  return raw.replace(/[┭┲┰┱┯┮┳]/gu, code => HZK_OFFICER_GLYPHS[code]).replace(/^夏候/u, '夏侯');
+}
+
 export function parseDataExp(file) {
   const text = readExpText(file);
   const t = tokenize(text);

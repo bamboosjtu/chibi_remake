@@ -27,8 +27,8 @@ func snapshot() -> Dictionary:
 func run() -> void:
  open_battle()
  for source in b.units:
-  if int(source.unit)==22:assert(source.stock==50000)
-  if int(source.unit) in [24,25]:assert(source.stock==500)
+  if int(source.unit)==22:assert(source.stock==source.tail_value and int(source.stock) in [15000,30000])
+  if int(source.unit) in [24,25]:assert(source.stock==source.tail_value and source.stock_max==source.stock)
  var initial: Dictionary = b.world.economy.player_resources()
  for i in range(120): b.world.battle_simulation._sim_step(b.SIM_DT)
  assert(b.world.economy.player_resources() == initial, "no player passive income")
@@ -86,6 +86,8 @@ func run() -> void:
  b.food=b.world.harvest_orders._food_capacity(b.player_owner)
  assert(not b.world.harvest_orders._deposit_carry(w) and w.carry==200)
  b.food-=200
+ assert(not b.world.harvest_orders._deposit_carry(w) and w.carry==200)
+ b.food-=1
  assert(b.world.harvest_orders._deposit_carry(w) and w.carry==0)
  grain.die_t=0
  assert(not b.world.harvest_orders._deposits_for(w,"food").any(func(depot): return depot == grain), "destroyed depot rejected immediately")
@@ -94,7 +96,7 @@ func run() -> void:
  w.carry=200; w.carry_kind="food";b.food=0
  assert(b.world.harvest_orders._food_capacity(b.player_owner)==0 and not b.world.harvest_orders._deposit_carry(w) and w.carry==200)
  # 民居三次装载严格为200+200+100，最后一次立即进入消失流程。
- var house:Dictionary=b.units.filter(func(u):return int(u.unit) in [24,25])[0]
+ var house:Dictionary=b.units.filter(func(u):return int(u.unit)==24 and u.stock==500)[0]
  var money_before:float=b.gold
  var gold_depot:Dictionary=b.units.filter(func(u):return int(u.owner)==b.player_owner and int(u.unit) in [0,1])[0]
  gold_depot.die_t=-1
@@ -121,7 +123,20 @@ func run() -> void:
  for map_id in ["chibil1","chibic1"]:
   open_battle(map_id)
   var variant := 0 if map_id=="chibil1" else 1
-  assert(b.build_types.map(func(option): return int(option.menu_slot)).slice(0, 9) == range(9))
+  var houses:Array=b.units.filter(func(u):return int(u.unit) in [24,25])
+  if variant==1: assert(houses.map(func(u):return int(u.stock))==[500,1000,800,600])
+  else:
+   var empty:Dictionary=houses.filter(func(u):return u.A==23 and u.B==182)[0]
+   b.world.construction_orders._process_sites(b.SIM_DT)
+   assert(empty.alive and empty.build_frame==0,"an initially empty house stays intact")
+   assert(empty.stock==0 and b.world.harvest_orders.player_resource_at(Vector2(empty.ax,empty.ay-empty.h*0.5)).is_empty())
+   assert(houses.filter(func(u):return u.A==20 and u.B==186)[0].stock==700)
+  assert(b.selected.is_empty() and b.world.command_groups.control_group_size(1)==5)
+  var slots := {}
+  for option in b.build_types: slots[int(option.menu_slot)]=int(option.unit)
+  assert(slots[6]==18+variant and slots[7]==14+variant and slots[11]==6+variant and slots[12]==26 and not slots.has(8))
+  for price in [[10,200,100,100],[4,500,300,200],[2,600,400,400],[6,700,400,300]]:
+   assert(b.world.ai_economy.ai_unit_cost(price[0]+variant)=={"gold":float(price[1]),"wood":float(price[2]),"food":0.0,"stone":float(price[3])})
   var confirmed:Dictionary={30:[400,50,50,0],32:[600,0,100,100],36:[800,100,200,100],45:[500,100,100,50],38:[1200,0,200,200],37:[1600,200,400,200],39:[1000,200,200,100]}
   for uid in confirmed:
    var c:Array=confirmed[uid]
@@ -133,14 +148,16 @@ func run() -> void:
   assert(b.world.construction_orders.building_block_reason(12+variant)=="")
   var lumber := depot(4+variant)
   assert(b.world.construction_orders.building_block_reason(14+variant)=="" and b.world.construction_orders.building_block_reason(18+variant)=="")
+  assert(b.world.construction_orders.building_block_reason(6+variant)!="", "L1: granary and lumber alone do not unlock cavalry")
   var armory := depot(2+variant)
   assert(b.world.construction_orders.building_block_reason(6+variant)=="")
-  armory.die_t=0
-  assert(b.world.construction_orders.building_block_reason(6+variant)=="","cavalry needs granary AND lumber, not armory")
   lumber.die_t=0
-  assert(b.world.construction_orders.building_block_reason(6+variant)!="")
+  assert(b.world.construction_orders.building_block_reason(6+variant)=="","C1: armory and granary suffice")
+  granary.die_t=0
+  assert(b.world.construction_orders.building_block_reason(6+variant)!="","C1: armory alone is insufficient")
+  granary.die_t=-1
   lumber.die_t=-1
-  for kind in [8+variant,20]: assert(b.world.construction_orders.building_block_reason(kind)=="")
+  for kind in [8+variant,16,20]: assert(b.world.construction_orders.building_block_reason(kind)!="")
   assert(b.world.construction_orders.building_block_reason(21)!="")
   for kind in [6,12,14]:
    b.player_tech.level=0
@@ -216,7 +233,28 @@ func upgrade_rules() -> void:
  var armory:=depot(2)
  var tower:=depot(18)
  b.scenario_sides[0].init[1]=2
- assert(b.world.technology._player_unit_count()==0 and b.world.technology.tech_block_reason(0)!="","workers and independent commander do not unlock HQ")
+ assert(b.world.technology._player_unit_count()==0 and b.world.technology.tech_block_reason(0)=="","G2, mill and armory unlock HQ without combat units")
+ assert(b.world.technology.tech_rows_for_building(0)==[0])
+ armory.site=true
+ assert(b.world.technology.tech_rows_for_building(0).is_empty(),"unfinished armory cannot unlock HQ")
+ armory.site=false
+ assert(b.world.technology.tech_rows_for_building(2).is_empty() and b.world.technology.tech_rows_for_building(4).is_empty())
+ var barracks:=depot(12)
+ assert(b.world.technology.tech_rows_for_building(2)==[6,9] and b.world.technology.tech_rows_for_building(4).is_empty())
+ var archery:=depot(14)
+ assert(b.world.technology.tech_rows_for_building(4)==[3] and b.world.technology.tech_rows_for_building(14).is_empty())
+ b.player_tech.bow=1
+ archery.die_t=0
+ assert(b.world.technology.tech_rows_for_building(4).is_empty(),"G2 blocks second archery upgrade")
+ b.scenario_sides[0].init[1]=3
+ assert(b.world.technology.tech_rows_for_building(4)==[4],"only first archery upgrade needs archery range")
+ b.player_tech.weapon=1
+ assert(b.world.technology.tech_rows_for_building(2)==[7,9])
+ barracks.die_t=0
+ assert(b.world.technology.tech_rows_for_building(2).is_empty(),"each weapon and armor grade needs barracks")
+ archery.die_t=-1;barracks.die_t=-1
+ b.player_tech.bow=0;b.player_tech.weapon=0;b.scenario_sides[0].init[1]=2
+ assert(b.world.technology.tech_rows_for_building(8).is_empty())
  assert(b.world.entity_factory._spawn_unit(47,b.player_owner,800,2200,true))
  assert(b.world.technology._player_unit_count()==0,"unarmed transport does not count as combat unit")
  for i in range(2):assert(b.world.entity_factory._spawn_unit(32,b.player_owner,400+i*44,2200,true))
@@ -231,6 +269,7 @@ func upgrade_rules() -> void:
  var worker_base:float=w.maxhp
  var tower_base:float=tower.maxhp
  var hq_base:float=hq.maxhp
+ var hq_initial:float=hq.hp
  w.hp-=20
  b.selected=[hq]
  assert(b.world.technology._start_tech(0))
@@ -243,18 +282,32 @@ func upgrade_rules() -> void:
  hq=b.units.filter(func(u):return u.uid==hq.uid)[0]
  b.world.technology._process_tech(b.SIM_DT)
  assert(b.player_tech.level==1 and w.maxhp==worker_base and w.hp==worker_base-20)
- assert(hq.maxhp==hq_base+400 and tower.maxhp==tower_base)
+ assert(hq.maxhp==hq_base+400 and hq.hp==hq_initial+400 and tower.maxhp==tower_base)
+ assert(b.world.technology.tech_rows_for_building(8)==[18])
+ b.player_tech.catapult=1
+ assert(b.world.technology.tech_rows_for_building(8).is_empty())
  assert(b.world.entity_factory._spawn_unit(38,b.player_owner,600,2200,true))
- assert(b.units.back().maxhp==b.units.back().base_maxhp and b.units.back().hp==b.units.back().base_maxhp+400,"200-man type plus400 current HP")
+ assert(b.units.back().maxhp==200 and b.units.back().hp==200,"200-man type keeps its original strength")
  assert(b.world.entity_factory._spawn_unit(18,b.player_owner,700,2200,true))
  assert(b.units.back().maxhp==tower_base,"new towers exempt")
  assert(b.world.technology.tech_rows_for_building(0).is_empty() and b.world.technology.tech_block_reason(1)!="")
  b.scenario_sides[0].init[1]=3
+ assert(b.world.technology.tech_block_reason(1)!="")
+ var stable:=depot(7)
+ assert(b.world.technology.tech_block_reason(1)!="")
+ var workshop:=depot(9)
+ assert(b.world.technology.tech_rows_for_building(0)==[1])
+ stable.die_t=0
+ assert(b.world.technology.tech_rows_for_building(0).is_empty())
+ stable.die_t=-1
  assert(b.world.technology.tech_block_reason(1)=="")
  b.selected=[hq]
  assert(b.world.technology._start_tech(1))
  for tick in range(200):b.world.technology._process_tech(b.SIM_DT)
  assert(w.maxhp==worker_base and tower.maxhp==tower_base)
+ assert(hq.hp==hq_initial+800 and hq.maxhp==hq_base+400)
+ assert(workshop.hp==workshop.base_maxhp+800 and workshop.maxhp==workshop.base_maxhp+400)
+ assert(b.world.technology.tech_rows_for_building(8)==[19])
  b.scenario_sides[0].init[1]=4
  assert(b.world.technology.tech_block_reason(2)!="")
  assert(b.world.entity_factory._spawn_unit(32,b.player_owner,800,2200,true))
@@ -262,16 +315,25 @@ func upgrade_rules() -> void:
  assert(b.world.technology.tech_block_reason(2)=="" and b.world.technology._start_tech(2))
  for tick in range(200):b.world.technology._process_tech(b.SIM_DT)
  assert(w.maxhp==worker_base and tower.maxhp==tower_base and b.player_tech.level==3 and b.world.technology.tech_rows_for_building(0).is_empty())
+ assert(hq.hp==hq_initial+1200 and hq.maxhp==hq_base+400)
+ b.world.technology._apply_tech_effects(2)
+ assert(hq.hp==hq_initial+1200 and hq.maxhp==hq_base+400,"repeat completion cannot heal twice")
  var upgraded:=snapshot()
  assert(b.saver.apply_snapshot(upgraded))
  assert(b.player_tech.level==3 and b.player_tech.bow==2 and b.player_tech.weapon==2,"named tech keys survive load")
- assert(b.world.entity_factory._spawn_unit(38,b.player_owner,900,2200,true) and b.units.back().maxhp==b.units.back().base_maxhp and b.units.back().hp==b.units.back().base_maxhp+1200)
- print("ECONOMY HQ PASS 34 chapter gates / combat-only counts / costs / 200 ticks / 75% / three upgrades / existing+new HP / tower exemption")
+ hq=b.units.filter(func(u):return u.uid==hq.uid)[0]
+ assert(hq.hp==hq_initial+1200 and hq.maxhp==hq_base+400,"restore does not replay HQ grants or clamp current HP")
+ assert(b.world.entity_factory._spawn_unit(38,b.player_owner,900,2200,true) and b.units.back().maxhp==200 and b.units.back().hp==200)
+ var fresh:=depot(12)
+ assert(fresh.hp==fresh.base_maxhp+400 and fresh.hp==fresh.maxhp)
+ var site:=depot(4,-1,true)
+ assert(site.hp==0 and site.maxhp==site.base_maxhp+400)
+ print("ECONOMY HQ PASS 34 chapter gates / building prerequisites / costs / 200 ticks / 75% / existing+new HP / tower exemption")
  b.free()
 
 func limits() -> void:
  open_battle()
- var leader:Dictionary=b.selected[0]
+ var leader:Dictionary=b.world.command_groups.control_group_leader(1)
  var workers:Array=b.units.filter(func(u):return int(u.unit)==30 and int(u.owner)==b.player_owner)
  for i in range(19):
   var extra:Dictionary=leader.duplicate(true)

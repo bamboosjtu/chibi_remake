@@ -77,6 +77,7 @@ func capture_battlefield() -> void:
 		if child.get_script()!=null and child.get_script().resource_path.ends_with("terrain_stream.gd"):
 			while not (child._pending.is_empty() and not child._wanted.is_empty() and child._wanted.keys().all(func(k):return child.active.has(k))):
 				await create_timer(0.01,true).timeout
+	b.selected = [b.world.command_groups.control_group_leader(1)]
 	var leader:Dictionary=b.selected[0]
 	var origin:=Vector2(float(leader.ax),float(leader.ay))
 	b.world.world_orders._move_selected_to(origin+Vector2(280,-120))

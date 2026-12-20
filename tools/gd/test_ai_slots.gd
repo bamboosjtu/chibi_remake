@@ -147,7 +147,10 @@ func run() -> void:
 	b.set_process(false);b.cli_mode=true;owner=int(b.world.ai_economy.ai_owners()[0]);funds()
 	assert(b.world.production.train_types_for(20,owner).map(func(x):return int(x.unit))==[46])
 	spawn(0);b.world.technology._tech_for(owner).level=1;b.nav.rebuild_buildings(b.units)
-	assert(b.world.production.train_types_for(20,owner).slice(0,2).map(func(x):return int(x.unit))==[46,47])
+	assert(b.world.production.train_types_for(20,owner).map(func(x):return int(x.unit))==[46])
+	b.player_tech.level=1
+	assert(b.world.production.train_types_for(20,owner).map(func(x):return int(x.unit))==[46,47])
+	assert(b.world.production.train_types_for(20).map(func(x):return int(x.unit))==[46,48])
 	# 水军调度阈值暂未确认，但用户允许AI已有船坞接受正常付费生产。
 	var dock:=spawn(20)
 	var second_dock:=spawn(20)

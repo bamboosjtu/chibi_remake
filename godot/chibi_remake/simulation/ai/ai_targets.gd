@@ -8,14 +8,38 @@ static func available(unit: Dictionary, player: int) -> bool:
 
 static func ordinary(unit: Dictionary) -> bool:
 	var kind := int(unit.get("unit",-1))
-	# Production buildings, resource objects, fortifications and flags are not
-	# ordinary assault targets. Headquarters have their own original class (6).
-	return kind in Config.HQ_TYPES or (kind >= 27 and not bool(unit.get("decor",false)))
+	return kind >= 0 and kind not in [22,24,25,Config.FLAG_TYPE] and not unit.get("decor",false)
 
 static func ordinary_attacker(unit: Dictionary) -> bool:
 	return (unit.get("officer",{}) as Dictionary).is_empty() and int(unit.get("unit",-1)) in [32,34,36,37,38,39,40,41,42,43,44,45,46,48,49]
 
-static func select(units: Array, attacker: Dictionary, player: int, mission: int, columns: int) -> Dictionary:
+## 00464CA9 and 004651E9 use the same two passes for modes 0 and 4.
+## Living buildings are eligible. A flag waits for the second pass.
+static func field_target(units: Array, player: int) -> Dictionary:
+	var flag: Dictionary = {}
+	for candidate in units:
+		if not available(candidate,player): continue
+		if ordinary(candidate): return candidate
+		if int(candidate.unit) == Config.FLAG_TYPE and flag.is_empty(): flag = candidate
+	return flag
+
+static func officer(units: Array, player: int, native_id: int) -> Dictionary:
+	for target in units:
+		if available(target, player) and int(target.get("officer",{}).get("index",-1))+1 == native_id:
+			return target
+	return {}
+
+## 0046A850 reads the commander's DATA.EXP number at offset 0x150.
+static func wulin_target(units: Array, player: int, rows: int) -> Dictionary:
+	var reserve: Dictionary = {}
+	for target in units:
+		if not available(target,player) or int(target.unit) not in [31,33,35]: continue
+		var id := int(target.get("officer",{}).get("index",-1))+1
+		if id in [36,35,38]: return target
+		if id > 0 and reserve.is_empty() and int(target.get("A",rows)) < rows / 2: reserve = target
+	return reserve
+
+static func select(units: Array, attacker: Dictionary, player: int, mission: int, rows: int) -> Dictionary:
 	var hero := not (attacker.get("officer",{}) as Dictionary).is_empty()
 	if hero:
 		# FUN_00464B40：先找 class 6 的船坞（type 20），再找 class 7 的运输船（type 47）。
@@ -26,12 +50,5 @@ static func select(units: Array, attacker: Dictionary, player: int, mission: int
 			if available(target,player) and int(target.unit) == 47: return target
 		return {}
 	if mission == 14:
-		for target in units:
-			if available(target,player) and int(target.unit) in [0x23,0x24,0x26]: return target
-		for target in units:
-			if available(target,player) and not bool(target.get("is_building",false)) and float(target.get("B",0)) < columns * 0.5 and (ordinary_attacker(target) or not (target.get("officer",{}) as Dictionary).is_empty()):
-				return target
-		return {}
-	for target in units:
-		if available(target,player) and ordinary(target): return target
-	return {}
+		return wulin_target(units,player,rows)
+	return field_target(units, player)

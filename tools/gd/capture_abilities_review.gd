@@ -57,6 +57,7 @@ func run() -> void:
 	await process_frame
 	await RenderingServer.frame_post_draw
 	assert(FileAccess.file_exists("user://chibi_shot.png"),"F11 must invoke the screenshot path")
+	b.selected = [b.world.command_groups.control_group_leader(1)]
 	var leader: Dictionary=b.selected[0]
 	leader.officer.level=9; leader.mou=1000; leader.team_kind="combat"
 	b.view.command_actions._act_hot_menu()

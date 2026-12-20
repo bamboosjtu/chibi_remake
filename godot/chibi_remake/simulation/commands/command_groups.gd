@@ -96,6 +96,7 @@ func _cancel_unit_command(u: Dictionary) -> void:
 	u.erase("blocked_cursor")
 	UnitMotion.set_route_failures(u, 0)
 	_construction.leave(u)
+	WorkState.clear_plan(u)
 	WorkState.set_site_follow_uid(u, -1)
 	preload("res://simulation/movement/action_clock.gd").reset(u)
 	u["state"] = "idle"
@@ -184,7 +185,7 @@ func _cmd_begin(kind: String, data: Dictionary = {}) -> void:
 		"attack": _effects.feedback("攻击：点击敌方单位")
 		"transport": _effects.feedback("运输：点击资源点（铁矿／民居／树林／粮堆）")
 		"repair": _effects.feedback("修理：点击我方单位或建筑")
-		"build": _effects.feedback("建造：点击空地放下工地（%s）" % str(data.get("name", "?")))
+		"build": _effects.feedback("建造：选择空地，队伍抵达后开工（%s）" % str(data.get("name", "?")))
 		"board": _effects.feedback("上船：点击我方运输船（陆军靠近后自动装载）")
 		"join": _effects.feedback("加入：点击我方带将队伍，工人靠近后编入（每队最多15名成员）")
 		_: _effects.feedback("选择目标")

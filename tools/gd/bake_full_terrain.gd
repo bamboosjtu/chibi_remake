@@ -30,6 +30,7 @@ func _run() -> void:
 	var contract := _json(SOURCE + "mapping.json")
 	var scale := int(index.scale)
 	var tiles := {}
+	var flats := {}
 	var coverage := {}
 	for asset in catalog.assets:
 		if str(asset.category) != "terrain":
@@ -74,13 +75,24 @@ func _run() -> void:
 							else:
 								color.a = 1.0
 								tile.set_pixel(x, y, color)
-				tiles["%d/%d/%d" % [int(asset.sourceId), column, row]] = tile
+				var key := "%d/%d/%d" % [int(asset.sourceId), column, row]
+				tiles[key] = tile
+				# The two solid cells of each land set are C3 and D0. All other
+				# cells carry a transition, bank or structure with fixed orientation.
+				if int(asset.sourceId) <= 2:
+					if (column == 12 and row == 3) or (column == 13 and row == 0):
+						flats[key] = _surface_variants(tile, scale, 37 * int(asset.sourceId) + column)
+					else:
+						_extend_land_edge(tile)
 		coverage[str(int(asset.sourceId))] = {"sourcePixels": covered, "unfilledPixels": holes, "fractionFilled": 1.0 - float(holes) / maxi(1, covered)}
 		if int(asset.sourceId) < 6 and float(holes) / maxi(1, covered) > 0.001:
 			printerr("Terrain coverage failed: ", asset.assetId, " ", coverage[str(int(asset.sourceId))])
 			quit(1)
 			return
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(OUTPUT))
+	_bake_maps(index,catalog,scale,tiles,flats,coverage)
+
+func _bake_maps(index: Dictionary,catalog: Dictionary,scale: int,tiles: Dictionary,flats: Dictionary,coverage: Dictionary) -> void:
 	var result := {"schemaVersion": 1, "maps": {}, "source": "unchanged MED layer contracts; individually redrawn LIB tiles"}
 	if FileAccess.file_exists(OUTPUT + "manifest.json"):
 		result = _json(OUTPUT + "manifest.json")
@@ -110,6 +122,7 @@ func _run() -> void:
 		if not only_map.is_empty() and str(id) != only_map:
 			continue
 		var map := _json(SOURCE + str(id) + ".json")
+		_complete_northern_ground(map)
 		_trim_wall_corners(map)
 		var width := int(map.width) * scale
 		var height := int(map.height) * scale
@@ -130,6 +143,8 @@ func _run() -> void:
 						if not tiles.has(key):
 							continue
 						var tile: Image = tiles[key]
+						if flats.has(key):
+							tile = flats[key][(column % 8) * 4 + row % 4]
 						var x := (44 * row + 22 * (column & 1)) * scale - x0
 						var y := (11 * column - (int(index.grounds[ground].H) - 22)) * scale - y0
 						if x >= canvas.get_width() or y >= canvas.get_height() or x + tile.get_width() <= 0 or y + tile.get_height() <= 0:
@@ -150,6 +165,29 @@ func _run() -> void:
 	file.store_string(JSON.stringify(result, "  "))
 	quit()
 
+## A lone blank on the north rim has no higher row to cover it. Continue a
+## uniform painted surface only when both sides and the next row agree.
+## This changes the local paint input only. Interior gaps under cliffs and
+## structures, the MED data and the pathfinding grid must remain untouched.
+func _complete_northern_ground(map: Dictionary) -> void:
+	if int(map.cols) < 2: return
+	var base: Array = map.layers[0]
+	for a in range(1, int(map.rows) - 1):
+		if int(base[a][0]) != 65535: continue
+		var surface := _flat_surface(int(base[a][1]))
+		if surface < 0 or _flat_surface(int(base[a - 1][0])) != surface: continue
+		if _flat_surface(int(base[a + 1][0])) != surface: continue
+		var clear := true
+		for layer in map.layers:
+			if int(layer[a][0]) != 65535:
+				clear = false
+				break
+		if clear: base[a][0] = base[a][1]
+
+func _flat_surface(value: int) -> int:
+	var ground := (value >> 8) & 15
+	return ground if ground <= 2 and (value & 255) in [0xc3, 0xd0] else -1
+
 func _trim_wall_corners(map: Dictionary) -> void:
 	var corners: Dictionary = map.get("wallCornerBake", {})
 	if corners.is_empty():
@@ -169,6 +207,70 @@ func _trim_wall_corners(map: Dictionary) -> void:
 					platform_layer[a][b] = 65535
 				if ((int(wall_layer[a][b]) >> 8) & 15) == 6 and (courtyard.has_point(cell) or not outside.has_point(cell)):
 					wall_layer[a][b] = 65535
+
+## Mirror the last strip of opaque ground on mixed land tiles. Never sample
+## another cell of the sheet. Do not change the original silhouette.
+func _extend_land_edge(tile: Image) -> void:
+	var center := Vector2(tile.get_width(),tile.get_height()*21.0/22.0)*0.5
+	for y in tile.get_height():
+		for x in tile.get_width():
+			if tile.get_pixel(x,y).a < 0.5: continue
+			var delta := Vector2(x+0.5,y+0.5) - center
+			var uv := (delta / center).abs()
+			var radius := uv.x + uv.y
+			if radius <= 0.78: continue
+			var p := Vector2i(center + delta * ((1.56 - radius) / radius))
+			var sample := tile.get_pixelv(p)
+			if sample.a > 0.99: tile.set_pixel(x, y, sample)
+
+## The painted diamonds have a shaded lip. Tile their opaque interior at the
+## original texel density in world space, then clip with the same MED mask.
+## The phase is shared across quadrants, including the staggered odd rows.
+func _surface_variants(tile: Image, scale: int, seed_id: int) -> Array:
+	var period := Vector2i(176 * scale, 88 * scale)
+	const PATCHES := 16
+	var pitch := period.x / PATCHES
+	var atlas := Image.create(period.x, period.y, false, Image.FORMAT_RGBA8)
+	# Each corner supplies a patch. Narrow overlaps retain brushwork without
+	# stretching it or resampling the wall, road-edge and shoreline sprites.
+	for j in range(PATCHES):
+		var top := j * period.y / PATCHES
+		var bottom := (j + 1) * period.y / PATCHES
+		for i in range(PATCHES):
+			var left := i * pitch
+			var samples := []
+			for dy in 2:
+				for dx in 2:
+					var n := (i + dx) % PATCHES + ((j + dy) % PATCHES) * PATCHES + seed_id * PATCHES * PATCHES
+					var rotate := ((n * 104729 + 23) ^ ((n * 6127) >> 3)) & 0x7fffffff
+					var origin := Vector2i(tile.get_width()/2 + (rotate % 15) - 7, 21 * scale / 2 + (rotate >> 8) % 7 - 3)
+					var flip := Vector2i(1 if (rotate & 512) == 0 else -1, 1 if (rotate & 8192) == 0 else -1)
+					samples.append([origin, flip])
+			for y in range(top, bottom):
+				var ty := smoothstep(0.32, 0.68, float(y-top)/(bottom-top))
+				for x in range(left, left + pitch):
+					var tx := smoothstep(0.32, 0.68, float(x-left)/pitch)
+					var color := Color(0,0,0,0)
+					for k in 4:
+						var weight := (tx if k & 1 else 1.0 - tx) * (ty if k & 2 else 1.0 - ty)
+						if weight <= 0.0: continue
+						var delta := Vector2i(x-left-pitch*(k&1), y-(bottom if k&2 else top))
+						var sample: Vector2i = samples[k][0] + delta * samples[k][1]
+						color += tile.get_pixelv(sample) * weight
+					color.a = 1.0
+					atlas.set_pixel(x,y,color)
+	var result := []
+	for b in 8:
+		for a in 4:
+			var origin := Vector2i(44*a + 22*(b&1),11*b)*scale
+			var variant := tile.duplicate() as Image
+			for y in tile.get_height():
+				for x in tile.get_width():
+					if tile.get_pixel(x,y).a < 0.5: continue
+					var uv := (origin + Vector2i(x,y)) % period
+					variant.set_pixel(x, y, atlas.get_pixelv(uv))
+			result.append(variant)
+	return result
 
 func _edge_color(image: Image, x: int, y: int) -> Color:
 	var original := image.get_pixel(x, y)

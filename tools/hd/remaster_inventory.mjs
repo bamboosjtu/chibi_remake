@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import {writeCatalog} from '../lib/catalog_io.mjs';
 import path from 'node:path';
 import { parseUnitExp } from '../lib/exptable.mjs';
-import { parseDataExp } from '../lib/dataexp.mjs';
+import { parseDataExp, officerDisplayName } from '../lib/dataexp.mjs';
 import { loadBank, decodeFrame } from '../lib/unitdec.mjs';
 import { writePng } from '../lib/unit2png.mjs';
 import { readFrames, extractFrame, readPal } from '../lib/lwc2png.mjs';
@@ -64,12 +64,11 @@ for(const frame of lib) {
 }
 let globalIndex=0;
 // Preserve source IDs and raw names, including proprietary-font glyphs. Do not silently rename gameplay records.
-const proposedNames={30:'严畯',50:'夏侯惇',51:'夏侯渊',57:'夏侯兰',69:'张颌',87:'毛玠',92:'张郃',93:'荀彧',112:'李珪'};
 for(let faction=0;faction<data.officerBlocks.length;faction++)for(const officer of data.officerBlocks[faction]) {
   const id=globalIndex++;
   const raw=officer.name;
-  const name=proposedNames[id]||raw.replace(/\s+/g,'');
-  add({assetId:`officer-${String(id).padStart(3,'0')}`,category:'officers',sourceId:id,faction:faction+1,name,rawName:raw,nameProposed:!!proposedNames[id],might:officer.might,intellect:officer.intellect,tier:officer.tier,reference:null,target:`${runtime}/officers/${String(id).padStart(3,'0')}-portrait-v1.png`,transparent:false,expectedCoverage:'one distinct face; square bust portrait; no embedded text',sourceNote:'DATA.EXP identity; individual original portraits not yet identified'});
+  const name=officerDisplayName(raw).replace(/\s+/g,'');
+  add({assetId:`officer-${String(id).padStart(3,'0')}`,category:'officers',sourceId:id,faction:faction+1,name,rawName:raw,nameProposed:name!==raw.replace(/\s+/g,''),might:officer.might,intellect:officer.intellect,tier:officer.tier,reference:null,target:`${runtime}/officers/${String(id).padStart(3,'0')}-portrait-v1.png`,transparent:false,expectedCoverage:'one distinct face; square bust portrait; no embedded text',sourceNote:'DATA.EXP identity and HZK display glyphs'});
 }
 // Large UI/background surfaces; smaller BMP bank assets remain separately inventoried for later classification.
 const bmp=readFrames('_work/iso/BMP/BMP.LWC','_work/iso/BMP/BMP.IDX');

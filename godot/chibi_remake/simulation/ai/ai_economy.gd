@@ -150,6 +150,9 @@ func ai_level(owner: int) -> int:
 	if owner == battle.player_owner: return int(battle.player_tech.get("level", 0))
 	return int(_dep_technology._tech_for(owner).get("level", 0))
 
+func cell_anchor(a: int, b: int) -> Vector2:
+	return _nav.anchor_of(a,b)
+
 func _naval_research_gate(_owner: int) -> bool:
 	return false
 

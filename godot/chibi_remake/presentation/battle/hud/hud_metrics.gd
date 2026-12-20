@@ -23,6 +23,64 @@ var bottom_inset := 0.0
 ## 当前战场矩形（视口坐标）；布局从未运行时 size 为 0，
 ## 消费方应退化为整视口（见 battle_view.battle_rect()）。
 var battle_rect := Rect2()
+const COLUMN_WIDTH := 128.0
+const DETAILS_HEIGHT := 164.0
+const RIM := 3.0
+## The outer carving takes six design pixels. Keep one pixel of wood
+## inside it, and give the rest of the former side margins to the map.
+const SIDEBAR_PAD := 7.0
+const SIDEBAR_WIDTH := COLUMN_WIDTH + 2.0 * SIDEBAR_PAD
+var minimap_frame := Rect2()
+var details_frame := Rect2()
+var actions_frame := Rect2()
+var _cell_size := 0.0
+var _cell_step := 0.0
+var _first_cell := Vector2.ZERO
+
+## One shared pair of edges for the map, selection and orders. Snap the
+## whole grid before placing cells so rounding cannot shift the final row.
+func arrange_sidebar(vp: Vector2, scale: float) -> void:
+	var width := roundf(COLUMN_WIDTH * scale)
+	var left := roundf(vp.x - (right_inset + width) * 0.5)
+	var top := roundf(battle_rect.position.y + SIDEBAR_PAD * scale)
+	var bottom := roundf(battle_rect.end.y - SIDEBAR_PAD * scale)
+	var h := roundf(DETAILS_HEIGHT * scale)
+	var map_h := minf(roundf(108 * scale), bottom - top - h - width - roundf(8 * scale))
+	minimap_frame = Rect2(left, top, width, map_h)
+	actions_frame = Rect2(left, bottom - width, width, width)
+	details_frame = Rect2(left, roundf((minimap_frame.end.y + actions_frame.position.y - h) * 0.5), width, h)
+	var gap := maxf(1, roundf(1.5 * scale))
+	_cell_size = roundf((width - 8 * scale - 2 * gap) / 3.0)
+	_cell_step = _cell_size + gap
+	_first_cell = actions_frame.position + Vector2.ONE * ((width - 3 * _cell_size - 2 * gap) * 0.5)
+
+func command_slot(index: int) -> Rect2:
+	var cell := Vector2(index % 3, floori(float(index) / 3.0))
+	return Rect2(_first_cell + cell * _cell_step, Vector2.ONE * _cell_size)
+
+func command_text_slot(index: int, scale: float) -> Rect2:
+	var space := actions_frame.grow(-4 * scale)
+	var col := (space.size.x + 2 * scale) * 0.5
+	var row := (space.size.y - 23 * scale) / 4.0
+	var at := space.position + Vector2((index % 2) * col, (index / 2) * row)
+	return Rect2(at, Vector2(col, row) - Vector2.ONE * 2 * scale)
+
+const WIDE_BASE := Vector2(1920, 1080)
+const CD_SCALE := 2.25
+
+static func interface_scale(vp: Vector2) -> float:
+	# The CD strips are 480 units high. Preserve them on narrow windows and
+	# expand the centre of the field on 16:9 and wider displays.
+	return maxf(0.5, minf(vp.y / WIDE_BASE.y * CD_SCALE, vp.x / 640.0))
+
+static func battlefield_zoom(vp: Vector2, output_scale: Vector2) -> float:
+	var ui := interface_scale(vp)
+	var physical := vp * output_scale
+	if physical.x < WIDE_BASE.x or physical.y <= WIDE_BASE.y: return ui
+	# Higher resolutions increase both the sprite detail and visible area.
+	# Include canvas stretch exactly once, even in a window moved between DPIs.
+	var factor := minf(physical.x / WIDE_BASE.x, physical.y / WIDE_BASE.y)
+	return ui / sqrt(minf(factor, 2.0))
 
 func update(vp: Vector2, top: float, left: float, right: float, bottom: float) -> void:
 	top_inset = top
