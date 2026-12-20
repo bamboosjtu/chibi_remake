@@ -1,5 +1,7 @@
 extends Object
 ## camera controller: presentation component.
+signal camera_placed(camera: Camera2D)
+
 const UIState = preload("res://presentation/battle/view/battle_view_state.gd")
 var _ui: UIState
 var surface: Node2D
@@ -69,6 +71,7 @@ func clamp_camera() -> void:
 	var before: Vector2 = _ui.cam.position
 	_ui.cam.position = HudMetrics.clamp_world_pos(
 		_ui.cam.position, Vector2(mw, mh), rect, surface.get_viewport_rect().size, _ui.cam.zoom)
+	camera_placed.emit(_ui.cam)
 	# 便于取证：真的夹住了就打印一次（夹住之后位置不再变，所以不会刷屏）
 	if before != _ui.cam.position:
 		print("CAM: 夹边界 %s -> %s (地图 %.0fx%.0f 战场矩形 %s)" % [

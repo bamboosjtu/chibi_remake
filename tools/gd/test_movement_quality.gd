@@ -26,6 +26,7 @@ func run() -> void:
 	var cached: Dictionary=terrain.active.duplicate()
 	terrain.update_visible(terrain.last_rect,false)
 	assert(terrain._pending.is_empty() and terrain.active==cached,"revisiting resident chunks must not decode/upload again")
+	_check_camera_jump(battle, terrain)
 	var leader: Dictionary=battle.world.command_groups.control_group_leader(1)
 	var worker: Dictionary=battle.units.filter(func(u):return int(u.owner)==battle.player_owner and int(u.unit)==30)[0]
 	assert(battle.world.entity_factory._spawn_unit(45,battle.player_owner,600,2200,true))
@@ -175,3 +176,22 @@ func run() -> void:
 	print("MOVEMENT QUALITY PASS background terrain and reuse / distance budget / safe shortcuts / 10Hz-to-display interpolation / walking cadence / distinct team goals")
 	print("MOVEMENT RESEARCH PASS ",active_types," registered types x8 directions / two-update gait / adjacent turn sectors / render phase / save continuity / invalid snapshot rejected")
 	battle.free();done=true;quit()
+
+func _check_camera_jump(battle: Node2D, terrain: Node2D) -> void:
+	var opening: Vector2 = battle.cam.position
+	for target in [Vector2(3050,570), opening]:
+		battle.cam.position = target
+		battle.view.clamp_camera()
+		# A group hotkey can arrive after terrain processing but before draw.
+		assert(terrain.last_rect == terrain._visible_rect(battle.cam))
+		var size: Vector2 = terrain.get_viewport_rect().size / battle.cam.zoom
+		var view := Rect2(battle.cam.position - size * 0.5, size)
+		var covered := 0
+		for key in terrain._wanted:
+			var r: Array = terrain.chunks[terrain._wanted[key]].rect
+			if not view.intersects(Rect2(r[0],r[1],r[2],r[3])): continue
+			assert(terrain.active.has(key) and terrain.active[key].visible, "Unpainted camera jump: " + key)
+			covered += 1
+		assert(covered > 0 and terrain.loaded_bytes <= terrain.resident_limit())
+		assert(terrain._pending.size() <= 2)
+	print("TERRAIN JUMP PASS outgoing and return camera footprints ready before draw")

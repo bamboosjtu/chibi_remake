@@ -151,6 +151,7 @@ func _init(access: Node2D) -> void:
 	hud_build = preload("res://presentation/battle/hud/hud_build.gd").new(_ui, self)
 	hud_layout = preload("res://presentation/battle/hud/hud_layout.gd").new(_ui, self)
 	world_layers = preload("res://presentation/battle/world/world_layers.gd").new(_ui, self)
+	camera_controller.camera_placed.connect(world_layers.prepare_camera_view)
 	hud_input = preload("res://presentation/battle/input/hud_input.gd").new(_ui, self)
 	selection_info = preload("res://presentation/battle/units/selection_info.gd").new(_ui, self)
 	command_art = preload("res://presentation/battle/command/command_art.gd").new(_ui, self)

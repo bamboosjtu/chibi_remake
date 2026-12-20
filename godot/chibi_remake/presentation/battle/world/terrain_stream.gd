@@ -7,6 +7,7 @@ var loaded_bytes := 0
 var budget := 402653184
 var loading_error := ""
 const RESIDENT_FRACTION := 0.94 # Leave space for transient uploads and cache turnover.
+const PREFETCH_MARGIN := 256.0
 
 func resident_limit() -> int:
 	return int(budget * RESIDENT_FRACTION)
@@ -73,7 +74,7 @@ func load_opening_view(camera: Camera2D = null) -> bool:
 func _visible_rect(camera: Camera2D = null) -> Rect2:
 	if camera == null: camera = host.cam
 	var size: Vector2 = get_viewport_rect().size / camera.zoom
-	return Rect2(camera.position - size * 0.5, size).grow(256)
+	return Rect2(camera.position - size * 0.5, size).grow(PREFETCH_MARGIN)
 
 func _add_gate_patches(map_id: String) -> void:
 	var file := FileAccess.open("res://art/full/gate_terrain/manifest.json",FileAccess.READ)
@@ -153,17 +154,21 @@ func _process(_delta: float) -> void:
 			event_patch.scale = Vector2.ONE / float(patch.scale)
 			event_patch.z_index = 1
 			add_child(event_patch)
-	if host.cam == null:
-		return
-	var visible_rect := _visible_rect()
-	if visible_rect != last_rect:
-		last_rect = visible_rect
-		update_visible(visible_rect,false)
+	update_camera(host.cam)
 	_start_requests()
 
-## Blocking is reserved for explicit inspection/tests. Runtime requests decode
-## ahead of the camera and submit at most one completed texture per display frame.
-func update_visible(rect: Rect2, blocking := true) -> void:
+func update_camera(camera: Camera2D) -> void:
+	if camera == null or not is_inside_tree(): return
+	var request := _visible_rect(camera)
+	if request != last_rect:
+		last_rect = request
+		# A group recall or minimap jump can skip the entire prefetch ring.
+		# Fill any holes in the new viewport before presenting the next frame.
+		update_visible(request, false, request.grow(-PREFETCH_MARGIN))
+
+## Only the camera footprint is urgent. Keep speculative neighbours on the
+## two-worker queue, including while a distant view is being prepared.
+func update_visible(rect: Rect2, blocking := true, viewport := Rect2()) -> void:
 	var visible := []
 	for i in range(chunks.size()):
 		var r: Array = chunks[i].rect
@@ -190,9 +195,15 @@ func update_visible(rect: Rect2, blocking := true) -> void:
 	for key in wanted:
 		if active.has(key):
 			continue
-		if blocking:
-			var job:=DecodeJob.new(str(chunks[wanted[key]].lods[str(lod)].texture))
-			job.decode();_install_chunk(key,job)
+		var entry: Dictionary = chunks[wanted[key]]
+		var r: Array = entry.rect
+		if blocking or (viewport.has_area() and viewport.intersects(Rect2(r[0],r[1],r[2],r[3]))):
+			if _pending.has(key):
+				_complete_request(key)
+			else:
+				var job := DecodeJob.new(str(entry.lods[str(lod)].texture))
+				job.decode()
+				_install_chunk(key, job)
 			if not loading_error.is_empty(): break
 		elif not _pending.has(key):_queued.append(key)
 	if not blocking:_start_requests()
@@ -216,12 +227,16 @@ func _start_requests() -> void:
 
 func _finish_requests(blocking: bool) -> void:
 	for key in _pending.keys():
-		var request: Dictionary=_pending[key]
-		if not blocking and not WorkerThreadPool.is_task_completed(int(request.task)):continue
-		WorkerThreadPool.wait_for_task_completion(int(request.task))
-		_pending.erase(key)
-		if _wanted.has(key) and not active.has(key):_install_chunk(key,request.job)
+		if not blocking and not WorkerThreadPool.is_task_completed(int(_pending[key].task)):continue
+		_complete_request(key)
 		if not blocking:break
+
+func _complete_request(key: String) -> void:
+	var request: Dictionary = _pending[key]
+	WorkerThreadPool.wait_for_task_completion(int(request.task))
+	_pending.erase(key)
+	if _wanted.has(key) and not active.has(key):
+		_install_chunk(key, request.job)
 
 func _install_chunk(key: String, job: DecodeJob) -> void:
 	if job.error != OK or job.decoded == null:

@@ -27,6 +27,12 @@ func build_terrain() -> void:
 func terrain_plan(map_id: String) -> Dictionary:
 	return preload("res://presentation/battle/world/terrain_stream.gd").read_manifest(map_id)
 
+func prepare_camera_view(camera: Camera2D) -> void:
+	# Input may move the camera after the terrain node's process callback.
+	# A staged save may also be positioning a new map above the old one.
+	if is_instance_valid(terrain) and terrain.host == _ui.host:
+		terrain.update_camera(camera)
+
 func prepare_opening_layers() -> void:
 	# A skipped intro can reach the briefing before the async stream's first
 	# frame. Finish the starting viewport only, then resume normal streaming.

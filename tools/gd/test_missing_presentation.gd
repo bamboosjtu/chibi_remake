@@ -68,4 +68,31 @@ func _terrain_budget() -> void:
 	assert(not stream._pending.is_empty())
 	stream.budget=1; stream.update_visible(Rect2(0,0,4,4),false); stream._finish_requests(true)
 	assert(stream.active.is_empty() and stream._pending.is_empty() and stream._queued.is_empty())
-	stream.free(); host.free()
+	stream.free()
+	_terrain_jump(host, record)
+	host.free()
+
+func _terrain_jump(host: Node2D, record: Dictionary) -> void:
+	var stream = load("res://presentation/battle/world/terrain_stream.gd").new(host,"__fixture__")
+	root.add_child(stream)
+	stream.set_process(false)
+	stream.budget = 5600 # Five high-detail tiles fit at the normal resident limit.
+	for x in 6:
+		var tile := record.duplicate(true)
+		tile.rect = [x * 4, 0, 4, 4]
+		stream.chunks.append(tile)
+	stream.update_visible(Rect2(0,0,20,4), false)
+	assert(stream._pending.size()==2 and stream.active.is_empty())
+	# The first required tile is already decoding. The other two are queued.
+	stream.update_visible(Rect2(0,0,20,4), false, Rect2(4,0,12,4))
+	for key in ["1/4", "2/4", "3/4"]:
+		assert(stream.active.has(key) and stream.active[key].visible)
+		assert(not stream._pending.has(key) and not stream._queued.has(key))
+	assert(stream.active.size()==3 and stream._pending.size()==2)
+	var retained: Sprite2D = stream.active["3/4"]
+	stream.update_visible(Rect2(4,0,20,4), false, Rect2(12,0,12,4))
+	assert(stream.active["3/4"]==retained and stream.active.has("4/4") and stream.active.has("5/4"))
+	stream._finish_requests(true)
+	assert(not stream.active.has("0/4") and stream._pending.is_empty())
+	assert(stream.loading_error.is_empty() and stream.loaded_bytes==5120 and stream.loaded_bytes<=stream.resident_limit())
+	stream.free()
