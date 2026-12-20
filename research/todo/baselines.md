@@ -13,11 +13,30 @@
 
 ## 当前基线文件校验和
 
-`tools/inputs/baselines.json`（仓库内 LF 版本）SHA-256：`72a80e43d00e98770022b18565aaa3cc8ff52d058ef657749c10ff15c027fc7d`
+`tools/inputs/baselines.json`（仓库内 LF 版本）SHA-256：`0c6a5bbfe87216fdf80fac1997a906ffb20af01cfd3d4b2867d5384565bd9a4f`
 
 > CI 的 `Require evidence for baseline changes` 会校验本文件包含该值。
 
 ## 历史
+
+## 2026-12-20 · 同步 51c2057 的战斗规则版本
+
+提交 `51c2057` 把存档中的战斗规则版本从 `battle-rules-v4` 升至 `battle-rules-v5`，当时的完整快照基准仍沿用旧版本标识。存档格式仍为 v9。本次仅更新 8 项 `full` 及基准说明，保留 tick、单位整数摘要和 AI、战斗、经济、剧情、世界、总计 6 项摘要。
+
+复核使用 [GitHub Actions 的 Linux 模拟记录](https://github.com/bamboosjtu/chibi_remake/actions/runs/50640233862) 与 Windows 本地的 Godot 4.7.2 独立运行结果。两端 8 组实际完整摘要一致。在 450、1800 次更新分别读取 `SaveService.continuation_snapshot`，用 `Game.save_checksum` 校验原快照，再对深拷贝单独替换 `simulation.rulesRevision`。采用 `e096c26` 中版本规则计算的旧标识，8 组均准确重现旧基准。两处新增可选字段 `researchSites` 和 `entryOfficers` 在这些检查点均为空且未写入。
+
+下表列出完整摘要前 12 位。正式模拟及发布包验证按 64 位十六进制摘要逐项比较。
+
+| 地图 | 战场更新 | 原完整摘要 | 新完整摘要 |
+|---|---:|---|---|
+| chibic1 | 450 | `117e9d5785a4` | `b4cb892f6795` |
+| chibic1 | 1800 | `54011fe7e550` | `7b9be3d14c9d` |
+| chibil1 | 450 | `f83e4b40bcab` | `90bfbd592e2a` |
+| chibil1 | 1800 | `f538cafcbc88` | `b0a06b2e917c` |
+| chibic10 | 450 | `ae70e006bfea` | `8573c037cbdd` |
+| chibic10 | 1800 | `f93476e0360e` | `7908aca2fbb4` |
+| chibic17 | 450 | `1f05c4f8dd00` | `ce29f7a3a5fd` |
+| chibic17 | 1800 | `1fb9436e8e7e` | `b1aed8334194` |
 
 ## 2026-12-20 · 修正深水与陆地的通行边界
 
