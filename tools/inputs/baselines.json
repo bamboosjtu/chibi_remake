@@ -2,7 +2,7 @@
  "schemaVersion": 3,
  "engine": "4.7.2.stable",
  "updatedAt": "2026-12-21",
- "note": "双线首关及曹操第十、十七关按 battle-rules-v6 重新采样。未下令时整数和六项子系统摘要均不变。完整快照包含新版规则标识，变更依据见 research/todo/baselines.md。",
+ "note": "双线首关及曹操第十、十七关按 battle-rules-v7 重新采样。未下令时整数和六项子系统摘要均不变。完整快照包含民居返程等待规则标识，变更依据见 research/todo/baselines.md。",
  "selftest": {
   "maps": [
    "chibic1",
@@ -24,7 +24,7 @@
     "total": "766cd1b011b7360834d835d02bb198b333f6c05f7e8864af97e8f4ae27ba355d",
     "world": "4392aeb41da6665d15029558e9aa56658b976967cb8abf25d55fae10527c1d7d"
    },
-   "full": "b404473fb1164774e771df9e13801e88fe6a39e4322132e9ea92af0c5d243de2"
+   "full": "7064d4abe21aba8a70a934b911fa727d3c5f1b2ee5f5455344359df17fee9f55"
   },
   {
    "map": "chibic1",
@@ -39,7 +39,7 @@
     "total": "2592526defc533e3dbc2ebce47f83f10afe2f93ca29b5a59dad472b0f35e2026",
     "world": "5ebb172932e58140b12468e3910059a8f98d3f802abefa903a74f984d00eb4f8"
    },
-   "full": "6944e4c92cc3f3a485de8d3e7580ed46306d652c287148ea3c795bdce1d410f1"
+   "full": "e953b34e2913699d4e7de713f22293db0126b16e80bfe0529838886853e922e1"
   },
   {
    "map": "chibil1",
@@ -54,7 +54,7 @@
     "total": "83ae7e392cdd0d6913dca0bbae1a498b65da76032b74b1a807a2f71501454b76",
     "world": "5ba87deb382f91931830365f533032fecfe3f18d71fccf67914f7c9de5d70b7b"
    },
-   "full": "26731c112f7af3f1b4c069c41cc40d7d18eb2f56e8bd05162f89bc843ce548e8"
+   "full": "4d184157f067e441faca8273e0b3bfb60f541c9780cc12fbf00eb8288c827919"
   },
   {
    "map": "chibil1",
@@ -69,7 +69,7 @@
     "total": "3aa9d0ee3dcf422ca749cd71cab4260c48120a260180d66568b103e9ef6d9712",
     "world": "5ba87deb382f91931830365f533032fecfe3f18d71fccf67914f7c9de5d70b7b"
    },
-   "full": "0ab203dfb17ab284466a0f9d12af8b0ab9676254815d9fff5e19a6422e3bccfb"
+   "full": "ed55791ed866121f9e409523385cdf34a79228869f54b0c178825fce5e79d778"
   },
   {
    "map": "chibic10",
@@ -84,7 +84,7 @@
     "total": "667a3d9ef558445e36e82f5b17ca1ec712a78ab8d908b90b6433f7cc83741635",
     "world": "4f75e73bfd012012b13216f7a4356dfd131cbea4c634f176e64aafc8965a549c"
    },
-   "full": "12ae480edb144f4548be3a5e7fa26f7f6fc36600aa11b6e586c62fa192a42064"
+   "full": "6461cdacdb858acb8ab12f205059366d9bf6f8e6abf61c65b444ec63ff24240f"
   },
   {
    "map": "chibic10",
@@ -99,7 +99,7 @@
     "total": "085fc7f640c35ddbea62fb6814072c76e9ca841f84a19c27f4cb1c0ac09b6625",
     "world": "8ba6a41542fcd9c53cb11cba7f2944d583967e49c3f26aa94fec6711ef38923a"
    },
-   "full": "3e0c2980c86dfba23eae952b021e4bce5a2f5bc3388aab346233c0a75a4f7e99"
+   "full": "3d0e800ca675d22e9d4139f7b31878d9b9ac688a1cd3b165ab04065ff6f3146d"
   },
   {
    "map": "chibic17",
@@ -114,7 +114,7 @@
     "total": "3ccb325bb5cce6dbec19aaa2e75f7b82e42a55a2aefd7aa624eff4d81adfa04b",
     "world": "6c9a726b8bef62c5241178021164147bc8467e2378be238204c235aa1f5498e4"
    },
-   "full": "cd57a7c7904de8ad77efa2b8289ef004b9739d8e684c6ca9a7404c848fcef322"
+   "full": "e70cc42e7d028f21663a2581d12d33beb5ff778ccb8470576722bd49765f81f8"
   },
   {
    "map": "chibic17",
@@ -129,7 +129,7 @@
     "total": "fedbd51fee95df6eda993fabbb0383e124b6229712fe781c35b8c16e8f62eb83",
     "world": "0813a414b9af18b6d4a0b7f1a4112cc58fdcf6d030fbeaf1afb175d6cb4b9d3f"
    },
-   "full": "9cf356c8a5f6c65ae71319d02fb8917a58aeaed5f871867f1f302ad07e9dc0f8"
+   "full": "17ae6f9d8ca5d294252a815c80e1513a404a758ed19c4aaa6ba05a2ba1cde8a9"
   }
  ]
 }

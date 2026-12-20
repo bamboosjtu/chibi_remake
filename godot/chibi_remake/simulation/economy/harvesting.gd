@@ -104,6 +104,11 @@ func bind_dependencies(world: Object) -> void:
 
 func step_gather(u: Dictionary, delta: float) -> void:
 	var obj = u.get("gather_obj", null)
+	# On a repeat trip, finish unloading before leaving the depot. The
+	# remaining delay is saved with the unit and cleared by a new command.
+	if int(u.delivery_ticks) > 0:
+		u.delivery_ticks -= 1
+		return
 	if not (obj is Dictionary) or obj.is_empty():
 		u.state = "idle"; UnitPath.set_points(u, [])
 	elif not bool(obj.get("alive", false)) or float(obj.get("die_t", -1)) >= 0:
@@ -137,11 +142,17 @@ func step_deliver(u: Dictionary, delta: float) -> bool:
 			arrived = building; break
 	if not arrived.is_empty():
 		u.delivery_ticks = int(u.get("delivery_ticks", 0)) + 1
-		if int(u.delivery_ticks) % 4 != 0: return false
+		var rule := Balance.harvest()
+		if int(u.delivery_ticks) % int(rule.pollTicks) != 0: return false
 		if _dep_harvest_orders._deposit_carry(u):
 			UnitPath.set_points(u, []); UnitPath.reset_cursor(u)
 			# 卸货后继续玩家指定的资源，不暗中改采其他种类。
-			if u.gather_obj is Dictionary: resume_after_deposit(u, u.gather_obj)
+			if u.gather_obj is Dictionary:
+				# CB 45EB8F keeps the actor at the depot for a full work
+				# period. Both officers and workers wait on a second house load.
+				var house := int(u.gather_obj.get("unit",-1)) in [24,25]
+				if resume_after_deposit(u, u.gather_obj) and house:
+					u.delivery_ticks = maxi(0, int(rule.periodTicks) - int(rule.pollTicks))
 			else: u.state = "idle"
 		else:
 			UnitPath.set_points(u, []); UnitPath.reset_cursor(u)

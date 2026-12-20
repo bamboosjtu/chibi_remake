@@ -3,7 +3,7 @@
   "tests": [
     {
       "script": "test_first_battle_orders",
-      "markers": ["FIRST COLLECTION PASS", "FIRST FOUNDATION PASS"],
+      "markers": ["FIRST COLLECTION PASS", "FIRST FOUNDATION PASS", "CAO COLLECTION PASS"],
       "args": ["--noview"],
       "timeout": 120
     },

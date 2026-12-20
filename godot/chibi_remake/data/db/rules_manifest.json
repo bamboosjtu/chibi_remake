@@ -53,7 +53,7 @@
     "res://simulation/diagnostics/state_digest.gd": "9e7a16ac07825150572cbef941118682bc8b87fbf1f20d02a630bd6618e60663",
     "res://simulation/economy/economy.gd": "c1c2455e755a243a543034599ffbe77a601e389fc818590ebdcb0b05ef479bb0",
     "res://simulation/economy/harvest_orders.gd": "e0fcf4c03ee3b1214cd4a7a7c68abc7df9ae41f5aa46c411b5093fcef5675113",
-    "res://simulation/economy/harvesting.gd": "d64556051429fc364f3bdbade54b3cd0a5944582f52308f245a81aa971ce3534",
+    "res://simulation/economy/harvesting.gd": "5b2643a9b42c29faf01316098a4568565510eab3dceedc6bed565ff848651b05",
     "res://simulation/economy/resource_index.gd": "10f748a421d24327d53033494ce7ced4bcbb476ab23a40b33fbb569c6796778d",
     "res://simulation/economy/resource_state.gd": "dbbc06724513f6a83b65b7bb0e8cd83560188d10e05ae6f00dae6b4717f0a74a",
     "res://simulation/movement/action_clock.gd": "38c508253682fe34190ca51ff07b8b69c37a5f6847a458376410a1e78e2d0cf9",

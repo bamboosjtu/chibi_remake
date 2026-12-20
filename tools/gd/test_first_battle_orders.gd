@@ -28,7 +28,7 @@ func captain() -> Dictionary:
 	return b.world.command_groups.control_group_leader(1)
 
 func house(x: int, y: int) -> Dictionary:
-	return b.units.filter(func(u): return u.unit == 24 and u.ax == x and u.ay == y)[0]
+	return b.units.filter(func(u): return u.unit in [24,25] and u.ax == x and u.ay == y)[0]
 
 func gather(site: Dictionary) -> void:
 	assert(b.world.command_groups._group_recall(1))
@@ -99,8 +99,49 @@ func check_crossing() -> void:
 	b.scene.ready_to_save = false
 	b.free()
 
+func check_repeat_visit() -> void:
+	open_map("chibic1")
+	advance()
+	var homes := [Vector2i(1056,539), Vector2i(990,506), Vector2i(924,473), Vector2i(1122,572)]
+	var marks := [[3800,1], [4800,3], [5300,3], [5900,4]]
+	var in_depot := {}
+	for index in homes.size():
+		var point: Vector2i = homes[index]
+		gather(house(point.x, point.y))
+		var until: int = b.sim_tick + 714
+		if index == 1:
+			for tick in 500:
+				advance()
+				var u := captain()
+				if u.state != "gather" or u.delivery_ticks == 0: continue
+				assert(u.delivery_ticks == 96 and int(u.officer.exp) == 2)
+				in_depot = snapshot()
+				break
+			assert(not in_depot.is_empty())
+			advance(95)
+			assert(captain().delivery_ticks == 1 and captain().gather_ticks == 0)
+			assert(b.saver.apply_snapshot(in_depot))
+			assert(captain().delivery_ticks == 96)
+		advance(until - int(b.sim_tick))
+		assert([int(b.gold),int(captain().officer.exp)] == marks[index])
+	assert(b.saver.apply_snapshot(in_depot))
+	assert(b.player_commands.submit("stop", [captain()]) == 1)
+	advance()
+	# Stopping just the officer can leave them following workers who are still busy.
+	assert(captain().delivery_ticks == 0 and captain().gather_obj == null)
+	assert(int(captain().officer.exp) == 2 and captain().state not in ["gather","deliver"])
+	assert(b.saver.apply_snapshot(in_depot))
+	assert(b.world.command_groups._group_recall(1))
+	assert(b.player_commands.submit("stop", b.selected) == 5)
+	advance(110)
+	assert(captain().delivery_ticks == 0 and captain().state == "idle" and int(captain().officer.exp) == 2)
+	print("CAO COLLECTION PASS four houses / repeat visit / depot wait / interrupted and restored")
+	b.scene.ready_to_save = false
+	b.free()
+
 func run() -> void:
 	game = root.get_node("Game")
 	check_household()
 	check_crossing()
+	check_repeat_visit()
 	quit()
