@@ -1,6 +1,6 @@
 extends RefCounted
-## Only the part of the HD texture occupied by masonry participates in unit
-## sorting. Share the resident texture and its lifetime, including LOD swaps.
+## Only the masonry and wooden fence pixels participate in unit sorting.
+## Share the resident HD texture and its lifetime, including LOD swaps.
 var _columns := {}
 
 func load_map(path: String,corners: Array[Sprite2D]) -> void:

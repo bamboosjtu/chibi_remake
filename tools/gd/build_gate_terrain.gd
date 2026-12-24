@@ -24,7 +24,6 @@ func _bake_maps(index: Dictionary,_catalog: Dictionary,scale: int,tiles: Diction
 		if not only.is_empty() and str(map_id)!=only:continue
 		var level := _json("res://data/%s.json" % map_id)
 		var gates: Array = level.objects.filter(func(u):return int(u.unit) in [16,17])
-		if gates.is_empty():continue
 		var map := _json(SOURCE+str(map_id)+".json")
 		_trim_wall_corners(map)
 		_coverage_bake.reset()
@@ -33,7 +32,7 @@ func _bake_maps(index: Dictionary,_catalog: Dictionary,scale: int,tiles: Diction
 		for gate in gates:by_cell[Vector2i(int(gate.A),int(gate.B))]=int(gate.unit)
 		var patches := []
 		var corners := []
-		for group in _platforms(map):
+		for group in ([] if gates.is_empty() else _platforms(map)):
 			var point: Vector2i=group.keys()[0]
 			var kind := 0
 			for cell in group:
@@ -50,14 +49,20 @@ func _bake_maps(index: Dictionary,_catalog: Dictionary,scale: int,tiles: Diction
 		assert(patches.size()==gates.size(),str(map_id))
 		count+=patches.size()
 		turns+=corners.size()
-		manifest.maps[map_id]=patches
+		if not patches.is_empty():manifest.maps[map_id]=patches
 		if not corners.is_empty():manifest.corners[map_id]=corners
+		var has_walls := false
 		for a in range(int(map.rows)):
 			for b in range(int(map.cols)):
 				var v := int(wall_layer[a][b])
-				if ((v>>8)&15)!=6:continue
+				var ground := (v>>8)&15
+				if ground!=6 and ground!=12:continue
+				has_walls=true
 				var cell := Vector2i(a,b)
-				_coverage_bake.add_tile(v,_tile(v,cell),_position(cell,6)/4)
+				_coverage_bake.add_tile(v,_tile(v,cell),_position(cell,ground)/4)
+		if not has_walls:
+			assert(patches.is_empty())
+			continue
 		var depth_file := str(map_id)+"-depth.json"
 		_coverage_bake.write(OUTPUT+depth_file)
 		manifest.wallDepth[map_id]=ASSET_ROOT+depth_file

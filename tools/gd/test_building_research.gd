@@ -52,7 +52,37 @@ func wall_depth(terrain: Node2D) -> void:
 			sample.free()
 	print("WALL DEPTH PASS shared terrain / cross-chunk sorting / 1x 2x 4x")
 
+func palisade_depth() -> void:
+	# C11 has no gate sprite. Its timber rails still belong in front of
+	# the carts behind them, while the space between the rails stays clear.
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/full/gate_terrain/manifest.json"))
+	var walls := preload("res://presentation/battle/world/wall_occlusion.gd").new()
+	walls.load_map(catalog.wallDepth.get("chibic11", ""), [])
+	var pair: Array = []
+	for spans in walls._columns.values():
+		if spans.size() == 2 and spans[0][2] < spans[1][1] and spans[0][3] == spans[1][3]:
+			pair = spans
+			break
+	assert(not pair.is_empty(), "C11 must retain separated rails at a shared foot depth")
+	var y := int(pair[0][1])
+	var foot := int(pair[1][2])
+	for lod in [1, 2, 4]:
+		var part := Sprite2D.new()
+		part.position = Vector2(pair[0][0], y)
+		part.scale = Vector2.ONE / float(lod)
+		part.texture = ImageTexture.create_from_image(Image.create(lod, (foot - y) * lod, false, Image.FORMAT_RGBA8))
+		walls.add_chunk(part)
+		assert(part.get_child_count() == 1)
+		var face: Polygon2D = part.get_child(0)
+		assert(face.texture == part.texture and not face.z_as_relative and face.z_index == foot)
+		assert(face.polygons.size() == 2 and face.uv == face.polygon)
+		assert(face.uv[2].y == (int(pair[0][2]) - y) * lod)
+		assert(face.uv[4].y == (int(pair[1][1]) - y) * lod)
+		part.free()
+	print("PALISADE DEPTH PASS C11 / shared support / transparent gaps / 1x 2x 4x")
+
 func run() -> void:
+	palisade_depth()
 	root.get_node("Game").current_map="chibil1"
 	battle=load("res://main.tscn").instantiate();root.add_child(battle)
 	battle.set_process(false);battle.cli_mode=true;battle.ai=null

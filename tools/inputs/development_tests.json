@@ -256,7 +256,8 @@
         "BUILDING RESEARCH PASS",
         "RESEARCHED PRODUCTION PASS",
         "GATE OCCLUSION PASS",
-        "WALL DEPTH PASS"
+        "WALL DEPTH PASS",
+        "PALISADE DEPTH PASS"
       ]
     },
     {
