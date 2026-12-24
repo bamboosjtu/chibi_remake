@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { readPng } from './lib/pngread.mjs';
 
 const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
@@ -9,8 +10,40 @@ assert.equal(data.schemaVersion, 3);
 // MED layer 1 also contains timber fortifications without a masonry gate.
 // Check the projected silhouette against the source mask independently of
 // the Godot baker. Palette index zero is transparent on this sheet.
-const fence = readPng('source/terrain/masks/terrain-12-source.png');
-assert.deepEqual([fence.w, fence.h, fence.ctype], [352, 50, 3]);
+// Lightweight CI checks out LFS pointers. Keep the eight silhouettes as
+// vertical runs, bound to the mask OID, and verify them from the PNG wherever
+// LFS has been materialized. Both checkouts exercise all 4,225 map placements.
+function fenceProfiles() {
+  const file = 'source/terrain/masks/terrain-12-source.png';
+  const fixture = 'tools/inputs/palisade_spans.json';
+  const bytes = fs.readFileSync(file);
+  const pointer = bytes.toString('ascii', 0, 200).trim().match(/^version https:\/\/git-lfs\.github\.com\/spec\/v1\r?\noid sha256:([0-9a-f]{64})\r?\nsize (\d+)$/);
+  if (pointer) {
+    const ref = read(fixture);
+    assert.equal(pointer[1], ref.sha256);
+    assert.equal(Number(pointer[2]), ref.bytes);
+    return ref.columns;
+  }
+  const fence = readPng(file);
+  assert.deepEqual([fence.w, fence.h, fence.ctype], [352, 50, 3]);
+  const columns = Array.from({length: fence.w}, (_, x) => {
+    const edges = [];
+    for (let y = 0; y <= fence.h; y++) {
+      if (Boolean(fence.idx[y * fence.w + x]) !== Boolean(edges.length % 2)) edges.push(y);
+    }
+    return edges;
+  });
+  const ref = {sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length, columns};
+  if (process.argv.includes('--write-palisade-spans')) fs.writeFileSync(fixture, JSON.stringify(ref) + '\n');
+  assert.deepEqual(ref, read(fixture));
+  return columns;
+}
+const profiles = fenceProfiles().map(edges => {
+  const column = new Uint8Array(50);
+  for (let i = 0; i < edges.length; i += 2) column.fill(1, edges[i], edges[i + 1]);
+  return column;
+});
+assert.equal(profiles.length, 352);
 function checkPalisades(source, rows, bricks) {
   const columns = Map.groupBy(rows, row => row[0]);
   const covered = new Map();
@@ -23,16 +56,15 @@ function checkPalisades(source, rows, bricks) {
       const y0 = b * 11 - 28;
       for (let col = 0; col < 44; col++) {
         const x = a * 44 + (b & 1) * 22 + col;
-        const mask = y => fence.idx[y * fence.w + frame * 44 + col];
-        let last = fence.h - 1;
-        while (last >= 0 && !mask(last)) last--;
+        const mask = profiles[frame * 44 + col];
+        const last = mask.lastIndexOf(1);
         if (last < 0) continue;
         const spans = columns.get(x);
         assert(spans, source.id + ' missing palisade column ' + x);
         if (!bricks && !covered.has(x)) covered.set(x, new Uint8Array(source.height + 50));
         let tip = true;
         for (let y = 0; y <= last; y++) {
-          if (!mask(y)) continue;
+          if (!mask[y]) continue;
           const py = y0 + y;
           // The HD paint can end one pixel short of the tip of a post.
           // All painted rails in this column must sort at the support's foot.
