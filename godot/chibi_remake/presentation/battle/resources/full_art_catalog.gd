@@ -193,6 +193,7 @@ func create_skin(parent: Sprite2D, unit_id: int, owner: int, frame_size: Vector2
 	skin.set_meta("base_texture",texture)
 	skin.centered = false
 	skin.region_enabled = true
+	skin.region_filter_clip_enabled = true
 	if bool(entry.get("teamTintable", true)):
 		skin.material = _team_material(owner, unit_id)
 	skin.set_meta("owner", owner)

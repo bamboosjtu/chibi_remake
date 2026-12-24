@@ -5,6 +5,7 @@ into a narrow source rectangle. Transparent padding and adjacent single-figure
 poses are excluded before calculating the scale. Multi-person units keep their
 complete formation. Death poses retain their original collapsed proportions.
 """
+import argparse
 import json
 import statistics
 from pathlib import Path
@@ -50,6 +51,107 @@ def bounds(alpha, single, trim_rows=False):
     if not len(rows):
         return None
     return max(0, x0-1), max(0, int(rows[0])-1), min(alpha.shape[1], x1+1), min(alpha.shape[0], int(rows[-1])+2)
+
+
+def _silhouettes(mask, cell):
+    """Eight-connected ink runs and their area on either side of the given cell."""
+    x0, y0, x1, y1 = cell
+    # Keep scan lines, not an image-sized label buffer for every sprite.
+    runs = [np.flatnonzero(np.diff(row)).reshape(-1, 2).tolist()
+            for row in np.pad(mask, ((0, 0), (1, 1)))]
+    seed = 0
+    while seed < len(runs):
+        if not runs[seed]:
+            seed += 1
+            continue
+        stack = [(seed, *runs[seed].pop())]
+        left, top, right, bottom = mask.shape[1], len(runs), 0, 0
+        inside = pixels = 0
+        while stack:
+            y, a, b = stack.pop()
+            left, top = min(left, a), min(top, y)
+            right, bottom = max(right, b), max(bottom, y+1)
+            pixels += b-a
+            if y0 <= y < y1:
+                inside += max(0, min(b, x1) - max(a, x0))
+            for row in (y-1, y+1):
+                if 0 <= row < len(runs):
+                    line = runs[row]
+                    for i in range(len(line)-1, -1, -1):
+                        c, d = line[i]
+                        if c <= b and d >= a:
+                            stack.append((row, c, d))
+                            line.pop(i)
+        if inside:
+            yield inside, pixels, (left, top, right, bottom)
+
+
+def whole_pose(alpha, region):
+    """Use the existing frame as a seed. Keep whole subjects, never a slice of the next pose."""
+    x, y, w, h = region
+    r, b = x+w, y+h
+    # Only examine a pose that actually continues on the other side of a sampling edge.
+    def contact(left, right):
+        return np.count_nonzero((left > 96) & (right > 96)) >= 4
+    if not ((x and contact(alpha[y:b, x], alpha[y:b, x-1])) or
+            (r < alpha.shape[1] and contact(alpha[y:b, r-1], alpha[y:b, r])) or
+            (y and contact(alpha[y, x:r], alpha[y-1, x:r])) or
+            (b < alpha.shape[0] and contact(alpha[b-1, x:r], alpha[b, x:r]))):
+        return region
+    u, v = max(0, x-w//2), max(0, y-h//2)
+    mask = alpha[v:b+h//2, u:r+w//2] > 96
+    clip = x-u, y-v, r-u, b-v
+    total = mask[y-v:b-v, x-u:r-u].sum()
+    ink = []
+    area = retained = 0
+    for count, size, box in _silhouettes(mask, clip):
+        # A clipped part of the next row owns only a small fraction of its
+        # connected shape inside this cell. Keep subjects rooted in this cell.
+        if count < 5 or count < size*0.61:
+            continue
+        retained += count
+        area += size
+        ink.append(box)
+    # On crowded sheets keep the approved sampling if the candidate would
+    # remove a body, reach a neighbouring pose, or distort the silhouette.
+    if not ink or retained < total*0.90:
+        return region
+    lefts, tops, rights, bottoms = zip(*ink)
+    a, c = max(0, u+min(lefts)-1), max(0, v+min(tops)-1)
+    p, q = min(alpha.shape[1], u+max(rights)+1), min(alpha.shape[0], v+max(bottoms)+1)
+    if not (0.65*w <= p-a <= 1.55*w and 0.65*h <= q-c <= 1.55*h):
+        return region
+    if mask[c-v:q-v, a-u:p-u].sum() > area*1.006:
+        return region
+    return [a, c, p-a, q-c]
+
+def living_regions(uid, atlas, living, frames, textures):
+    """Preserve the pose centre, its drawn height and ground contact."""
+    for index in living:
+        entry = frames.get(str(index))
+        if entry is None or entry.get("skip"):
+            continue
+        path = entry.get("texture") or atlas["frames"][index].get("texture", atlas["texture"])
+        if path not in textures:
+            textures[path] = np.array(Image.open(PROJECT / path.removeprefix("res://")).getchannel("A"))
+        old = entry["region"]
+        region = whole_pose(textures[path], old)
+        # Two hand-checked seams have no clear gutter. Match the old bounds
+        # as well as the frame number so a new sheet won't inherit the cuts.
+        # The archer's helmet meets the boot in the row above on sheet 042/07.
+        if uid == 42 and index == 119 and old == [1145, 263, 302, 238]:
+            region = [1144, 298, 304, 204]
+        # Keep the next spear out of the first row of sheet 043/05.
+        if uid == 43 and index == 81 and old == [519, 21, 239, 227]:
+            region = [518, 20, 241, 224]
+        if uid == 43 and index == 85 and old == [481, 248, 238, 231]:
+            region = [480, 244, 240, 236]
+        if region == old:
+            continue
+        x, y, width, height = entry["draw"]
+        new_width = height * region[2] / region[3]
+        entry["region"] = region
+        entry["draw"] = [round(x + (width-new_width)*0.5, 5), y, round(new_width, 5), height]
 
 
 def worker_regions(catalog, textures):
@@ -234,7 +336,7 @@ def formation_heading(uid, entries, atlas, clips, result):
         pose(index, 2, (0,1,2,3,3,2,1,0)[i * 8 // len(action)])
 
 
-def main():
+def main(check=False):
     manifest = read(PROJECT / "art/full/manifest.json")
     catalog = read(PROJECT / "art/production/catalog.json")
     definitions = read(PROJECT / "data/db/production_units.json")["units"]
@@ -309,12 +411,21 @@ def main():
             infantry_layout(manifest["runtimeAssets"], result)
         if uid in (38, 41, 43):
             formation_heading(uid, manifest["runtimeAssets"], atlas, clips, result)
+        living_regions(uid, atlas, living, result, textures)
         layouts[str(uid)] = result
     output = {"source": "HD pixels + art/production/catalog.json source frameBounds; tools/hd/rebuild_unit_layout.py",
               "units": layouts}
-    (PROJECT / "data/db/unit_display_layout.json").write_text(json.dumps(output, ensure_ascii=False, separators=(",", ":"))+"\n", encoding="utf-8")
+    target = PROJECT / "data/db/unit_display_layout.json"
+    body = json.dumps(output, ensure_ascii=False, separators=(",", ":"))+"\n"
+    if check:
+        if target.read_text(encoding="utf-8") != body:
+            raise SystemExit("Unit display data differs from the HD sheets. Run tools/hd/rebuild_unit_layout.py.")
+    else:
+        target.write_text(body, encoding="utf-8")
     print(f"Unit display layouts: {len(layouts)} types, {sum(map(len, layouts.values()))} poses; no image bytes changed")
 
 
 if __name__ == "__main__":
-    main()
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--check", action="store_true", help="compare the computed layout without writing it")
+    main(parser.parse_args().check)

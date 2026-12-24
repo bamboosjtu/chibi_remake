@@ -112,7 +112,7 @@ func run() -> void:
 	print("RESTORED GATE PASS four directions / actual save / 640-1280-1920")
 	# The same cavalry facing used to display 39px, then 17px and 14px.
 	# Measure actual rendered Sprite2D transforms across turn AND walk clips.
-	for uid in [30,32,36,45]:
+	for uid in [30,32,34,36,45,48]:
 		var parent:=Sprite2D.new();battle.add_child(parent)
 		var meta: Dictionary=battle.map_data.units[str(uid)]
 		var skin: Sprite2D=battle.remaster_art.create_unit_skin(parent,uid,battle.player_owner,Vector2i(meta.w,meta.h))
@@ -130,8 +130,18 @@ func run() -> void:
 		if uid==36:
 			battle.remaster_art.update_skin(skin,1,false,-1)
 			assert(skin.region_rect.size.x<180,"adjacent HD pose must not be included in the sample")
+			battle.remaster_art.update_skin(skin,20,false,-1)
+			assert(skin.region_rect.position.x<=663,"keep the rear of the horse")
+		if uid==34:
+			for frame in range(20,24):
+				battle.remaster_art.update_skin(skin,frame,false,-1)
+				assert(skin.region_rect.end.y>=573 and skin.region_rect.end.y<598,"include the wheel without sampling the next row")
+		if uid==48:
+			battle.remaster_art.update_skin(skin,28,false,-1)
+			assert(skin.region_rect.position.y<=856,"retain the top of the sail")
+		assert(skin.region_filter_clip_enabled,"filtering must stay inside this pose")
 		parent.free()
-	print("UNIT STATURE PASS worker / infantry / cavalry / archer across living facings and walk")
+	print("UNIT STATURE PASS worker / infantry / siege cart / cavalry / archer / ship across living facings and walk")
 	# Visible neutral house: left inspection, explicit attack target, real damage.
 	battle.visibility.current.fill(1);battle.visibility.explored.fill(1)
 	var house: Dictionary=battle.units.filter(func(u):return int(u.unit) in [24,25] and u.alive and u.die_t<0)[0]
