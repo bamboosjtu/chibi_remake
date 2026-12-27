@@ -9,8 +9,8 @@ Set-Location -LiteralPath $BuildRoot
 $workspaceLock=$null
 try {
     $workspaceLock=Enter-WorkspaceLock $BuildRoot 'build'
+    if ($SkipVerify) { Write-Warning '-SkipVerify is obsolete: builds never run runtime acceptance; keeping the switch is harmless.' }
     if ($SkipImport) { Write-Warning "-SkipImport is deprecated; new staging projects always import resources" }
-    if ($SkipVerify -and !$NoPublish) { throw '-SkipVerify requires -NoPublish; unverified builds cannot be published' }
     $sourceCommit=(& git -C $BuildRoot rev-parse HEAD 2>$null)
     if ($LASTEXITCODE -ne 0 -or !$sourceCommit) { throw 'Cannot identify the build commit' }
     $sourceChanges=@(& git -C $BuildRoot status --porcelain 2>$null)
@@ -79,29 +79,13 @@ try {
     & node (Join-Path $PSScriptRoot 'godot_cli.mjs') --timeout 1800 --log (Join-Path $candidate 'export.log') $godot --headless --path $stage --export-release 'Windows HD Art' $exe
     if ($LASTEXITCODE -ne 0) { throw 'Export failed' }
     [IO.File]::WriteAllText((Join-Path $candidate 'portable.txt'), 'userdata', (New-Object System.Text.UTF8Encoding $false))
-    & node (Join-Path $PSScriptRoot 'godot_cli.mjs') --timeout 180 --log (Join-Path $candidate 'acceptance-pack.log') $godot --headless --path $stage --script (Join-Path $PSScriptRoot 'gd/pack_acceptance.gd') -- $acceptanceStage (Join-Path $candidate 'ChibiAcceptance.testpack')
-    if ($LASTEXITCODE -ne 0) { throw 'Acceptance companion packaging failed' }
-    # Launch the candidate before it can be published. A build that exports but
-    # cannot load a map must fail here, not at the player's first click.
-    $verification='unverified'; $verificationNote=''
-    if ($SkipVerify) {
-        $verification='skipped'; $verificationNote='-SkipVerify'
-        Write-Warning 'Candidate was not launched (-SkipVerify); the manifest records verification=skipped'
-    } else {
-        # The same reviewed engine resolved above is used by candidate verification.
-        & (Join-Path $PSScriptRoot 'verify_candidate.ps1') -Executable $exe -StageDirectory $stage
-        if ($LASTEXITCODE -ne 0) { throw ('Candidate verification failed: exit ' + $LASTEXITCODE) }
-        $verification='candidate-smoke'
-        $verificationNote='release_tests + all maps + deterministic baselines'
-        Write-Output 'Candidate smoke passed'
-    }
     if (!$sourceDirty) {
         $finalHead=(& git -C $BuildRoot rev-parse HEAD 2>$null)
         if ($LASTEXITCODE -ne 0 -or $finalHead -ne $sourceCommit) { throw 'HEAD changed during the build' }
         $sourceChanges=@(& git -C $BuildRoot status --porcelain 2>$null)
         if ($LASTEXITCODE -ne 0 -or $sourceChanges.Count -gt 0) { throw 'Worktree changed during the clean build' }
     }
-    & (Join-Path $PSScriptRoot 'write_build_manifest.ps1') -Executable $exe -SourceCommit $sourceCommit -SourceDirty:$sourceDirty -Verification $verification -VerificationNote $verificationNote
+    & (Join-Path $PSScriptRoot 'write_build_manifest.ps1') -Executable $exe -SourceCommit $sourceCommit -SourceDirty:$sourceDirty -Verification 'build-only'
     if (!(Test-Path -LiteralPath (Join-Path $candidate 'build-manifest.json'))) { throw 'Build manifest missing' }
     if (!$NoPublish) { & (Join-Path $PSScriptRoot 'publish_release.ps1') -Executable $exe -AllowDirty:$AllowDirty }
     Write-Output "Built candidate: $candidate"

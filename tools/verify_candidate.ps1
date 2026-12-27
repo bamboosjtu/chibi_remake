@@ -8,7 +8,16 @@ $candidate=Split-Path $Executable -Parent
 $pack=[IO.Path]::ChangeExtension($Executable,'.pck')
 if (!(Test-Path -LiteralPath $Executable) -or !(Test-Path -LiteralPath $pack)) { throw 'Invalid candidate EXE/PCK' }
 if (Test-Path -LiteralPath (Join-Path $candidate 'release-info.json')) { throw 'Reverify the build candidate, not an installed version' }
+if (!$StageDirectory) {
+    $leaf=Split-Path $candidate -Leaf
+    if ($leaf -match '^candidate-(.+)$') {
+        $inferred=Join-Path $projectRoot ('_work/build/stage-'+$Matches[1])
+        if (Test-Path -LiteralPath (Join-Path $inferred 'release_inputs.json')) { $StageDirectory=$inferred }
+    }
+}
 if ($StageDirectory -and !(Test-Path -LiteralPath (Join-Path $StageDirectory 'release_inputs.json'))) { throw 'Explicit stage has no release input manifest' }
+$acceptancePack=Join-Path $candidate 'ChibiAcceptance.testpack'
+if (!(Test-Path -LiteralPath $acceptancePack) -and !$StageDirectory) { throw 'Candidate has no acceptance companion and no build stage; pass -StageDirectory' }
 $engine=Join-Path $candidate ('_validation-engine-'+[Guid]::NewGuid().ToString('N')+'.exe')
 $output=Join-Path $projectRoot ('_work/candidate-smoke/'+[Guid]::NewGuid().ToString('N'))
 . (Join-Path $PSScriptRoot 'workspace_lock.ps1')
@@ -19,6 +28,15 @@ $validationLock=Enter-CandidateValidationLock $candidate
 $priorAcceptance = $env:CHIBI_ACCEPTANCE
 try {
 $env:CHIBI_ACCEPTANCE = '1'
+$sourceEngine=$null
+if (!(Test-Path -LiteralPath $acceptancePack)) {
+    $acceptanceStage=$StageDirectory+'-acceptance'
+    if (!(Test-Path -LiteralPath $acceptanceStage -PathType Container)) { throw 'Build stage has no acceptance scripts directory' }
+    . (Join-Path $PSScriptRoot 'engine_environment.ps1')
+    $sourceEngine=Resolve-ChibiEngine $projectRoot
+    & node (Join-Path $PSScriptRoot 'godot_cli.mjs') --timeout 180 --log (Join-Path $candidate 'acceptance-pack.log') $sourceEngine --headless --path $StageDirectory --script (Join-Path $PSScriptRoot 'gd/pack_acceptance.gd') -- $acceptanceStage $acceptancePack
+    if ($LASTEXITCODE -ne 0 -or !(Test-Path -LiteralPath $acceptancePack)) { throw 'Acceptance companion packaging failed' }
+}
 $artifacts=@(Get-ChildItem -LiteralPath $candidate -File -Recurse | Where-Object { ($_.Extension -in @('.exe','.pck','.dll') -or $_.Name -eq 'portable.txt') -and $_.Name -notlike '_validation-engine*.exe' } | ForEach-Object {
     @{path=$_.FullName.Substring($candidate.Length+1).Replace('\','/');sha256=(Get-FileHash -LiteralPath $_.FullName).Hash}
 })
@@ -26,7 +44,7 @@ try {
     & node (Join-Path $PSScriptRoot 'run_regressions.mjs') --engine $Executable --native --maps --output (Join-Path $output 'maps')
     if ($LASTEXITCODE -ne 0) { throw "Candidate map loading failed: $output" }
     . (Join-Path $PSScriptRoot 'engine_environment.ps1')
-    $sourceEngine=Resolve-ChibiEngine $projectRoot
+    if (!$sourceEngine) { $sourceEngine=Resolve-ChibiEngine $projectRoot }
     Copy-Item -LiteralPath $sourceEngine -Destination $engine
     # Assertions enabled; native DLLs resolve beside this owned temporary engine.
     $nativeWorldArgs=@()

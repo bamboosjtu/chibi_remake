@@ -26,7 +26,7 @@
 | 50 指挥与界面 | [50.01 界面](50-command-ui/01-interface.md)：HUD、命令面板、光标、键鼠操作、菜单 |
 | 60 AI | [60.01 AI](60-ai/01-ai.md)：思考节拍、训练槽、建造与研究计划、进攻与撤退 |
 | 70 表现与媒体 | [70.01 音频与媒体](70-presentation/01-audio-media.md)：音乐、音效、开场与事件视频；[70.02 美术规格](70-presentation/02-art.md)：素材清单、命名、动画、地形装配、阵营色 |
-| 80 运行时与工程 | [80.01 技术架构](80-runtime/01-architecture.md)：分层、模块职责、数据流、固定步长、性能预算；[80.02 数据规格](80-runtime/02-data-spec.md)：关卡 JSON、数据库 JSON、字段字典；[80.03 存档与兼容](80-runtime/03-save-compat.md)：槽位、快照、校验、版本策略；[80.04 构建与发布](80-runtime/04-build-release.md)：依赖、构建管线、候选验证、回滚；[80.05 测试与验收](80-runtime/05-testing.md)：测试层级、自检、回归、门禁 |
+| 80 运行时与工程 | [80.01 技术架构](80-runtime/01-architecture.md)：分层、模块职责、数据流、固定步长、性能预算；[80.02 数据规格](80-runtime/02-data-spec.md)：关卡 JSON、数据库 JSON、字段字典；[80.03 存档与兼容](80-runtime/03-save-compat.md)：槽位、快照、校验、版本策略；[80.04 构建与发布](80-runtime/04-build-release.md)：依赖、构建管线、纯构建打包、独立验收、回滚；[80.05 测试与验收](80-runtime/05-testing.md)：测试层级、自检、回归、独立验收 |
 | 95 权利与分发 | [95.01 权利与分发](95-legal/01-legal.md)：内容分层、许可、分发边界与致谢 |
 
 ## 文档约定

@@ -26,11 +26,12 @@ try {
 $manifestPath=Join-Path $candidate 'build-manifest.json'
 if (!(Test-Path -LiteralPath $manifestPath)) { throw 'Candidate has no build manifest' }
 $build=Get-Content -Raw -Encoding UTF8 $manifestPath | ConvertFrom-Json
-# Record how the candidate was exercised. Never claim a manual pass we cannot see.
+# Publishing is a build/package operation. Runtime acceptance is an independent,
+# optional record and never a prerequisite for installing a valid build.
 $verification=if ($build.PSObject.Properties.Name -contains 'verification') { [string]$build.verification } else { 'unverified' }
 $verificationNote=if ($build.PSObject.Properties.Name -contains 'verificationNote') { [string]$build.verificationNote } else { 'manifest has no verification field' }
-if ($verification -ne 'candidate-smoke') {
-    throw ('Refusing to publish without candidate verification: ' + $verification)
+if ($verification -notin @('build-only','candidate-smoke','unverified','skipped')) {
+    throw ('Unsupported candidate verification state: ' + $verification)
 }
 . (Join-Path $PSScriptRoot 'native_dependencies.ps1')
 Assert-NativeDependencies $candidate $projectRoot
@@ -52,7 +53,11 @@ foreach ($file in $nativeFiles) {
     if (!(Test-Path -LiteralPath $path) -or (Get-FileHash -LiteralPath $path).Hash -ne $file.sha256) { throw ('Native dependency changed after build: '+$file.path) }
 }
 . (Join-Path $PSScriptRoot 'candidate_verification.ps1')
-$evidence=Assert-CandidateVerification $candidate $build
+$evidence=$null
+if ($verification -eq 'candidate-smoke') {
+    # Preserve validation for candidates that opted into recording acceptance evidence.
+    $evidence=Assert-CandidateVerification $candidate $build
+}
 if ($build.dirty -and !$AllowDirty) { throw 'Refusing to publish a dirty build: commit the source and rebuild' }
 $head=(& git -C $projectRoot rev-parse HEAD 2>$null)
 if (!$AllowDirty -and ([string]$build.commit -notmatch '^(?:[a-f0-9]{40}|[a-f0-9]{64})$' -or !$head)) { throw 'Build commit is unavailable; rebuild from a Git checkout' }
@@ -115,10 +120,18 @@ $noticeFiles=@(foreach ($relative in $requiredNotices) {
     if ($noticeHash -ne (Get-FileHash -LiteralPath (Join-Path $projectRoot $relative)).Hash) { throw 'Notice copy mismatch' }
     @{path=$relative;sha256=$noticeHash}
 })
-# Build metadata only: logs and validation evidence stay in the local candidate directory.
+# Build metadata only: logs and optional acceptance evidence stay in the local candidate directory.
 Copy-Item -LiteralPath $manifestPath -Destination (Join-Path $versionDir 'build-manifest.json')
-Copy-Item -LiteralPath (Join-Path $candidate 'verification.json') -Destination (Join-Path $versionDir 'verification.json')
-if ((Get-FileHash -LiteralPath (Join-Path $versionDir 'verification.json')).Hash -ne $build.verificationSha256) { throw 'Verification evidence copy mismatch' }
+$verificationSha256=''
+$verifiedMaps=@()
+$verifiedBaselines=@()
+if ($verification -eq 'candidate-smoke') {
+    Copy-Item -LiteralPath (Join-Path $candidate 'verification.json') -Destination (Join-Path $versionDir 'verification.json')
+    if ((Get-FileHash -LiteralPath (Join-Path $versionDir 'verification.json')).Hash -ne $build.verificationSha256) { throw 'Verification evidence copy mismatch' }
+    $verificationSha256=$build.verificationSha256
+    $verifiedMaps=@($evidence.results | Where-Object { $_.name -like 'load-*' } | ForEach-Object { $_.name.Substring(5) })
+    $verifiedBaselines=@($evidence.results | Where-Object { $_.name -like 'sim-*' } | ForEach-Object { $_.name })
+}
 $info=[ordered]@{
     schemaVersion=5
     nativeFiles=$nativeFiles
@@ -134,9 +147,9 @@ $info=[ordered]@{
     launcherSourceSha256=$launcherSourceHash
     verification=$verification
     verificationNote=$verificationNote
-    verificationSha256=$build.verificationSha256
-    verifiedMaps=@($evidence.results | Where-Object { $_.name -like 'load-*' } | ForEach-Object { $_.name.Substring(5) })
-    verifiedBaselines=@($evidence.results | Where-Object { $_.name -like 'sim-*' } | ForEach-Object { $_.name })
+    verificationSha256=$verificationSha256
+    verifiedMaps=$verifiedMaps
+    verifiedBaselines=$verifiedBaselines
 }
 $infoJson=$info | ConvertTo-Json -Depth 8
 [IO.File]::WriteAllText((Join-Path $versionDir 'release-info.json'), $infoJson, (New-Object System.Text.UTF8Encoding $false))

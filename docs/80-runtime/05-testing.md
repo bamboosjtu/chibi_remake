@@ -1,6 +1,6 @@
 # 80.05 测试与验收
 
-> 本章定义测试层级、运行方式、覆盖矩阵与发布门禁。回归入口随代码维护，本文档只规定契约与判据。
+> 本章定义测试层级、运行方式、覆盖矩阵与独立验收判据。回归入口随代码维护，本文档只规定契约与判定标准。构建、安装和分卷流程不运行这里的实机测试。
 
 ## 1. 层级
 
@@ -10,11 +10,11 @@
 | 模拟摘要 | `--simtest=<秒>` | 固定 tick 后的状态摘要，跨版本/跨速度回归 |
 | 独立回归 | `tools/gd/test_*.gd` | 子系统与跨系统场景，断言式 |
 | 数据与工具 | `tools/test_*.mjs`、`test_publish.ps1` | 关卡数据、开局配置、内容管线、发布夹具 |
-| 候选冒烟 | `tools/verify_candidate.ps1` | 实际 EXE 全地图加载、同一 PCK 的完整 release 套件与已登记模拟基线；跳过时只能生成未发布候选 |
+| 独立候选验收 | `tools/verify_candidate.ps1` | 独立按需验收：实际 EXE 全地图加载、同一 PCK 的完整 release 套件、已登记模拟基线与标准性能；不参与构建或发布 |
 | 本地 CI | `tools/ci_windows.ps1` | 默认文档、素材清单、架构与最小冒烟；`-FullRegression` 扩展到完整回归 |
 | 托管门禁 | `.github/workflows/ci.yml` | 单一工作流四个作业：`contracts` 聚合 `tools/ci_lightweight.mjs` 六组契约；`simulation`/`engine`/`continuation` 跑无素材依赖的引擎门禁 |
 
-GitHub Actions 只有一个 `ci` 工作流，四个作业都随推送与拉取请求执行：`contracts` 把架构、注册表、数据、文档、仓库完整性和工具检查交给 `tools/ci_lightweight.mjs` 聚合成一次运行（单项失败不跳过后续检查，最终 job 保留失败状态），并补克隆输入声明、工作流自检与 PowerShell 解析；`simulation` 在无 LFS 美术的条件下执行完整已登记模拟基线、34 张地图启动与存档/Schema 回归；`engine` 执行 Godot 脚本套件、组合注册表、三组"必须拒绝启动"的负例，并拉取两张地形源图运行地形管线；`continuation` 以四图矩阵各起一个独立进程跑 0/31/120/450/900/1800 tick 的续跑。**引擎自检（`--selftests`）不在托管 CI 运行**：自检会挂载单位表现，缺少运行素材时恢复阶段会因缺图集失败；它由 `tools/ci_windows.ps1 -FullRegression` 与发布候选验证在具备运行素材的环境执行，`run_regressions.mjs` 也会在素材仍是 LFS 指针时拒绝该参数。完整源码发布套件、缺表现资源恢复、热路径预算、Windows 启动器与打包安全属于发布验收，由本地 `tools/ci_windows.ps1 -FullRegression`、`tools/release.ps1` 与 `verify_candidate.ps1` 执行；CI 不代替 Windows EXE、GPU、性能和打包验收。
+GitHub Actions 只有一个 `ci` 工作流，四个作业都随推送与拉取请求执行：`contracts` 把架构、注册表、数据、文档、仓库完整性和工具检查交给 `tools/ci_lightweight.mjs` 聚合成一次运行（单项失败不跳过后续检查，最终 job 保留失败状态），并补克隆输入声明、工作流自检与 PowerShell 解析；`simulation` 在无 LFS 美术的条件下执行完整已登记模拟基线、34 张地图启动与存档/Schema 回归；`engine` 执行 Godot 脚本套件、组合注册表、三组"必须拒绝启动"的负例，并拉取两张地形源图运行地形管线；`continuation` 以四图矩阵各起一个独立进程跑 0/31/120/450/900/1800 tick 的续跑。**引擎自检（`--selftests`）不在托管 CI 运行**：自检会挂载单位表现，缺少运行素材时恢复阶段会因缺图集失败；它由本地 `tools/ci_windows.ps1 -FullRegression` 或 `tools/verify_candidate.ps1` 在具备运行素材的环境执行，`run_regressions.mjs` 也会在素材仍是 LFS 指针时拒绝该参数。完整源码发布套件、缺表现资源恢复、热路径预算、Windows 启动器与打包安全属于本地独立回归，由 `tools/ci_windows.ps1 -FullRegression` 与 `verify_candidate.ps1` 按需执行；`tools/release.ps1` 只负责构建、安装与分卷，CI 和发布流程都不能代替独立的 Windows EXE、GPU 与性能验收。
 
 ## 2. 引擎自检
 
@@ -90,9 +90,9 @@ SIMTEST: 15.0s tick=450 digest=<FNV-1a>
 | 开局数据 | `test_opening_forces.mjs`、`test_opening_forces.gd` |
 | 内容与发布 | `test_content_pipeline.mjs`、`test_publish.ps1`、`test_bootstrap.mjs` |
 
-## 6. 人工验收与候选冒烟
+## 6. 人工验收与独立候选验收
 
-构建会在导出后自动对候选包运行下面的基础冒烟、全部已登记 release 用例、全部地图加载及两档确定性基线，失败即构建失败；发布重新校验证据覆盖与产物哈希，不会把它标记为人工验收通过。画面、手感与关卡的最终验收仍由人工完成。
+构建、安装和分卷只编译并打包资源，不会自动对候选包运行下面的实机测试，也不要求提供测试证据。需要机器验收时，在候选构建完成后单独运行 `verify_candidate.ps1`；结果只属于这次独立验收，不会把它标记为人工验收通过。画面、手感与关卡的最终验收仍由人工完成。
 
 `release_tests.json` 的基础冒烟入口：
 
@@ -111,14 +111,14 @@ SIMTEST: 15.0s tick=450 digest=<FNV-1a>
 # 源码最小冒烟
 node tools/run_regressions.mjs --suite tools/inputs/release_tests.json
 
-# 对已构建候选重跑同一清单（构建已自动执行）
+# 独立验收已构建候选（按需执行，不参与构建或发布）
 powershell -NoProfile -File tools/verify_candidate.ps1 -Executable '<候选目录>\ChibiRTS.exe'
 
 # 完整源码 CI
 powershell -NoProfile -File tools/ci_windows.ps1 -FullRegression
 ```
 
-候选冒烟复用统一运行器的超时、退出码、脚本错误和 PASS 标记判据；临时引擎位于候选目录以使用同包 DLL，结束时删除，结果放入 `_work/candidate-smoke`。清单记录 `verification=candidate-smoke` 时只说明该清单跑过，不代表人工验收；`-SkipVerify` 或旧候选记为 `skipped`/`unverified`，不可发布；`-SkipVerify` 必须同时指定 `-NoPublish`。
+独立验收复用统一运行器的超时、退出码、脚本错误和 PASS 标记判据。它使用构建暂存目录按需生成 `ChibiAcceptance.testpack`（默认从 `candidate-<构建ID>` 找到同 ID 的 `stage-<构建ID>`，也可显式传 `-StageDirectory`），把临时引擎放在候选目录以使用同包 DLL，结束时删除，结果放入 `_work/candidate-smoke` 和候选的 `verification.json`，并把候选清单记录为 `verification=candidate-smoke`。普通构建不生成这些验收文件，清单记录 `verification=build-only`；验收结论不代表人工验收，也不影响候选安装、发布或分卷。
 
 ## 7. 测试原则
 
@@ -131,7 +131,7 @@ powershell -NoProfile -File tools/ci_windows.ps1 -FullRegression
 
 ## 8. 证据与记录
 
-- 发布的 `build-manifest.json` 随版本目录发布，只记录构建产物；导出日志与详细证据留在本地候选目录；机器摘要 `verification.json` 随版本保存。
+- 发布的 `build-manifest.json` 随版本目录发布，只记录构建产物；导出日志与详细证据留在本地候选目录。默认发布版本不含 `verification.json`；只有候选另行完成并记录了独立实机验收时，才会随该候选保存机器摘要。
 - 本地验证摘要存放在 `_work/verification/`，不进入 Git。
 - 文档不记录测试轮次、日期与历史通过率；变更由提交历史与发布证据承载。
 
@@ -145,14 +145,14 @@ powershell -NoProfile -File tools/ci_windows.ps1 -FullRegression
 | 数据测试 | `tools/test_*.mjs` |
 | 发布测试清单 | `tools/inputs/release_tests.json` |
 | 基线 | `tools/inputs/baselines.json` |
-| 候选验证 | `tools/verify_candidate.ps1`、`tools/gd/verify_*.gd` |
+| 独立候选验收 | `tools/verify_candidate.ps1`、`tools/gd/verify_*.gd` |
 | CI | `tools/ci_windows.ps1` |
 
 ## 10. 验收要点
 
 - 自检与回归失败必须非零退出，不允许“只打印不判负”。
 - 摘要变化必须伴随基线更新与原因说明。
-- 发布前由人工决定验收范围与是否接受当前产物。
+- 发布流程不自动执行实机测试；验收范围与是否另做独立验收由人工决定，不阻塞编译、打包和安装。
 - 测试不依赖编辑器缓存与玩家目录。
 - 每条规格规则至少有一个正向与一个负向用例（或明确标注为未覆盖）。
 
@@ -188,7 +188,7 @@ powershell -NoProfile -File tools/ci_windows.ps1 -FullRegression
 
 `test_research_rules` 覆盖真实 `_kill` 当帧释放槽位；`test_team_lifecycle` 覆盖仅含成员的控制组、混合控制组保留其他单位、死亡动画中存读及最终解绑。发布测试将原生 DLL 和 EXE/PCK 共同校验、复制；任一 DLL 被更改时保持旧启动指针。
 
-候选冒烟将引擎临时置于候选目录，使用同包解码库，退出后删除；运行器隔离 APPDATA 与 LOCALAPPDATA。模拟报告保留 world 整数基线和子系统摘要。`test_public_audio` 按需构建小型 PCK，检查实际音乐、音效和混音采样。
+独立候选验收将引擎临时置于候选目录，使用同包解码库，退出后删除；运行器隔离 APPDATA 与 LOCALAPPDATA。模拟报告保留 world 整数基线和子系统摘要。`test_public_audio` 按需构建小型 PCK，检查实际音乐、音效和混音采样。
 
 `test_clock_ui` 通过真实菜单控件验证设置面板、四档速度、Esc 返回、暂停、存读档与结束战役入口；`test_texture_states` 验证无编辑器缓存时的正式高清解码、缓存命中、原图缺失警告级与正式高清缺失错误级。
 
@@ -201,7 +201,7 @@ node tools/run_regressions.mjs --selftests --baselines --maps --suite tools/inpu
 
 `test_modular_battle` 验证表现节点所有权、无效存档原子拒绝、稳定世界访问入口、恢复后的 UID 注册表以及关闭战场后的组件释放。架构测试覆盖移动、战斗和生产并发状态的存档续跑。模拟摘要与子系统摘要逐项比较 `baselines.json`，纯结构重构不能修改该文件来消除差异。
 
-`tools/build_release.ps1 -SkipData -NoPublish` 生成并验证候选，不切换发布版本指针；增加 `-SkipVerify` 才跳过验证。
+`tools/build_release.ps1 -SkipData -NoPublish` 只编译并打包候选，不运行实机测试，也不切换发布版本指针；实机验收由 `tools/verify_candidate.ps1` 单独按需执行。
 
 ### 秘籍、计谋与阵法
 
@@ -275,7 +275,7 @@ pwsh -NoProfile -File tools/bench_full_battle.ps1 -DeveloperSource -Stress -Prof
 
 `test_pressure_contracts` 校验坐标与接触缓存的精度、失效、剖析一致性及两种人口工作负载。`test_native_math`、`test_native_geometry` 和 `test_native_world` 分别对照 2,000 个状态夹具、16,000 次攻击更新、160 轮完整视野更新、800 个接触/占格夹具、100 个有序分离选择，以及 660 单位的六个完整世界采样点。无原生后端时保留脚本执行；Windows 的原生数学测试必须实际加载 DLL。
 
-新候选验证强制连续三轮正式 PCK 标准场景全部通过，并把结果写入 `verification.json` 的 `standardPerformance`。`test_benchmark_evidence.ps1` 验证缺轮、暂停、调试构建、慢时钟、低分辨率、剖析运行及缺失/非有限指标均被拒绝。这个标准门禁不单独认证压力实时性，压力结果仍需独立查看对应的 JSON 报告。
+独立候选验收要求连续三轮正式 PCK 标准场景全部通过，才能把结果写入 `verification.json` 的 `standardPerformance`。`test_benchmark_evidence.ps1` 验证缺轮、暂停、调试构建、慢时钟、低分辨率、剖析运行及缺失/非有限指标均被拒绝。该性能门禁不参与构建或发布，也不单独认证压力实时性，压力结果仍需独立查看对应的 JSON 报告。
 
 
 ### GPU 绘制对照

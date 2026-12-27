@@ -12,11 +12,12 @@ name: ci
 #                 "must refuse to start" negatives and the terrain pipeline.
 #   continuation  four-map state/AI continuation matrix (one process per map).
 #
-# Release acceptance stays local: the full source release suite (31 tests),
-# missing-presentation recovery, hot-path budgets, packaging safety and the
-# Windows launcher are executed by tools/release.ps1 / verify_candidate.ps1 /
-# tools/ci_windows.ps1 -FullRegression on the reference machine. CI is not a
-# substitute for Windows EXE, GPU or performance acceptance.
+# Release builds only compile, export and package; they do not run live tests.
+# Independent Windows acceptance stays local: the full source release suite,
+# missing-presentation recovery, hot-path budgets, packaging safety, the Windows
+# launcher and candidate verification are executed on demand by
+# tools/verify_candidate.ps1 / tools/ci_windows.ps1 -FullRegression. CI is not
+# a substitute for Windows EXE, GPU or performance acceptance.
 
 on:
   push:

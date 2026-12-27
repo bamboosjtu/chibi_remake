@@ -2,12 +2,12 @@ param(
     [Parameter(Mandatory=$true)][string]$Executable,
     [string]$SourceCommit,
     [switch]$SourceDirty,
-    [ValidateSet('candidate-smoke','skipped','unverified')][string]$Verification = 'unverified',
-    [string]$VerificationNote = ''
+    [ValidateSet('build-only','candidate-smoke')][string]$Verification = 'build-only',
+    [string]$VerificationNote = 'build and package only; runtime acceptance is independent'
 )
-# Packaging metadata plus how the candidate was exercised. `unverified` records
-# a build that was never launched, so publish_release can report it instead of
-# silently claiming a manual pass.
+# Packaging metadata. The default `build-only` records that runtime acceptance
+# was not part of the build; `candidate-smoke` is written only by the optional,
+# standalone verify_candidate flow after it has collected passing evidence.
 $ErrorActionPreference='Stop'
 $projectRoot=Split-Path $PSScriptRoot -Parent
 $Executable=[IO.Path]::GetFullPath($Executable)

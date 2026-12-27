@@ -28,12 +28,25 @@ $head=(& git -C $root rev-parse HEAD 2>$null)
 $build=Get-Content -Raw (Join-Path $candidate 'build-manifest.json') | ConvertFrom-Json
 if ($build.commit -ne $head) { throw 'Default manifest generation must preserve the actual Git commit' }
 if ($build.PSObject.Properties.Name -contains 'validated') { throw 'Build metadata must not claim acceptance' }
+if ($build.verification -ne 'build-only' -or $build.verificationSha256 -ne '' -or (Test-Path -LiteralPath (Join-Path $candidate 'verification.json'))) {
+    throw 'Default manifest must describe a build-only candidate without runtime acceptance evidence'
+}
+& (Join-Path $PSScriptRoot 'write_build_manifest.ps1') -Executable $exe -SourceCommit $head -SourceDirty:$false -Verification build-only
 [IO.File]::WriteAllText((Join-Path $release 'current.json'),'{"directory":"versions/old"}')
 $before=(Get-FileHash -LiteralPath (Join-Path $release 'current.json')).Hash
-try { & (Join-Path $PSScriptRoot 'publish_release.ps1') -Executable $exe -ReleaseRoot $release; throw 'Unverified candidate accepted' }
-catch { if ($_.Exception.Message -notmatch 'without candidate verification') { throw } }
+& (Join-Path $PSScriptRoot 'publish_release.ps1') -Executable $exe -ReleaseRoot $release
+$buildOnlyPointer=Get-Content -Raw -LiteralPath (Join-Path $release 'current.json') | ConvertFrom-Json
+$buildOnlyRoot=Join-Path $release $buildOnlyPointer.directory
+$buildOnlyInfo=Get-Content -Raw -LiteralPath (Join-Path $buildOnlyRoot 'release-info.json') | ConvertFrom-Json
+if ($buildOnlyInfo.verification -ne 'build-only' -or $buildOnlyInfo.verificationSha256 -ne '' -or
+    @($buildOnlyInfo.verifiedMaps).Count -ne 0 -or @($buildOnlyInfo.verifiedBaselines).Count -ne 0) {
+    throw 'Build-only release must not claim machine acceptance coverage'
+}
+if (Test-Path -LiteralPath (Join-Path $buildOnlyRoot 'verification.json')) { throw 'Build-only release must not ship verification evidence' }
+Write-Output 'BUILD-ONLY PUBLISH PASS no runtime tests or evidence required'
+$before=(Get-FileHash -LiteralPath (Join-Path $release 'current.json')).Hash
 # This is a filesystem/metadata fixture, not a gameplay acceptance run.
-# Synthetic passing results let us exercise publisher rejection and atomicity.
+# Synthetic passing results exercise the optional verification record and its atomic refresh.
 $suitePath=Join-Path $PSScriptRoot 'inputs/release_tests.json'
 $baselinePath=Join-Path $PSScriptRoot 'inputs/baselines.json'
 $names=@((Get-Content -Raw -Encoding UTF8 $suitePath | ConvertFrom-Json).tests | ForEach-Object { $_.script })
@@ -124,7 +137,7 @@ try {
     catch { if ($_.Exception.Message -notmatch 'no verification evidence') { throw } }
 } finally { Move-Item -LiteralPath ($evidencePath+'.missing') -Destination $evidencePath }
 if ((Get-FileHash -LiteralPath (Join-Path $release 'current.json')).Hash -ne $before) { throw 'Verification rejection changed current pointer' }
-Write-Output 'VERIFICATION GATE PASS unverified / missing / failed / incomplete evidence rejected'
+Write-Output 'OPTIONAL EVIDENCE PASS matching verified candidate required / failed or incomplete evidence rejected'
 try { & (Join-Path $PSScriptRoot 'publish_release.ps1') -Executable $exe -ReleaseRoot $release -FailBeforeCommit; throw 'Failure was not injected' }
 catch { if ($_.Exception.Message -notmatch 'Injected failure') { throw } }
 if ((Get-FileHash -LiteralPath (Join-Path $release 'current.json')).Hash -ne $before) { throw 'Failed publish changed current pointer' }
@@ -250,3 +263,9 @@ try { & (Join-Path $PSScriptRoot 'publish_release.ps1') -Executable $exe -Releas
 catch { if ($_.Exception.Message -notmatch 'changed after build') { throw } }
 if ((Get-FileHash -LiteralPath (Join-Path $release 'current.json')).Hash -ne $beforeTamper) { throw 'Rejected candidate changed pointer' }
 Write-Output 'ARCH-021 PASS: failure preserves current pointer; immutable pair; launcher arguments'
+$buildSource=Get-Content -Raw -Encoding UTF8 -LiteralPath (Join-Path $PSScriptRoot 'build_game.ps1')
+if ($buildSource -match 'verify_candidate\.ps1|pack_acceptance\.gd|run_regressions\.mjs') {
+    throw 'Release build must not invoke runtime acceptance or emit its companion package'
+}
+if ($buildSource -notmatch "-Verification 'build-only'") { throw 'Release build must write a build-only manifest' }
+Write-Output 'BUILD-ONLY PIPELINE PASS compile/package cannot call runtime acceptance'

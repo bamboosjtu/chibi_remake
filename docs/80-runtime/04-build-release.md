@@ -2,6 +2,8 @@
 
 > 按步骤执行的操作手册见根目录 [release.md](../../release.md)。本章说明构建职责、产物契约与版本切换；测试工具见[测试与验收](05-testing.md)。
 
+构建和发布只负责编译、导入导出和资源打包，不启动游戏执行实机验收。实机回归、确定性基线与性能检查是独立的按需活动，不是构建、安装或分卷的准入门禁。
+
 ## 1. 依赖与输入
 
 构建依赖 Node.js 22、PowerShell 5.1 或 7、Godot 4.7.2 Windows x86_64 引擎和同版本导出模板。启动器使用 Windows .NET Framework 4 的 `csc.exe` 编译。引擎放在仓库根目录；模板可通过 `CHIBI_GODOT_TEMPLATES` 指定。
@@ -19,9 +21,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build_release.ps1 -S
 | `-SkipData` | 复用现有 `data/*.json`，日常修改采用此方式 |
 | `-NoPublish` | 只生成候选包，不改变当前版本 |
 | `-SkipImport` | 仅为旧调用保留；新暂存工程仍会导入资源 |
-| `-SkipVerify` | 跳过候选冒烟；清单记 `verification=skipped`，只允许与 `-NoPublish` 一起使用；未验证候选不可发布 |
 
-`build_release.ps1` 转发到 `build_game.ps1`。导出成功后构建会**启动候选包**运行全部地图加载、`release_tests.json` 的发布回归、两档确定性基线及连续三轮正式 PCK 标准性能（`verify_candidate.ps1`），通过后才写清单并进入发布；失败则整次构建失败。这一层只证明"包能载入关卡并跑通核心交互"，画面与玩法验收仍由人工完成。
+`build_release.ps1` 转发到 `build_game.ps1`。构建在导出 EXE、PCK 和配套动态库后写入构建清单，然后直接进入可选的安装步骤；**不会启动候选包**，也不运行实机地图加载、发布回归、确定性基线、存档测试或性能检查。需要这些结果时单独运行 `tools/verify_candidate.ps1`。
 
 ## 3. 构建职责
 
@@ -29,26 +30,28 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build_release.ps1 -S
 2. 按参数导出或复用关卡数据，核对运行资源白名单与全部输入的 SHA-256。
 3. `stage_release.mjs` 创建独立暂存工程与 `release_inputs.json`，干净构建从对应提交读取脚本、场景、配置和测试脚本，并校验该提交的 LFS 指针。
 4. `build_terrain.mjs` 验证 `source/terrain` 的版本化源输入，并按源内容、地图、烘焙器及编码参数重建或命中 `_work/terrain`；`dedupe_terrain.mjs` 合并同内容分块并重写引用。
-5. 在新暂存工程中复用 `_work/build/import-cache` 里匹配的 Godot 导入结果，导入其余资源，再按 `Windows HD Art` 导出独立 EXE/PCK、配套原生库和绿色存储配置。
-6. 先用实际 EXE 加载全部地图，再用启用断言的临时引擎挂载同一 PCK，运行发布回归、确定性基线、连续三轮标准性能，以及真实 EXE 的绿色/系统模式保存与重启读取，写出绑定 EXE/PCK/DLL/存储配置哈希的 `verification.json`。
-7. `write_build_manifest.ps1` 补齐原生库声明文件并生成 `build-manifest.json`。
-8. 按参数保留候选，或调用 `publish_release.ps1` 安装正式版本。
+5. 在新暂存工程中复用 `_work/build/import-cache` 里匹配的 Godot 导入结果，导入其余资源。
+6. 按 `Windows HD Art` 导出 EXE、PCK 与配套 DLL，并写入 `portable.txt`。
+7. `write_build_manifest.ps1` 补齐原生库声明文件并生成 `build-manifest.json`，记录 `verification="build-only"` 和产物哈希，不读取或生成 `verification.json`。
+8. 按参数保留候选，或调用 `publish_release.ps1` 安装正式版本。构建不生成 `ChibiAcceptance.testpack`。
 
-构建仍处理缺失输入、非零导出退出码、EXE/PCK 配套及原生依赖完整性等产物错误。候选冒烟通过不代表游戏已完成人工验收。
+构建仍处理缺失输入、非零导出退出码、EXE/PCK 配套及原生依赖完整性等产物错误。构建成功只说明产物完成编译、导出和打包，不代表执行过实机验收。
 
-地形缓存按地图复用，缓存命中时保留已指向同一内容的文件链接。图集、音频和字体按文件复用导入结果，检查素材、导入配置、引擎和生成件的哈希。暂存工程每次新建，Godot 仍扫描该工程。改动素材、导入配置或引擎会使相关结果失效，缺失或损坏的导入结果会重新生成。PCK 每次完整封装，新候选继续运行全部机器验收。已经验收且对应当前提交的同一候选可直接交给 `publish_release.ps1`，省去重新构建。
+地形缓存按地图复用，缓存命中时保留已指向同一内容的文件链接。图集、音频和字体按文件复用导入结果，检查素材、导入配置、引擎和生成件的哈希。暂存工程每次新建，Godot 仍扫描该工程。改动素材、导入配置或引擎会使相关结果失效，缺失或损坏的导入结果会重新生成。PCK 每次完整封装。构建、安装和分卷不读取验收结果，也不恢复已删除的验收证据；独立验收可在候选构建完成后按需运行。
 
-构建、Windows CI、候选验证和清理在同一工作树中串行。资源导入和导出各有 30 分钟上限，验收伴生包封装有 3 分钟上限。命令输出对应的日志路径及超时时距最后一条输出的时间。机械盘上同时进行其他磁盘密集工作会增加加载耗时，独立 SSD 工作树可用于复测。
+构建、Windows CI、独立候选验收和清理在同一工作树中串行。资源导入和导出各有 30 分钟上限；独立验收的伴生包封装有 3 分钟上限。命令输出对应的日志路径及超时时距最后一条输出的时间。机械盘上同时进行其他磁盘密集工作会增加加载耗时，独立 SSD 工作树可用于复测。
 
 ## 4. 构建清单与发布
 
-`build-manifest.json` 记录构建起点的提交、工作区改动标记、生成时间、引擎版本、候选冒烟结果（`candidate-smoke` / `skipped` / `unverified`），以及 EXE/PCK、DLL 和声明文件的哈希；干净构建另记录源文件快照和 LFS 指针校验结果。schema 3 同时记录 `verification.json` 的哈希。`publish_release.ps1` 重新核对证据、全部必测项目和产物哈希；无证据、证据失败、覆盖不全、清单过期或产物变化均拒绝发布。
+`build-manifest.json` 记录构建起点的提交、工作区改动标记、生成时间、引擎版本、构建模式（`build-only`），以及 EXE/PCK、DLL 和声明文件的哈希；干净构建另记录源文件快照和 LFS 指针校验结果。默认清单的 `verificationSha256` 为空。`publish_release.ps1` 核对清单、产物和原生依赖哈希；它不要求 `verification.json`、测试覆盖或性能结果，清单过期或产物变化仍会拒绝安装。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\publish_release.ps1 -Executable '<候选目录>\ChibiRTS.exe'
 ```
 
-发布依赖构建清单和机器验收摘要 `verification.json`，不依赖运行日志或画面报告。发布脚本确认产物未被修改、复制完整依赖与声明文件、编译或复用启动器，最后原子切换版本指针。`docs/`、测试日志与画面证据留在仓库或本地候选目录；体积很小的 `verification.json` 随版本保存。构建清单的 `dirty=true` 或 `commit` 与当前 `HEAD` 不一致时，发布脚本拒绝安装。
+发布只依赖构建清单、运行产物、完整依赖与声明文件，不依赖运行日志、画面报告或实机验收。发布脚本确认产物未被修改、复制完整依赖与声明文件、编译或复用启动器，最后原子切换版本指针。`docs/`、测试日志与画面证据留在仓库或本地候选目录；默认发布的版本不含 `verification.json`。构建清单的 `dirty=true` 或 `commit` 与当前 `HEAD` 不一致时，发布脚本拒绝安装。
+
+独立运行 `verify_candidate.ps1` 时，它会从对应暂存目录按需生成 `ChibiAcceptance.testpack` 并在候选目录保存 `verification.json`，同时在候选清单中记录 `verification="candidate-smoke"`。发布脚本和分卷脚本仍兼容已有这种可选记录的候选，但该记录不是新构建或发布的必备条件。
 
 ## 5. 产物契约
 
@@ -65,7 +68,6 @@ release/
     ├── LICENSE
     ├── NOTICE.md
     ├── release-info.json
-    ├── verification.json
     └── build-manifest.json
 ```
 
@@ -75,11 +77,11 @@ release/
 - PCK 与 EXE 同名同目录，导出预设保持 `binary_format/embed_pck=false`。
 - 包体大小不设上限；GitHub 发布资产按 900 MiB 分卷，本地版本目录不受此限制。
 - 版本目录唯一且不可变；发布不覆盖或删除旧版本。
-- `release-info.json` 使用 schema 5，记录构建与发布元数据、验收证据哈希、已验证地图和基线；`verification=candidate-smoke` 仅表示机器验收，不写入 `validated=true`。
+- `release-info.json` 使用 schema 5，记录构建与发布元数据。默认 `verification=build-only`，`verificationSha256` 为空且已验证地图、基线为空；只有候选另行完成独立验收时才记录 `candidate-smoke` 与对应摘要，不写入 `validated=true`。
 - 文件复制、声明缺失或启动器替换失败时，旧指针保持不变。
 - 启动器优先读取主指针，损坏时读取备份；运行中的旧游戏不会因指针切换而更换文件。
 
-代码签名与 detached checksum 签名在当前发布策略中仍是可选项；SHA-256 用于完整性检查。`tools/sign_release_checksums.ps1` 提供分离签名的写入/验签夹具，正式发行若启用签名须配置证书并把签名纳入发布检查。机器验收、不可变版本目录和原子指针切换继续执行。
+代码签名与 detached checksum 签名在当前发布策略中仍是可选项；SHA-256 用于完整性检查。`tools/sign_release_checksums.ps1` 提供分离签名的写入/验签夹具，正式发行若启用签名须配置证书并把签名纳入发布检查。不可变版本目录和原子指针切换继续执行。
 
 ## 6. 回滚与清理
 
@@ -89,7 +91,7 @@ release/
 
 ## 7. 本地试玩与发布打包
 
-GitHub Actions 只有一个 `ci` 工作流、四个作业：`contracts`（静态契约、克隆输入声明、工作流自检、PowerShell 解析）、`simulation`（确定性基线、34 图启动、存档套件）、`engine`（Godot 脚本套件、组合注册表、启动拒绝负例、地形管线）、`continuation`（四图续跑矩阵）。引擎自检、完整源码发布套件、缺表现资源恢复、热路径预算、Windows 启动器编译与打包安全套件属于发布验收，由本地 `tools/ci_windows.ps1 -FullRegression`、`tools/release.ps1` 与 `verify_candidate.ps1` 执行；CI 不拉取美术母版。统一入口 `tools/release.ps1` 提供两个模式。
+GitHub Actions 只有一个 `ci` 工作流、四个作业：`contracts`（静态契约、克隆输入声明、工作流自检、PowerShell 解析）、`simulation`（确定性基线、34 图启动、存档套件）、`engine`（Godot 脚本套件、组合注册表、启动拒绝负例、地形管线）、`continuation`（四图续跑矩阵）。引擎自检、完整源码发布套件、缺表现资源恢复、热路径预算、Windows 启动器编译与打包安全套件属于独立的本地回归，由 `tools/ci_windows.ps1 -FullRegression` 与 `verify_candidate.ps1` 执行；CI 不拉取美术母版。统一入口 `tools/release.ps1` 提供 `preview` 与 `release` 两个模式，只做构建、安装与分卷，不执行这些回归。
 
 ```powershell
 # 试玩：构建并安装到 release/versions，允许未提交改动
@@ -99,7 +101,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode prev
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode release -Tag v0.1.6
 ```
 
-- `preview` 写入 `release/versions/<时间>_<提交>_<ID>` 并切换 `release/current.json`，双击 `release\ChibiRTS.exe` 即可试玩；`-SkipBuild` 只打印当前版本。
+- `preview` 构建并写入 `release/versions/<时间>_<提交>_<ID>`，切换 `release/current.json`，双击 `release\ChibiRTS.exe` 即可试玩；`-SkipBuild` 只打印当前版本。它不启动游戏或执行测试。
 - `release` 要求工作区干净、构建清单提交与 `origin` 上 `-Tag` 指向的提交一致；`tools/package_release.ps1` 按 `release-files.json` 在独立目录生成分卷、重组脚本、校验和与发布说明，成功后替换 `dist/package`。
 - 发布资产采用扁平命名（例如 `licenses-ffmpeg-LICENSE-ffmpeg.txt`），避免 GitHub 资产名不能含路径的问题；所有资产都小于 1 GiB。
 - 手动上传：
@@ -112,7 +114,7 @@ gh release upload v0.1.6 dist/package/* --clobber
 
 - 下载包后先运行 `join-release.ps1` 合并分卷并校验 SHA256，再启动 `ChibiRTS.exe`。
 
-发布和分卷当前不强制代码签名或 detached checksum 签名；若启用，`tools/sign_release_checksums.ps1` 负责写入/验签，验收、完整性哈希及原子版本切换继续作为发行门禁。
+发布和分卷当前不强制代码签名或 detached checksum 签名；若启用，`tools/sign_release_checksums.ps1` 负责写入/验签，完整性哈希及原子版本切换继续作为发布检查。
 
 地形缓存键包含实际引擎二进制 SHA-256、源输入、烘焙脚本和编码参数。同版本号的不同引擎构建也必须重新烘焙。`tools/inputs/terrain_equivalence.sha256` 保留历史 JPEG 的 q78 传输哈希及文件顺序，配套 JSON 记录源输入身份、34 图几何摘要及 LOD 数量。连续地表使用 `tools/inputs/terrain_surface_v2.json` 的逐图摘要。它同时绑定历史路径清单与绘画源输入。重建必须核对每个文件的内容、引用、矩形及 LOD，不能用改写历史清单来接受画面变化。
 
@@ -127,4 +129,4 @@ gh release upload v0.1.6 dist/package/* --clobber
 
 暂存清单包含该库及 Godot C++ MIT 许可证。Godot 将库复制到发行 EXE/PCK 旁，原生依赖检查同时读取媒体和模拟库声明，缺库或额外库均拒绝；许可证复制到 `licenses/simulation-math/`，跟随产物哈希清单。源码身份与 DLL 中嵌入的指纹不一致时记录错误并保留脚本回退，不能把回退运行报告为原生性能结果。
 
-候选性能门禁默认使用经过哈希校验的正式导出模板，支持发行目录的根 DLL 布局。新候选的机器验收必须有连续三轮通过的标准性能证据；任一轮失败即停止生成通过证据。它不降低既有功能验收要求，也不更改 `dirty=false` 的发布要求。压力实时性结果独立记录。
+独立候选验收的性能门禁默认使用经过哈希校验的正式导出模板，支持发行目录的根 DLL 布局。候选若选择记录机器验收结果，必须有连续三轮通过的标准性能证据；任一轮失败即停止生成通过证据。该门禁只属于独立验收，不改变构建或打包要求，也不更改 `dirty=false` 的发布要求。压力实时性结果独立记录。

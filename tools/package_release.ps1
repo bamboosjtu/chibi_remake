@@ -67,17 +67,26 @@ if ($manifest.schemaVersion -ne 3 -or $manifest.dirty -isnot [bool] -or $manifes
 $infoFile = Get-VersionFile 'release-info.json'
 $info = Get-Content -Raw -Encoding UTF8 -LiteralPath $infoFile.FullName | ConvertFrom-Json
 $buildHash = (Get-FileHash -LiteralPath $manifestFile.FullName).Hash
+$manifestVerification = if ($manifest.PSObject.Properties.Name -contains 'verification') { [string]$manifest.verification } else { 'unverified' }
+$manifestVerificationSha = if ($manifestVerification -eq 'candidate-smoke') { [string]$manifest.verificationSha256 } else { '' }
+$infoVerification = if ($info.PSObject.Properties.Name -contains 'verification') { [string]$info.verification } else { 'unverified' }
+$infoVerificationSha = if ($info.PSObject.Properties.Name -contains 'verificationSha256') { [string]$info.verificationSha256 } else { '' }
+if ($manifestVerification -notin @('build-only','candidate-smoke','unverified','skipped')) { throw 'Unsupported verification state in build manifest' }
 if ($info.schemaVersion -ne 5 -or $info.version -ne $versionName -or $info.commit -ne $manifest.commit -or
     $info.dirty -ne $manifest.dirty -or $info.buildManifestSha256 -ne $buildHash -or
     $info.exeSha256 -ne $manifest.exeSha256 -or $info.packSha256 -ne $manifest.packSha256 -or
-    $info.verificationSha256 -ne $manifest.verificationSha256) { throw 'Release metadata differs from the build manifest' }
+    $infoVerification -ne $manifestVerification -or $infoVerificationSha -ne $manifestVerificationSha) { throw 'Release metadata differs from the build manifest' }
 
 $approved = @{
     'ChibiRTS.exe' = $manifest.exeSha256
     'ChibiRTS.pck' = $manifest.packSha256
     'build-manifest.json' = $buildHash
-    'verification.json' = $manifest.verificationSha256
     'release-info.json' = (Get-FileHash -LiteralPath $infoFile.FullName).Hash
+}
+$hasVerificationEvidence = $manifestVerification -eq 'candidate-smoke'
+if ($hasVerificationEvidence) {
+    if ($manifestVerificationSha -notmatch '^[a-f0-9]{64}$') { throw 'Verified candidate has no evidence hash' }
+    $approved['verification.json'] = $manifestVerificationSha
 }
 foreach ($entry in $manifest.nativeFiles) {
     $relative = [string]$entry.path
@@ -101,7 +110,7 @@ $files = @(foreach ($relative in ($approved.Keys | Sort-Object)) {
     [pscustomobject]@{ Relative=$relative; File=(Get-VersionFile $relative); Sha256=$approved[$relative] }
 })
 . (Join-Path $PSScriptRoot 'candidate_verification.ps1')
-$null = Assert-CandidateVerification $VersionDirectory $manifest
+if ($hasVerificationEvidence) { $null = Assert-CandidateVerification $VersionDirectory $manifest }
 
 function Write-Utf8NoBom([string]$Path, [string]$Text) {
     [IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding $false))

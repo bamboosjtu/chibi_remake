@@ -15,25 +15,11 @@ try {
     & (Join-Path $PSScriptRoot 'package_release.ps1') -VersionDirectory $version -OutputDirectory $output -PartMiB 1
     throw 'Package accepted inputs without release evidence'
 } catch { if ($_.Exception.Message -notmatch 'Published build manifest is missing') { throw } }
-. (Join-Path $PSScriptRoot 'candidate_verification.ps1')
-. (Join-Path $PSScriptRoot 'performance_fixture.ps1')
 $exe = Join-Path $version 'ChibiRTS.exe'
 $pack = Join-Path $version 'ChibiRTS.pck'
 Set-Content -LiteralPath $exe -Value 'fixture executable'
 $exeHash = (Get-FileHash -LiteralPath $exe).Hash
 $packHash = (Get-FileHash -LiteralPath $pack).Hash
-$performance = New-StandardPerformanceFixture $packHash $exeHash
-$evidence = @{
-    schemaVersion=1
-    suiteSha256=(Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'inputs/release_tests.json')).Hash
-    baselineSha256=(Get-FileHash -LiteralPath (Join-Path $PSScriptRoot 'inputs/baselines.json')).Hash
-    artifacts=@(@{path='ChibiRTS.exe';sha256=$exeHash},@{path='ChibiRTS.pck';sha256=$packHash})
-    results=@(Get-RequiredCandidateChecks $version | ForEach-Object { @{name=$_;ok=$true;code=0;timedOut=$false;missing=@()} })
-    performanceContract=$performance.performanceContract
-    standardPerformance=$performance.standardPerformance
-}
-$verification=Join-Path $version 'verification.json'
-$evidence | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $verification
 $manifestPath = Join-Path $version 'build-manifest.json'
 $noticeFiles=@(foreach ($name in @('LICENSE','NOTICE.md')) {
     [IO.File]::WriteAllText((Join-Path $version $name), 'fixture notice')
@@ -42,18 +28,22 @@ $noticeFiles=@(foreach ($name in @('LICENSE','NOTICE.md')) {
 $licensePath=Join-Path $version 'licenses/test.txt'
 $manifest=@{
     schemaVersion=3; commit=('a'*40); dirty=$false
+    builtAt='2026-12-27T00:00:00.0000000Z'; engine='4.7.2.stable'
     exeSha256=$exeHash; packSha256=$packHash
-    verification='candidate-smoke'; verificationSha256=(Get-FileHash -LiteralPath $verification).Hash
+    verification='build-only'; verificationNote='build and package only; runtime acceptance is independent'; verificationSha256=''
     nativeFiles=@(@{path='licenses/test.txt';sha256=(Get-FileHash -LiteralPath $licensePath).Hash})
 }
 $manifest | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $manifestPath
 $infoPath=Join-Path $version 'release-info.json'
 $info=@{
     schemaVersion=5; version='version'; commit=$manifest.commit; dirty=$false
+    builtAt=$manifest.builtAt; publishedAt=$manifest.builtAt
     exeSha256=$exeHash; packSha256=$packHash; buildManifestSha256=(Get-FileHash -LiteralPath $manifestPath).Hash
-    verificationSha256=$manifest.verificationSha256; noticeFiles=$noticeFiles
+    verification='build-only'; verificationNote=$manifest.verificationNote; verificationSha256=''
+    verifiedMaps=@(); verifiedBaselines=@(); nativeFiles=$manifest.nativeFiles; noticeFiles=$noticeFiles
 }
 $info | ConvertTo-Json -Depth 5 | Set-Content -LiteralPath $infoPath
+if (Test-Path -LiteralPath (Join-Path $version 'verification.json')) { throw 'Build-only fixture unexpectedly has verification evidence' }
 New-Item -ItemType Directory -Force (Join-Path $version 'userdata/player') | Out-Null
 [IO.File]::WriteAllText((Join-Path $version 'userdata/player/save.json'), 'private save fixture')
 [IO.File]::WriteAllText((Join-Path $version 'ChibiAcceptance.testpack'), 'local acceptance fixture')

@@ -2,6 +2,8 @@
 
 本文按 Windows 环境说明源码准备、构建、版本安装与回滚。以下命令均在仓库根目录执行。
 
+构建、安装和分卷只负责编译、导入导出与资源打包，不启动游戏执行实机测试。实机回归、确定性和性能验收是独立的可选环节，不参与打包或发布的准入门禁。
+
 ## 1. 准备源码和运行素材
 
 首次获取项目：
@@ -58,8 +60,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build_release.ps1 -S
 4. 从版本化地形源输入重建或命中缓存，保留既有编码顺序，并合并重复内容。
 5. 复用未变化的地形和 Godot 导入结果。暂存工程仍由 Godot 扫描，变化或缺失的资源重新导入。
 6. 按 `Windows HD Art` 导出预设生成 EXE、独立 PCK 与配套 DLL。
-7. 用实际 EXE 加载全部地图，再运行同一 PCK 的发行回归、已登记的确定性基线、真实 EXE 存档与隔离测试以及三轮性能验收。失败即终止构建。`-SkipVerify` 仅可与 `-NoPublish` 一起使用。
-8. 补齐原生库声明文件，写入 `build-manifest.json`（含本次验收摘要与证据哈希）。
+7. 写入 `portable.txt`，补齐原生库声明文件，并生成只描述构建产物的 `build-manifest.json`（`verification="build-only"`）。
+
+构建不会运行 `verify_candidate.ps1`、地图实机加载、回归、基线、存档测试或性能测试，也不会生成 `verification.json` 和 `ChibiAcceptance.testpack`。
 
 成功后终端输出：
 
@@ -75,7 +78,6 @@ candidate-<构建ID>/
 ├── ChibiRTS.pck
 ├── portable.txt
 ├── build-manifest.json
-├── verification.json
 ├── export.log
 ├── *.dll
 └── licenses/ffmpeg/
@@ -94,7 +96,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\publish_release.ps1 
   -Executable 'D:\项目目录\_work\build\candidate-<构建ID>\ChibiRTS.exe'
 ```
 
-发布脚本将运行产物复制到新的 `release/versions/<版本>`，随包写入构建清单，然后原子替换 `release/current.json`。此前的指针保存为 `release/current.json.bak`。旧版本目录、构建清单和机器验收摘要随版本保留，运行日志留在候选目录。
+发布脚本将运行产物复制到新的 `release/versions/<版本>`，随包写入构建清单，然后原子替换 `release/current.json`。此前的指针保存为 `release/current.json.bak`。旧版本目录与构建清单保留，已有的独立验收摘要按原样保留，运行日志留在候选目录。
 
 构建和发布分开执行时，不要在两步之间更改候选包的 EXE、PCK、DLL 或声明文件；发布过程会根据构建清单确认文件仍为同一套产物。
 
@@ -145,7 +147,6 @@ release/
     ├── LICENSE
     ├── NOTICE.md
     ├── release-info.json        提交、构建时间、发布时间及产物哈希
-    ├── verification.json        候选逐项验收证据
     └── build-manifest.json      构建清单（日志不随包）
 ```
 
@@ -162,7 +163,7 @@ Copy-Item -LiteralPath (Join-Path $releaseRoot 'current.json.bak') -Destination 
 
 ## 8. 本地试玩与发布打包
 
-GitHub Actions 的 `ci` 工作流检查静态契约、语法、引擎启动和存档续跑。Windows 发布安全回归入口为 `tools/ci_windows.ps1 -ReleaseSafetyOnly`。参考机性能验收、安装、分卷和上传在本地执行。统一入口 `tools/release.ps1` 提供 `preview` 与 `release` 两个模式。
+GitHub Actions 的 `ci` 工作流检查静态契约、语法、引擎启动和存档续跑。Windows 发布安全回归入口为 `tools/ci_windows.ps1 -ReleaseSafetyOnly`。安装、分卷和上传在本地执行，实机性能验收独立按需运行。统一入口 `tools/release.ps1` 提供 `preview` 与 `release` 两个模式。
 
 ```powershell
 # 试玩：构建并安装到 release/versions，允许未提交改动
@@ -183,7 +184,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode rele
 ```
 
 - `preview` 允许 `dirty=true`，构建完成后写入 `release/versions/<时间>_<提交>_<ID>` 并切换 `release/current.json`；双击 `release\ChibiRTS.exe` 即可试玩本次构建。
-- `release` 要求干净工作区，且 `origin` 上的 `-Tag` 必须指向本次构建提交。分卷只使用构建及验证清单中的交付文件和固定的许可证、发布元数据。分卷和校验全部成功后才替换 `dist/package`，新构建随后切换本地版本指针。发布说明与分卷保存在同一个目录。每个资产小于 1 GiB。
+- `release` 要求干净工作区，且 `origin` 上的 `-Tag` 必须指向本次构建提交。分卷只使用构建清单中的交付文件和固定的许可证、发布元数据。分卷和校验全部成功后才替换 `dist/package`，新构建随后切换本地版本指针。发布说明与分卷保存在同一个目录。每个资产小于 1 GiB。
 - 发布资产采用扁平命名，避免 GitHub 资产名不能含路径。手动上传：
 
 ```powershell
@@ -196,7 +197,13 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode rele
 
 此版本读取 v9 存档。v1–v8 在读取界面显示“格式不支持或数据无效”。损坏主档与可用备份分别保留，清理隔离文件需要在存档界面确认。
 
-本地验收驱动写入独立的 `ChibiAcceptance.testpack`。配套脚本在验收进程中启用该包，玩家 PCK 的资源清单排除 `testing/`。正式候选须使用实际 EXE/PCK 连续三轮通过标准性能检查，安装和分卷都读取同一份凭据。
+构建候选不含 `verification.json` 和 `ChibiAcceptance.testpack`；安装和分卷只校验构建清单、产物哈希、依赖与声明。需要单独做实机验收时，可对已构建候选运行：
+
+```powershell
+powershell -NoProfile -File tools/verify_candidate.ps1 -Executable '<候选目录>\ChibiRTS.exe'
+```
+
+脚本会从对应构建暂存目录生成独立的 `ChibiAcceptance.testpack`，用实际 EXE 加载全部地图，再运行发行回归、确定性基线、存档隔离测试与连续三轮标准性能检查；结果写入 `_work/candidate-smoke/` 和候选的 `verification.json`。手工提供其他暂存目录时加 `-StageDirectory`。验收结论只记录在该候选的清单中（`verification="candidate-smoke"`），不是构建、安装或分卷的前置条件，也不随默认发布版本分发。
 
 构建从 `project.godot` 取得 Windows 文件版本。默认分卷状态为未签名。维护者提供发布证书后，可为分卷校验清单生成分离签名，并用可信的证书指纹核验。
 
