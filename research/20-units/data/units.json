@@ -18425,28 +18425,10 @@
       "layout": "10 个阵法 × 30 个 int + 1；FUN_00401950 传 index-1",
       "note": "阵法只改队形偏移，不在表中提供攻防/速度加成。"
     },
-    "stratagemUnlock": [
-      {
-        "levels": "0–2",
-        "count": 3,
-        "mask": "0x007"
-      },
-      {
-        "levels": "3–4",
-        "count": 6,
-        "mask": "0x03F"
-      },
-      {
-        "levels": "5",
-        "count": 8,
-        "mask": "0x0FF"
-      },
-      {
-        "levels": "6–9",
-        "count": 9,
-        "mask": "0x1FF"
-      }
-    ],
+    "stratagemUnlock": {
+      "note": "已按 research/30-magics 的 FUN_004288C0 掩码订正；旧 0x007/0x03F/0x0FF 属阵法表，不再用于计谋。",
+      "masksByLevel": ["0x000", "0x001", "0x181", "0x1C1", "0x1C9", "0x1CF", "0x1EF", "0x1FF", "0x1FF", "0x1FF"]
+    },
     "duel": {
       "range": "10 格（440 px）",
       "stamina": "武力 + 品级；显示按 ×100/120",
@@ -18507,7 +18489,7 @@
     },
     "worker": {
       "gather": "工人 30 与平民 27/28；单次载重 200，装载 100 tick，每 4 tick 轮询；脚格贴资源边缘",
-      "deliver": "木→木材场/帅帐；粮→粮仓/帅帐；铁→武器库/帅帐；金→钱庄/帅帐；交付+1 武将经验",
+      "deliver": "木→木材场/帅帐；粮→粮仓/帅帐；铁→武器库/帅帐；金→钱庄/帅帐；工人入库只结算货物；非工人主将空手回仓才 +1 经验",
       "build": "带工武将队伍才能建造；建造资格只认 class 10（工人 30），class 11 平民不能建造（FUN_00424F40 仅判断 class 10）；工地 HP=0，每工人每 4 tick +2 HP；完工按建筑经验奖励",
       "repair": "工人/平民；FUN_00421DC0：四项资源均 >15 时 +16 HP，金/粮/木/铁各 −16，HP 夹到最大；满血即停止。",
       "autoRetarget": "资源耗尽后在工人视野内找同类最近可达点；没有则待命/回运",
@@ -18589,7 +18571,6 @@
     }
   },
   "animClips": "data/anim_clips.json",
-  "remakeDeltas": "data/remake_deltas.json",
   "evidence": {
     "data_loader": "ev_ba4cf1aaa1034a41c218011919d3ae6dbc346df30b91ccad9bcb3f1b08de2a85",
     "attack_formula": "ev_7732f456e172daee85fa493af9f54a9ef522191b05584fa6a4b79346f99a4bbf",

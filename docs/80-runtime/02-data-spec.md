@@ -18,14 +18,14 @@
 | `data/db/cursors.json` | 光标图集、热点、状态与动画 |
 | `data/db/audio_index.json` | 122 条音频索引 |
 | `data/db/events.json` | 事件 → 视频或文本 |
-| `data/db/scenario_rules.json` | 8 个任务的条件与效果 |
+| `data/db/scenario_rules.json` | 11 个任务（key 2/3/5/8/13/14/19/20/27/29/30）的条件与效果 |
 | `data/db/buildings.json` | 建筑费用、缺失类型与施工帧覆盖 |
 | `data/db/unit_tuning.json` | 状态持续 tick、移动倍率与视野扩展 |
 | `data/db/tech.json` | 科技行、研究线、建筑准入、完成状态与研究周期 |
 | `data/db/unit_roles.json` | 工人、平民、采集者、武将、水军、运输船、攻击通道与科技适用集合 |
 | `data/db/balance.json` | 实体/主将上限、编队人数与运输容量 |
 | `data/db/native_math.json` | 可选原生后端签名与算法契约 |
-| `data/db/video_catalog.json` | AVI 视频路径、尺寸、帧率、时长与 SHA256 |
+| `data/db/video_catalog.json` | 35 个本地高清 MP4 与 12 个共享 AVI 的路径、尺寸、帧率、时长、编码、字节数、SHA256 与 `localOnly` 标记 |
 
 - 关卡文件由 `tools/godot_export.mjs` 生成，并作为可运行的数据快照进入 Git；构建可用 `-SkipData` 复用现有文件。
 - 数字在 JSON 中可能以浮点表示；读取时按字段语义转整数，键统一用字符串。
@@ -89,7 +89,7 @@
 | `hp` | 基础生命 |
 | `attack` / `attackB` | 攻击 A / B |
 | `defence` / `defenceB` | 防御 A / B |
-| `vision` | 视野（运行时 ×2） |
+| `vision` | 视野（运行期缩放系数 1；揭雾按半格坐标 `(视野+0.5)×2` 换算半径） |
 | `range` | 射程（格） |
 | `mitig` / `mitig2` | 保留字段 |
 | `building` | 是否建筑 |
@@ -196,15 +196,9 @@
 
 结构见[战役](../10-world/03-campaign.md#5-任务与胜负)。条件与效果类型固定，未知类型忽略。
 
-### 3.7 存档兼容表
+### 3.7 存档内容身份
 
-```json
-{ "previous": { "chibic1": "<旧内容哈希>" },
-  "current":  { "chibic1": "<当前内容哈希>" } }
-```
-
-- 用于允许“上一版本内容哈希”的存档在新版本关卡上继续读取。
-- 只匹配同一地图；不匹配时拒绝加载并保留原档。
+不维护 `previous/current` 兼容映射，也不接受“上一版本内容哈希”继续读档。存档中的规则指纹与地图内容修订必须与当前 v9 实现精确相等；不匹配时拒绝加载并保留原档。详见[存档格式与事务](03-save-compat.md)。
 
 ## 4. 数值约定
 
@@ -219,7 +213,7 @@
 | 武将索引 | 0 起；名单与地图尾部 +1 |
 | 档次 | 0 用默认等级；>0 时等级 = 档次 − 1 |
 | 品质列 | 步、骑、弓、文 |
-| 坐标 | `(A 行, B 列)`；锚点像素按 10 章公式 |
+| 坐标 | `(A 行, B 列)`；锚点像素按[战场](../10-world/02-battlefield.md)公式 |
 | 时间 | 逻辑 tick（1/30 秒） |
 
 ## 5. 费用与资源
@@ -254,7 +248,7 @@
 | 武将 | `index` 唯一、`tier` 1–4、`heroType` 29/31/33/35 |
 | 命令/光标 | 槽位 9 格、帧号存在、热点数量与状态数一致 |
 | 任务 | 条件/效果类型已知；矩形 4 元素；阶段 ID 唯一 |
-| 存档 | 见 16 章 |
+| 存档 | 见[存档格式与事务](03-save-compat.md) |
 
 ## 8. 实现对应
 

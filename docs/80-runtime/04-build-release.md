@@ -43,7 +43,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\build_release.ps1 -S
 
 ## 4. 构建清单与发布
 
-`build-manifest.json` 记录构建起点的提交、工作区改动标记、生成时间、引擎版本、构建模式（`build-only`），以及 EXE/PCK、DLL 和声明文件的哈希；干净构建另记录源文件快照和 LFS 指针校验结果。默认清单的 `verificationSha256` 为空。`publish_release.ps1` 核对清单、产物和原生依赖哈希；它不要求 `verification.json`、测试覆盖或性能结果，清单过期或产物变化仍会拒绝安装。
+`build-manifest.json` 记录构建起点的提交、工作区改动标记、生成时间、引擎版本、构建模式（`build-only`）、验收记录状态，以及 EXE/PCK、DLL 和声明文件的哈希；默认清单的 `verificationSha256` 为空。干净构建的源文件快照与 LFS 指针校验结果记录在 `_work/build/stage-<构建ID>/release_inputs.json`，不在构建清单里。`publish_release.ps1` 核对清单、产物和原生依赖哈希；它不要求 `verification.json`、测试覆盖或性能结果，清单过期或产物变化仍会拒绝安装。
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File .\tools\publish_release.ps1 -Executable '<候选目录>\ChibiRTS.exe'
@@ -87,11 +87,11 @@ release/
 
 回滚只恢复指针，操作命令见 [release.md](../../release.md#7-产物位置与回滚)。保留当前和备份指针引用的版本。清理仅针对已确认可重建且不再被引用的暂存、缓存和候选目录；素材母版、玩家存档和正式版本不参与自动清理。
 
-清理入口是 `tools/cleanup_project.ps1`。先预览，确认后加 `-Execute`。清理与构建、Windows CI 和发布互斥，活动期间命令会报出占用。执行可清除暂存、候选、可重建导入缓存及测试沙箱，保留地形烘焙缓存、已安装版本、版本指针与 `dist/package`。报告写入 `docs/cleanup-report.json`（默认不跟踪）。
+清理入口是 `tools/cleanup_project.ps1`。先预览，确认后加 `-Execute`。清理与构建、Windows CI 和发布互斥，活动期间命令会报出占用。执行可清除暂存、候选、可重建导入缓存及测试沙箱，保留地形烘焙缓存、已安装版本、版本指针与 `dist/package`。`dist/archive` 是本地手工生成的分卷 7z 归档（如已生成），不归自动发布或清理脚本管理；其中保存的已安装版本可由本地 `release/versions` 与相同压缩参数重现。
 
 ## 7. 本地试玩与发布打包
 
-GitHub Actions 只有一个 `ci` 工作流、四个作业：`contracts`（静态契约、克隆输入声明、工作流自检、PowerShell 解析）、`simulation`（确定性基线、34 图启动、存档套件）、`engine`（Godot 脚本套件、组合注册表、启动拒绝负例、地形管线）、`continuation`（四图续跑矩阵）。引擎自检、完整源码发布套件、缺表现资源恢复、热路径预算、Windows 启动器编译与打包安全套件属于独立的本地回归，由 `tools/ci_windows.ps1 -FullRegression` 与 `verify_candidate.ps1` 执行；CI 不拉取美术母版。统一入口 `tools/release.ps1` 提供 `preview` 与 `release` 两个模式，只做构建、安装与分卷，不执行这些回归。
+GitHub Actions 只有一个 `ci` 工作流、四个作业：`contracts`（静态契约、克隆输入声明、工作流自检、PowerShell 解析）、`simulation`（确定性基线、34 图启动、存档套件）、`engine`（Godot 脚本套件、组合注册表、启动拒绝负例、地形管线）、`continuation`（四图续跑矩阵）。引擎自检、完整源码发布套件、缺表现资源恢复、热路径预算、Windows 启动器编译与打包安全套件只由本地 `tools/ci_windows.ps1 -FullRegression` 执行；`verify_candidate.ps1` 只做实际发行 PCK 的独立候选验收（全地图加载、release 套件、登记基线、存档隔离、三轮标准性能）。CI 不拉取美术母版。统一入口 `tools/release.ps1` 提供 `preview` 与 `release` 两个模式，只做构建、安装与分卷，不执行这些回归。
 
 ```powershell
 # 试玩：构建并安装到 release/versions，允许未提交改动
@@ -102,7 +102,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode rele
 ```
 
 - `preview` 构建并写入 `release/versions/<时间>_<提交>_<ID>`，切换 `release/current.json`，双击 `release\ChibiRTS.exe` 即可试玩；`-SkipBuild` 只打印当前版本。它不启动游戏或执行测试。
-- `release` 要求工作区干净、构建清单提交与 `origin` 上 `-Tag` 指向的提交一致；`tools/package_release.ps1` 按 `release-files.json` 在独立目录生成分卷、重组脚本、校验和与发布说明，成功后替换 `dist/package`。
+- `release` 要求工作区干净、构建清单提交与 `origin` 上 `-Tag` 指向的提交一致；`tools/package_release.ps1` 先从构建清单和 `release-info.json` 核准文件集，再在独立目录复制/拆分并**生成** `release-files.json`、重组脚本、校验和与发布说明，成功后替换 `dist/package`。`dist/archive` 则是另行手工制作的通用分卷压缩归档，不是该脚本的自动输出。
 - 发布资产采用扁平命名（例如 `licenses-ffmpeg-LICENSE-ffmpeg.txt`），避免 GitHub 资产名不能含路径的问题；所有资产都小于 1 GiB。
 - 手动上传：
 

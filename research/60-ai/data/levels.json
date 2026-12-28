@@ -71,7 +71,7 @@
       "thresholdDefault": 70,
       "thresholdLowPlayerUnits": 6,
       "lowPlayerRule": "进攻检查达到当前阈值时，若玩家可见实体计数 DAT_004b8d38[player] <6，则把阈值改为6；下一轮才使用6，首轮计数不追溯",
-      "waitRule": "AI 大本营等级 < AI 的 init[1] 门槛，且（玩家大本营等级 < 玩家 init[1] 门槛−1 或 玩家金 <15000）→ 本次不进攻；missionId=0x0e（chibil14）走特殊分支绕过等待",
+      "waitRule": "【0 基等级字节】AI 大本营等级 < AI 的 init[1] 门槛，且（玩家大本营等级 < 玩家 init[1] 门槛−1 或 玩家金 <15000）→ 本次不进攻；missionId=0x0e（chibil14）走特殊分支绕过等待。现行重制准入另含玩家存活实体≥6，该前提待复核。",
       "waitVariables": "AI HQ = DAT_004b8d29[AI]；AI gate = DAT_005d1e00[missionId]（当前 AI 的 DAT_004b8cc0 按关卡号槽写入）；玩家 HQ = DAT_004b8d29[player]；玩家 gate = DAT_004b8cc0[player]；玩家金 = DAT_004b8d08[player]",
       "targetFunction": "FUN_00464B40 / FUN_00464C90",
       "targetRule": "按玩家单位槽顺序扫描，返回第一个符合类型/状态的目标；不是空间最近邻；槽号来自运行时创建/存活顺序",
@@ -536,7 +536,7 @@
           "playerGold": 2000,
           "missionId": 0,
           "specialMission14": false,
-          "waitAtHq1": false
+          "waitAtHq1": true
         }
       ]
     },
@@ -941,7 +941,7 @@
           "playerGold": 3000,
           "missionId": 1,
           "specialMission14": false,
-          "waitAtHq1": false
+          "waitAtHq1": true
         }
       ]
     },
@@ -21404,7 +21404,7 @@
           "playerGold": 3000,
           "missionId": 17,
           "specialMission14": false,
-          "waitAtHq1": false
+          "waitAtHq1": true
         }
       ]
     },
@@ -21749,7 +21749,7 @@
           "playerGold": 4000,
           "missionId": 18,
           "specialMission14": false,
-          "waitAtHq1": false
+          "waitAtHq1": true
         }
       ]
     },

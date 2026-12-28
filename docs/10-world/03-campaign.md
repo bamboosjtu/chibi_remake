@@ -78,7 +78,7 @@
 | `owner` | 归属编号 |
 | `init[0]` | AI 行为档位（0/1/2） |
 | `init[1]` | 科技门槛（1–4） |
-| `init[2]` | 信息面板变体标志（0/1）；保留字段，当前界面不区分 |
+| `init[2]` | 玩家方建筑外观变体（0 或 1）：开局构造可建造清单时，对类型号小于 16 或等于 18 的建筑取 `kind + variant`，选择同类的偶数/奇数版本；不用于 AI 或信息面板 |
 | `resources` | 初始资源，顺序为**金、粮、木、铁** |
 | `roster` | 武将全局索引 +1 的列表 |
 | `ranks` | 与 `roster` 对应的档次 |
@@ -92,7 +92,7 @@
 ### 4.1 地图对象
 
 - `objects` 按顺序生成；`objects` 的段号即归属（0–4）。
-- 每个对象带类型、格坐标、像素位置与图集；资源点还带存量（本版本统一取值，见 03 章）。
+- 每个对象带类型、格坐标、像素位置与图集；资源点还带存量，资源规则见[资源与经济](../40-economy/01-economy.md)。
 - 单位尾部字段：
   - 可编组部队（27、28、30、32、34、36–46、48、49）：**统辖武将编号**，0 表示不编组；
   - 铁矿/民居：资源存量；
@@ -113,7 +113,7 @@
 
 - 每队最多 15 名成员，武将另计；本版本 34 关共有 18 支满编（15 人）初始队伍。
 - 超出 15 名的成员保留为未编组单位，不销毁。
-- 第一支我方武将队伍占用控制组 1。C1 和 L1 开局无选中对象，按数字键 1 呼出满宠或徐庶及四名工人。其他关仍预选主将。
+- **所有关卡开局都不预选任何对象**。按我方武将的出场顺序把各队登记到控制组 1 起，最多登记 10 组（数字快捷键只覆盖 1–9）；C1、L1 按数字键 1 同样呼出满宠/徐庶及四名工人。点击左缘编队可定位主将。
 
 ## 5. 任务与胜负
 
@@ -127,6 +127,8 @@
 | 护送模式失败 | 必须保护的武将阵亡或全军覆没 |
 
 任务数据的 `campaignModes` 指定各关判负方式。C3、C7、C14、L6、L8 使用预置军队模式。L6 只有刘备本人能完成江陵撤退，刘备阵亡后其他部队仍可攻克襄阳。L8 救回刘禅后仍须赵云本人到达桥南，其余部队可以继续作战。C14 由曹操本人触发撤退或与关羽会合。曹操阵亡后其余部队仍可行动，直到一方全灭。L14 为截击，其余使用经济模式。
+
+判定顺序为：若任务政策配置了 `requiredOfficer` 且该武将不再存活则立即失败；否则依次检查脚本失败、脚本胜利、清空全部敌对势力。只有以上都未结束时才检查经济/军队模式失败；经济模式才把玩家金 ≤0 作为无建筑时的额外失败条件。
 
 敌方武将全部阵亡后，普通兵和建筑仍计入清场条件。L1 留有普通兵时战役继续，C1 留有敌方大旗时战役继续。
 
@@ -222,21 +224,23 @@
 
 ## 7. 胜负结算
 
-- 胜利/失败后显示对应文字，模拟冻结。
-- 胜利且存在下一关时直接进入下一关开场；失败或终章显示战役结束/完成。
-- 不写战役完成状态、不播放结局；玩家可通过面板或暂停菜单返回主菜单、读取其他关卡存档。
+- 胜负判定后模拟冻结。胜利且存在下一关时直接进入下一关开场；终章显示「胜 利！」与「战役完成」面板。
+- 有失败画面时显示败北画面并在 4 秒后自动重试本关；期间任意键或鼠标键也立即重试。无失败画面时回退到「战役结束」面板，可「重试本关」「返回主菜单」或「留在战场」。详细表现见[游戏流程](01-game-flow.md#63-结算表现)。
+- 重试会重建同一地图的开局资源与编制，武将进度取进入关卡时的重试快照。完整转场与重试行为由[测试与验收](../80-runtime/05-testing.md)及 `test_campaign_growth.gd` 覆盖。
+- 不写战役完成状态、不播放结局视频；玩家仍可通过面板或暂停菜单返回主菜单、读取其他关卡存档。
 
 ## 8. 实现对应
 
 | 职责 | 模块 |
 |---|---|
 | 关卡表、战役参数 | `data/*.json`（`scenario`）、`tools/godot_export.mjs` |
-| 开局生成与武将登场 | `app/battle/startup/bootstrap.gd::_apply_scenario`、`_build_units`、`_assign_officers` |
+| 战场装配入口 | `app/battle/startup/bootstrap.gd::_prepare_battle` |
+| 开局场景、建筑清单与武将登场 | `app/battle/startup/battle_opening.gd::_apply_scenario`、`_build_build_types`、`_load_officers`、`_assign_officers` |
 | 任务条件与效果 | `simulation/scenario/scenario_rules.gd`、`data/db/scenario_rules.json` |
 | 开场白 | `presentation/battle/hud/mission_briefing.gd`、`data/db/startup_briefings.json` |
 | 事件视频 | `presentation/media/event_view.gd`、`data/db/events.json` |
 | 胜负判定 | `simulation/scenario/campaign.gd::_check_end` |
-| 战役分支、片尾事件与转场 | `app/campaign/level_catalog.gd`、`presentation/battle/hud/battle_completion.gd`、`presentation/media/event_view.gd` |
+| 战役分支、片尾事件与转场 | `app/campaign/level_catalog.gd`、`app/campaign/campaign_session.gd`、`presentation/battle/hud/battle_completion.gd`、`presentation/media/event_view.gd` |
 
 ## 9. 验收要点
 

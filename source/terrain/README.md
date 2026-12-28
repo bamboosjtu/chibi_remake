@@ -10,9 +10,9 @@
 
 刘备第一关东北侧的石路有一格三层全空。烘焙只在北缘检查这种缺格，左右和下方相邻平地的材质一致时才延续同一张高清图集。内部悬崖留空和已有结构保持原样，原始 MED 与通行格保持不变。`node tools/test_terrain_pipeline.mjs` 会用有缺口和无缺口的样图逐档比较三种地形精度，并检查内部留空。
 
-城门和转角由 `tools/gd/build_gate_terrain.gd` 继承同一烘焙流程。运行 `node tools/build_gate_terrain.mjs --check` 会在 `_work/gate-terrain/` 下另建暂存目录，核对全部贴图与轮廓。可用 `--engine` 指定 Godot 程序路径。运行 `node tools/test_wall_coverage.mjs` 可快速校验地图覆盖、门洞坐标及重叠。
+城门、转角与木栅栏由 `tools/gd/build_gate_terrain.gd` 继承同一烘焙流程。运行 `node tools/build_gate_terrain.mjs --check` 会在 `_work/gate-terrain/` 下另建暂存目录，核对全部贴图、轮廓与木栅栏透明间隙。可用 `--engine` 指定 Godot 程序路径。运行 `node tools/test_wall_coverage.mjs` 会校验地图覆盖、门洞坐标、重叠、轮廓投影与无遮挡间隙；当尺寸/哈希只能从 Git LFS 指针取得时，它使用 `tools/inputs/palisade_spans.json`（352 列，绑定原掩码 OID 的 SHA-256）复现同一校验。
 
-清单 `manifest.json` 的 `wallDepth` 为有墙关卡索引逐列轮廓。每条记录依次为世界横坐标、纵坐标起点、纵坐标终点（不含）、整段墙脚的排序深度、纹理编号。编号 −1 复用地形分块，非负编号引用同关卡的 `corners` 数组。门洞由 `maps` 中的 `wallProfile` 单独负责。调整门洞或转角时需同步更新这些轮廓，避免单位从旧墙面穿出。
+清单 `manifest.json` 的 `wallDepth` 为逐列前景遮挡索引，当前覆盖 **31 张地图**：`maps` 只列 18 张城门/砌体图，`wallDepth` 另包含 13 张仅木栅栏图。26 张地图共烘焙 4,225 处木栅栏（按层 12 的真实轮廓分列，同一立柱的多段栏杆共用柱脚深度，透明栏杆间隙保留为无遮挡）。每条记录仍为世界横坐标、纵坐标起点、纵坐标终点（不含）、排序深度、纹理编号；砌体列深度为墙脚，栅栏列深度为共用支撑脚。编号 −1 复用地形分块，非负编号引用同关卡的 `corners` 数组。门洞由 `maps` 中的 `wallProfile` 单独负责。调整门洞、转角或栅栏时需同步更新这些轮廓，避免单位从旧墙面穿出。
 
 运行 `node tools/compare_terrain_rebuild.mjs` 核对当前烘焙结果。旧清单 `tools/inputs/terrain_equivalence.sha256` 及配套 JSON 记录历史字节、文件顺序、地图尺寸和分块几何。当前图面按旧清单的路径顺序逐图计算摘要，每一行是小写分块 SHA-256、制表符、工程内路径及 LF。结果必须匹配 `tools/inputs/terrain_surface_v2.json`，同时核对几何、LOD 和清单引用。仅在复核旧版存档时使用 `--historical --generated <旧烘焙目录>`。
 

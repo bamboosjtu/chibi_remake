@@ -87,6 +87,8 @@ godot/chibi_remake/art/production/    重制生产数据（随 Git 维护，不�
 - 动画使用序列表，不由图集列数推断。
 - 人物按稳定索引对应原脸；姿态与朝向按序列表。
 - 透明覆盖、内容框、世界尺寸、锚点与帧顺序分别记录。
+- 活体单位帧按高清图的 alpha 轮廓校准取图区域：以原区域为种子，若边界与相邻墨迹相接，则按 8 连通轮廓扩到完整姿势，并排除只在该格内占很小比例的相邻姿势碎片；校准保持姿势中心、绘制高度和脚底，重算绘制宽度。弓兵 `042/07` 第 119 帧、长枪兵 `043/05` 第 81/85 帧有固定接缝坐标。`tools/hd/rebuild_unit_layout.py` 生成 `data/db/unit_display_layout.json`，`--check` 只比对不改写。
+- 运行时单位 `Sprite2D` 开启 `region_filter_clip_enabled`，线性过滤不得采到 `region_rect` 外的相邻姿态像素。
 - 缺失帧必须显式回退（当前为 0），回退来源写入清单。
 - 阵营色只作用于原有阵营色区域；无阵营色的平民、云梯保持固定配色。
 
@@ -102,6 +104,7 @@ godot/chibi_remake/art/production/    重制生产数据（随 Git 维护，不�
 - 每个动作行按 8 方向存帧序号数组；精灵表从北起顺时针排列，屏幕角度从东起顺时针排列，表现层按 `(屏幕方向 + 2) & 7` 转换。移动使用步态行，即使正在追击也不播放攻击；站定执行攻击/修理后才使用动作相位。
 - 建筑使用建造/损毁阶段帧，按 HP 比例选帧。
 - 骑兵所、步兵所采用新版完工帧，保留工地与损毁过程。四人队和七人队的背面补绘仅覆盖北、东北和西北。长枪兵按动作区分待机与突刺。平民男女各用一套独立补绘。
+- 高清布局按兵种逐帧重算：骑兵坐骑后部、车兵第 20–23 帧车轮、战船第 28 帧船帆顶部等均纳入实际轮廓，不截取相邻动作行。`test_building_research` 抽查工人、步兵、车兵、骑兵、弓兵与水兵六类；`rebuild_unit_layout.py --check` 可验证当前数据与高清图集一致。
 - 死亡动画每 0.08 秒推进一帧。
 - 图标、头像、UI 不参与动画计时。
 
@@ -130,6 +133,7 @@ godot/chibi_remake/art/production/    重制生产数据（随 Git 维护，不�
 - 草、土和浅砾的纯平地区域从高清绘画内部连续取样，以世界坐标对齐相邻图块。道路过渡、岸线与墙体按原方向装配。
 - 城门与墙角用整图烘焙器的同一套图块、掩码和地表相位。局部覆盖层包括 67 处门洞、67 张门下路面和 59 处转角。门洞附近每两世界像素取一条实测剖面，门柱各按自身落点排序。道路和阴影位于单位下方。
 - 18 张有城墙的地图按校正后的砌体逐列烘焙轮廓。每列中分离的两段墙分别取各自的墙脚深度，保留城内空地。普通墙段复用当前地形分块，转角复用修补贴图，门洞仍由独立的开合模块裁切。跨分块或切换 1×、2×、4× 纹理时，同一列墙的排序深度不变。单位和地面选中框依此显示在墙前或被墙遮住。
+- 木栅栏也进入前景遮挡：26 张地图共 4,225 处栅栏按层 12 的真实轮廓分列烘焙，同一根立柱上的多段栏杆共用柱脚深度而非各取墙脚；栏杆之间的透明间隙不参与遮挡，单位可从空隙露出。`art/full/gate_terrain/manifest.json` 的 `wallDepth` 当前覆盖 31 张地图（18 张城门/砌体图与 13 张仅栅栏图），`maps` 仍只列 18 张城门/砌体图。`tools/inputs/palisade_spans.json` 固定 352 列栅栏范围并绑定原掩码哈希，使 LFS 指针检出时也执行同一套遮挡校验。
 - 事件地形补片（如桥梁被毁）在满足条件时叠加。
 - 城门地形使用独立模块：门洞内裁切地形、门扇开闭与通行状态一致，门框采用薄接缝；城墙主体、砖块尺寸与等距方向沿用地图地形。
 
@@ -255,6 +259,6 @@ node tools/art_manifest.mjs --check --hash
 | 纹理加载与缺失分级 | `presentation/battle/resources/runtime_textures.gd` |
 | UI 皮肤与九宫格 | `presentation/battle/hud/battle_skin.gd`、`ornate_frame.gd` |
 | 命令图标 | `presentation/battle/command/command_catalog.gd` |
-| 光标图集 | `presentation/hud/software_cursor.gd` |
+| 光标图集 | `presentation/shell/software_cursor.gd` |
 | 城门地形 | `presentation/battle/world/gate_module.gd`、`art/full/gate_apertures.gdshader` |
 | 素材审计与装配 | `tools/hd/`、`tools/gd/bake_full_terrain.gd`、`tools/art_manifest.mjs` |

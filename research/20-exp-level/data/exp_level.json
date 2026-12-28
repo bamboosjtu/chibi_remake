@@ -108,9 +108,9 @@
     },
     {
       "kind": "delivery",
-      "target": "交付队所辖武将",
+      "target": "非工人行动者（主将空手回仓）所辖武将",
       "amount": 1,
-      "detail": "每次资源交付/入库走非工程队分支时 +1 经验（同函数还负责入库与粮满回滚）。",
+      "detail": "只有非工人分支在有效交付点回仓时 +1 经验（同函数还负责入库与粮满回滚）；工人入库只结算货物，不给武将经验。",
       "evidence": "ev_7d4bcaad68fe8faf5aaad19c96d0a8c79df028335617652c1bcb23010fcddfa5"
     },
     {
@@ -670,24 +670,10 @@
         "defB": 4
       }
     },
-    "stratagem_unlock": [
-      {
-        "levels": "0–2",
-        "count": 3
-      },
-      {
-        "levels": "3–4",
-        "count": 6
-      },
-      {
-        "levels": "5",
-        "count": 8
-      },
-      {
-        "levels": "6–9",
-        "count": 9
-      }
-    ]
+    "stratagem_unlock": {
+      "note": "已按 research/30-magics 的 FUN_004288C0 掩码订正；旧 0x007/0x03F/0x0FF 属阵法表，不再用于计谋。",
+      "masksByLevel": ["0x000", "0x001", "0x181", "0x1C1", "0x1C9", "0x1CF", "0x1EF", "0x1FF", "0x1FF", "0x1FF"]
+    }
   },
   "kill_xp": [
     {

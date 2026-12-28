@@ -12,15 +12,15 @@
       "thresholdDefault": 70,
       "thresholdLowPlayerUnits": 6,
       "lowPlayerRule": "进攻检查达到当前阈值时，若玩家可见实体计数 DAT_004b8d38[player] <6，则把阈值改为6；下一轮才使用6，首轮计数不追溯",
-      "waitRule": "AI 大本营等级 < AI 的 init[1] 门槛，且（玩家大本营等级 < 玩家 init[1] 门槛−1 或 玩家金 <15000）→ 本次不进攻；missionId=0x0e（chibil14）走特殊分支绕过等待",
+      "waitRule": "【0 基等级字节】AI 大本营等级 < AI 的 init[1] 门槛，且（玩家大本营等级 < 玩家 init[1] 门槛−1 或 玩家金 <15000）→ 本次不进攻；missionId=0x0e（chibil14）走特殊分支绕过等待。现行重制准入另含玩家存活实体≥6，该前置与原版完整分支待复核。",
       "waitVariables": "AI HQ = DAT_004b8d29[AI]；AI gate = DAT_005d1e00[missionId]（当前 AI 的 DAT_004b8cc0 按关卡号槽写入）；玩家 HQ = DAT_004b8d29[player]；玩家 gate = DAT_004b8cc0[player]；玩家金 = DAT_004b8d08[player]",
       "targetFunction": "FUN_00464B40 / FUN_00464C90",
       "targetRule": "按玩家单位槽顺序扫描，返回第一个符合类型/状态的目标；不是空间最近邻；槽号来自运行时创建/存活顺序",
       "targetScope": "只扫描玩家方 DAT_004b8cac；AI 之间不攻击",
       "action": "给空闲、可攻击的 AI 单位排队攻击命令（command local_14=1, sub=2）",
-      "heroTargetRule": "英雄/首领类 AI 单位先走 FUN_00464B40：玩家类型6特殊目标→类型7特殊目标→1000",
-      "unitTargetRule": "普通 AI 单位走 FUN_00464C90(4)：排除玩家类型0/2/4/5，按槽顺序取第一个 HP>0 的单位",
-      "mission14Special": "chibil14（missionId=0x0e）：FUN_00471600 的 param_2==0x0e 分支绕过等待门槛；普通 AI 单位目标改用 FUN_0046A850（优先玩家类型9且单位类型值0x23/0x24/0x26，再按槽顺序找地图上半部的类型9）",
+      "heroTargetRule": "【通用进攻 FUN_00471600】英雄/首领类 AI 单位先走 FUN_00464B40：玩家类型6特殊目标→类型7特殊目标→1000",
+      "unitTargetRule": "【通用进攻 FUN_00471600】普通 AI 单位走 FUN_00464C90(4)：排除玩家类型0/2/4/5，按槽顺序取第一个 HP>0 的单位",
+      "mission14Special": "chibil14（missionId=0x0e）：FUN_00471600 的 param_2==0x0e 分支绕过等待门槛；普通 AI 单位目标改用 FUN_0046A850；早期读作类型9/unit值0x23-0x26，现行重制解释为武将本体与编号36/35/38并按A轴取半图，映射待复核",
       "evidence": "0x00471600 / 0x00464B40 / 0x00464C90 / 0x0046A850"
     },
     "intercept": {
@@ -67,7 +67,7 @@
     },
     "gate": {
       "source": "scenario.sides[].init[1]",
-      "note": "关卡科技门槛。AI 的 init[1] 与玩家方 init[1] 都参与 FUN_00471600 的等待条件；init[2] 为信息面板变体标志，当前界面不区分。"
+      "note": "关卡科技门槛。AI 的 init[1] 与玩家方 init[1] 都参与 FUN_00471600 的等待条件；原研究记录 init[2] 为信息面板变体标志；现行重制将其用于玩家建筑外观0/1变体，两者差异见tmp/待复核机制.md。"
     }
   },
   "source": {

@@ -14,7 +14,7 @@
 | 本地 CI | `tools/ci_windows.ps1` | 默认文档、素材清单、架构与最小冒烟；`-FullRegression` 扩展到完整回归 |
 | 托管门禁 | `.github/workflows/ci.yml` | 单一工作流四个作业：`contracts` 聚合 `tools/ci_lightweight.mjs` 六组契约；`simulation`/`engine`/`continuation` 跑无素材依赖的引擎门禁 |
 
-GitHub Actions 只有一个 `ci` 工作流，四个作业都随推送与拉取请求执行：`contracts` 把架构、注册表、数据、文档、仓库完整性和工具检查交给 `tools/ci_lightweight.mjs` 聚合成一次运行（单项失败不跳过后续检查，最终 job 保留失败状态），并补克隆输入声明、工作流自检与 PowerShell 解析；`simulation` 在无 LFS 美术的条件下执行完整已登记模拟基线、34 张地图启动与存档/Schema 回归；`engine` 执行 Godot 脚本套件、组合注册表、三组"必须拒绝启动"的负例，并拉取两张地形源图运行地形管线；`continuation` 以四图矩阵各起一个独立进程跑 0/31/120/450/900/1800 tick 的续跑。**引擎自检（`--selftests`）不在托管 CI 运行**：自检会挂载单位表现，缺少运行素材时恢复阶段会因缺图集失败；它由本地 `tools/ci_windows.ps1 -FullRegression` 或 `tools/verify_candidate.ps1` 在具备运行素材的环境执行，`run_regressions.mjs` 也会在素材仍是 LFS 指针时拒绝该参数。完整源码发布套件、缺表现资源恢复、热路径预算、Windows 启动器与打包安全属于本地独立回归，由 `tools/ci_windows.ps1 -FullRegression` 与 `verify_candidate.ps1` 按需执行；`tools/release.ps1` 只负责构建、安装与分卷，CI 和发布流程都不能代替独立的 Windows EXE、GPU 与性能验收。
+GitHub Actions 只有一个 `ci` 工作流，四个作业都随推送与拉取请求执行：`contracts` 把架构、注册表、数据、文档、仓库完整性和工具检查交给 `tools/ci_lightweight.mjs` 聚合成一次运行（单项失败不跳过后续检查，最终 job 保留失败状态），并补克隆输入声明、工作流自检与 PowerShell 解析；`simulation` 在无 LFS 美术的条件下执行完整已登记模拟基线、34 张地图启动与存档/Schema 回归；`engine` 执行 Godot 脚本套件、组合注册表、三组"必须拒绝启动"的负例，并拉取两张地形源图运行地形管线；`continuation` 以四图矩阵各起一个独立进程跑 0/31/120/450/900/1800 tick 的续跑。**引擎自检（`--selftests`）不在托管 CI 运行**：自检会挂载单位表现，缺少运行素材时恢复阶段会因缺图集失败；它由本地 `tools/ci_windows.ps1 -FullRegression` 在具备运行素材的环境执行，`verify_candidate.ps1` 不运行自检，`run_regressions.mjs` 也会在素材仍是 LFS 指针时拒绝该参数。完整源码发布套件、缺表现资源恢复、热路径预算、Windows 启动器与打包安全属于本地独立回归，只由 `tools/ci_windows.ps1 -FullRegression` 按需执行；`verify_candidate.ps1` 的范围是实际 EXE 全地图加载、同 PCK 的 `release_tests.json` 套件、登记基线与三轮标准性能，不含自检、development 套件、缺表现恢复、热路径微基准或启动器/打包测试。`tools/release.ps1` 只负责构建、安装与分卷，CI 和发布流程都不能代替独立的 Windows EXE、GPU 与性能验收。
 
 ## 2. 引擎自检
 
@@ -69,8 +69,8 @@ SIMTEST: 15.0s tick=450 digest=<FNV-1a>
 
 | 系统 | 主要回归 |
 |---|---|
-| 资源与采集 | `test_economy_rules`、`test_economy_boundaries`、`test_harvest_retarget`、`test_grain_patch`、`test_hq_delivery`、`test_edge_interaction` |
-| 建筑与施工 | `test_construction`、`test_build_feedback`、`test_building_square`、`test_resource_input` |
+| 资源与采集 | `test_first_battle_orders`、`test_economy_rules`、`test_economy_boundaries`、`test_harvest_retarget`、`test_grain_patch`、`test_hq_delivery`、`test_edge_interaction` |
+| 建筑与施工 | `test_first_battle_orders`、`test_construction`、`test_build_feedback`、`test_building_square`、`test_resource_input` |
 | 生产与科技 | `test_research_jobs`、`test_army_technology`、`test_special_units`、`test_combat_rules` |
 | 编组与指令 | `test_worker_groups`、`test_team_lifecycle`、`test_command_replace`、`test_cmd_paging`、`test_battle_interaction` |
 | 规则常量与准入 | `test_rule_constants`、`rule_constants_check.mjs`：旧值基线、冻结角色、科技完成、实体/主将名额与“满员仍可下单、出生时才占槽”；科技文档由目录生成并校验 |
@@ -162,7 +162,9 @@ powershell -NoProfile -File tools/ci_windows.ps1 -FullRegression
 
 `test_building_panels` 检查工人成员的武将归属与空手返回入口、钱庄六个三列图标、出售/生产当前工作图标、绿色进度条与红叉取消、工地进度以及 640–1920 窗口内的控件边界。用 `--output=<目录>` 可在原生渲染下输出截图。
 
-`test_building_research` 覆盖读档后四座城门的安装高度、640/1280/1920 窗口、工兵/步兵/骑兵/弓兵的实际精灵尺寸与脚底、民居点选及真实攻击伤害、费用与研究/出售入口、四段施工、大本营生产等级（不依赖 `init[0]`）、车兵/舰船清单和岸边检查。美术证据由 `capture_building_review` 在原生渲染下输出。
+`test_building_research` 覆盖读档后木栅栏与四座城门的遮挡排序（C11 同柱分段、透明间隙、1×/2×/4×）、640/1280/1920 窗口、工人/步兵/车兵/骑兵/弓兵/水兵的实际精灵尺寸与脚底、民居点选及真实攻击伤害、费用与研究/出售入口、四段施工、大本营生产等级（不依赖 `init[0]`）、车兵/舰船清单和岸边检查。它验证骑兵坐骑后部、车兵第 20–23 帧车轮、战船第 28 帧船帆顶部不被截取相邻姿态，并断言运行时 `region_filter_clip_enabled`。美术证据由 `capture_building_review` 在原生渲染下输出。
+
+`test_first_battle_orders` 是双线首关的实机顺序回归：曹操线覆盖逐屋采集、主将空手回仓经验 1/3/3/4 与最后 200 金的等待、施工队穿过落点及途中存读；刘备线覆盖 0 金空屋保留、下方民居开工等待和主将回仓经验。它由 `ci_godot_tests.json` 与 `development_tests.json` 作为首个套件条目运行。
 
 ### 资源推进与探索显示
 
@@ -172,7 +174,7 @@ powershell -NoProfile -File tools/ci_windows.ps1 -FullRegression
 
 ### 遭遇接战、章节推进与单挑
 
-`test_encounter_campaign`、`test_duel` 验证双方自动接战、工人队伍及工作/行军/警戒优先、隐蔽和中立过滤、34 关次序与终章边界、倒计时切换新世界、单挑合法性/接受公式/平局及胜负一次结算、自然播放和跳过。`capture_duel_review` 完整播放 28 秒影片，截取交锋/尾段/下一章界面并检查影片期间已提交的伤害和结束时的兵力。
+`test_encounter_campaign`、`test_campaign_growth`、`test_duel` 验证双方自动接战、工人队伍及工作/行军/警戒优先、隐蔽和中立过滤、34 关次序与终章边界、L6/L14/C13 分支、失败画面与 4 秒重试计时、倒计时切换新世界、单挑合法性/接受公式/平局及胜负一次结算、自然播放和跳过。`test_campaign_growth` 另验证失败重试回到进关经验快照、战内经验不保留，而正常胜利转场会携带战内经验。`capture_duel_review` 完整播放 28 秒影片，截取交锋/尾段/下一章界面并检查影片期间已提交的伤害和结束时的兵力。
 
 ### 移动
 
@@ -184,7 +186,7 @@ powershell -NoProfile -File tools/ci_windows.ps1 -FullRegression
 
 ### 原片播放与死亡编队
 
-`test_original_media` 校验 13 个共享 AVI 的原始哈希，逐个建立真实 Indeo3 播放，验证原始尺寸、640/1280/1920 窗口下物理像素 1:1 居中、自然结束/跳过/读档取消/暂停恢复、LDAN 按结果直接定位原片段；原生图形检查另验证 PCM 音频信号正常幅度。test_campaign_media 验证本机安装的全部 34 个关卡 MP4 原生播放、720p 等比缩放、跳过与自然结束。
+`test_original_media` 校验 12 个共享 AVI 的原始哈希，逐个建立真实 Indeo3 播放，验证原始尺寸、640/1280/1920 窗口下物理像素 1:1 居中、自然结束/跳过/读档取消/暂停恢复、LDAN 按结果直接定位原片段；原生图形检查另验证 PCM 音频信号正常幅度。test_campaign_media 验证本机安装的全部 34 个关卡 MP4 原生播放、720p 等比缩放、跳过与自然结束。
 
 `test_research_rules` 覆盖真实 `_kill` 当帧释放槽位；`test_team_lifecycle` 覆盖仅含成员的控制组、混合控制组保留其他单位、死亡动画中存读及最终解绑。发布测试将原生 DLL 和 EXE/PCK 共同校验、复制；任一 DLL 被更改时保持旧启动指针。
 
@@ -231,7 +233,7 @@ pwsh -NoProfile -File tools/bench_full_battle.ps1 -ReleasePack "D:/path/to/candi
 
 标准场景保留《决战柴桑》的陆军和舰队，再补充陆将至 200 个机动单位。交战队从可接受攻击指令的陆将与旗舰中选取。只有分配了敌对目标且实际进入攻击状态的队伍才计入 60 支交战队。数量不足时测试会在计时前报错，并列出实际数量和目标数量。
 
-脚本输出逻辑每 tick 完整 `_sim_step` 的 P50/P95/P99/最大值、实际窗口 FPS、进程峰值工作集、Godot 视频内存和静态内存峰值，任一项越界即失败；`--bench-output` 或 `_work/bench/` 保留 JSON。参考机为 Intel i7-8700（6 核 12 线程，3.2 GHz）、64 GB 内存、NVIDIA Quadro P4000 8 GB、Windows 11、1920×1080、GL Compatibility。
+脚本输出逻辑每 tick 完整 `_sim_step` 的 P50/P95/P99/最大值、实际窗口 FPS、进程峰值工作集、Godot 视频内存和静态内存峰值。标准性能门禁的失败项是 tick 吞吐、逻辑 P95、命令延迟、有效单位数、FPS、工作集与视频内存；静态内存峰值只记入报告，不由该脚本判负。1.5 GiB 静态内存与 768 MiB 纹理预算由本地视图回归 `verify_architecture_view.gd` 检查。`--bench-output` 或 `_work/bench/` 保留 JSON。参考机为 Intel i7-8700（6 核 12 线程，3.2 GHz）、64 GB 内存、NVIDIA Quadro P4000 8 GB、Windows 11、1920×1080、GL Compatibility。
 
 | 场景 | 机动单位 | 交战队 | P95 预算 | FPS 下限 | 峰值工作集 | 显存上限 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -250,7 +252,7 @@ pwsh -NoProfile -File tools/bench_full_battle.ps1 -ReleasePack "D:/path/to/candi
 
 CI 的续跑矩阵分别检查 chibic1、chibil1、chibic10、chibic17：保留原整数与分段基线，额外以完整快照检查 0/31/120/450/900/1800 tick 六个采样点的恢复和 AI 续跑。包含 15 秒、60 秒点，覆盖资源阻挡、探索、编组、载员、计时与堵路状态。每图独立进程，功能性看门狗为 600 秒；既有每 tick 性能预算保持不变。
 
-基准协议 v4 在创建战场后立即停止自动处理，等待显示初始化，再填充部队、设置持续交战血量并推进固定的预热与测量 tick。它避免启动 30 帧期间因机器速度不同而改变初始世界。源码入口 `tools/gd/bench_full_battle.gd` 与发行入口 `--full-battle-bench` 共用 `testing/full_battle_benchmark.gd`；报告标明 `protocolVersion`、`engineBuild`、规则指纹及实际单位数。发布模板模式校验模板哈希，使用独立副本与存档目录，不切换发行版本。
+基准协议 v4 在创建战场后立即停止自动处理，等待显示初始化，再填充部队、设置持续交战血量并推进固定的预热与测量 tick。它避免启动 30 帧期间因机器速度不同而改变初始世界。源码入口 `tools/gd/bench_full_battle.gd` 与发行入口 `--full-battle-bench` 共用 `testing/benchmark/full_battle_benchmark.gd`；报告标明 `protocolVersion`、`engineBuild`、规则指纹及实际单位数。发布模板模式校验模板哈希，使用独立副本与存档目录，不切换发行版本。
 
 新增诊断包括 `pathCallsPerTick`、`pathMsPerTick`、搜索/平滑分项、`updateVisualMsPerFrame` 和 `fogUpdateMsPerFrame`。后两者是 CPU 提交时间，实际帧时间仍包含 GPU 合成。渲染模式将视野的两张 R8 位图上传后在小型视口中合成 RGBA 雾层，大地图与小地图继续共享同一张三档透明度纹理；无渲染测试保留 CPU 参考路径。`test_restored_view` 另在实际窗口中读取合成纹理，验证暂停读档后的透明度。
 
@@ -307,7 +309,7 @@ pwsh -NoProfile -File tools/bench_full_battle.ps1 -ReleasePack <候选目录>/Ch
 
 ### 架构依赖与字段所有权基线
 
-`tools/inputs/module_map.json` 保存 181 个源文件的逐文件目标路径（moved/renamed/retained/deleted 与阶段），并单列 35 个新增交付文件；`tools/inputs/dependency_matrix.json` 是目标包允许集与文件级例外，`tools/inputs/dependency_baseline.json` 当前为空；历史边已全部撤销，新增边会直接失败。三者由以下门禁消费：
+`tools/inputs/module_map.json` 保存 181 个源文件的逐文件目标路径（moved/renamed/retained/deleted 与阶段），并单列 35 个新增交付文件；`tools/inputs/dependency_matrix.json` 是目标包允许集与文件级例外，`tools/inputs/dependency_baseline.json` 无历史豁免边，但保留 1 个已登记环基线（`candidate_world.gd`、`save_service.gd`、`world_transaction.gd`）；新增未登记边或新环会直接失败。三者由以下门禁消费：
 
 - `node tools/dependency_check.mjs`：用 `tools/dependency_report.mjs` 扫描 `preload/load/extends`、`_dep_` 绑定、`world.<svc>` 调用、构造函数注入和动态加载，输出 `_work/refactor/dependency-graph.json`（含 SCC）；新增未登记违规或已失效的基线边都失败。
 - `node tools/unit_schema_ownership_check.mjs`：`unit_schema_ownership.json` 的键集与 `UnitSchema.FIELDS` 精确相等，owner 唯一，`persist`/`derived` 与 Schema 一致。
@@ -339,13 +341,13 @@ pwsh -NoProfile -File tools/bench_full_battle.ps1 -ReleasePack <候选目录>/Ch
 
 `node tools/test_missing_presentation.mjs` 将运行脚本和 JSON 复制到独立工程，链接只读素材，再仅在副本内删除四类 HUD 母版、删除/破坏 minimap 目录，验证真实场景进入可用回退。原资源哈希必须保持不变；测试不临时隐藏工作区资源。terrain-budget 用例覆盖最低 LOD 整批拒绝、错误字节声明的解码尺寸拒绝、后台任务排空与恢复。对应 GDScript 是 wrapper 专用入口，不能直接作为正常资源目录的套件运行。
 
-该 wrapper 进入 hosted 源码发布回归与本地 FullRegression。`test_invalid_unit_removal` 验证错误索引、内容相同的克隆和已移除对象不会损坏世界；`test_save_semantics` 用正确 checksum 验证建筑分类、终局、nextUid、状态和巨大坐标输入被原子拒绝。二者属于必需 release 套件，存档语义用例也进入 CPU-only save 门禁。
+该 wrapper 只进入本地 `ci_windows.ps1 -FullRegression`，不在托管 CI 运行。`test_invalid_unit_removal` 验证错误索引、内容相同的克隆和已移除对象不会损坏世界；`test_save_semantics` 用正确 checksum 验证建筑分类、终局、nextUid、状态和巨大坐标输入被原子拒绝。二者属于必需 release 套件，存档语义用例也进入 CPU-only save 门禁。
 
 ### 单位状态与模拟热点
 
 release 套件包含 `test_unit_action_states`、`test_unit_state_transitions` 和 `test_hot_path_contracts`。前者逐一驱动十三个状态，核对非法目标退回、休息完成、交付等待、混乱前置条件和动画尾处理；`test_unit_state_transitions` 固定六条跨领域契约：攻击→移动清目标与攻击时钟、采集→其他命令清资源引用、上船→下船恢复地面格、移动→待机清路径与游标、任意→死亡释放占格并清选择/编队、订单进度经 schema 恢复保持一致。现有战斗、施工、采集、载员与原生对照测试继续覆盖实际动作。后者核对资源缓存复用、耗尽分片与几何失效、失败查询后的导航标志恢复、施工成员身份与可变属性、每次更新的堵塞查询上限、中途进度保存、规则身份拒绝、失败回滚及旧世界释放，并核实 chibil8 的 10736 个饰物与最大 1240 格资源片。
 
-`node tools/benchmark_hot_paths.mjs` 运行八工人采集、饰物命中、600 单位施工选择、堵塞终点和建造选址五组 CPU 场景。每组预热三次、采样三十次，记录中位数、P95、最大值及查询次数；预算由 hot_path_budgets.json 声明，使用标准完整战场的 500 ms 上限，堵塞查询另有十二次硬上限。该基准进入 hosted 源码发布回归及本地 FullRegression，不替代完整战场的实时吞吐、GPU 或正式包验收。
+`node tools/benchmark_hot_paths.mjs` 运行八工人采集、饰物命中、600 单位施工选择、堵塞终点和建造选址五组 CPU 场景。每组预热三次、采样三十次，记录中位数、P95、最大值及查询次数；预算由 hot_path_budgets.json 声明，使用标准完整战场的 500 ms 上限，堵塞查询另有十二次硬上限。该基准只进入本地 FullRegression，不替代完整战场的实时吞吐、GPU 或正式包验收。
 
 可选 `--baseline <commit>` 将历史工程解包到独立目录，只物化哈希一致的 LFS 素材，用同一脚本比较前后耗时；八名工人的目标与路径必须完全相同。输出包含引擎及 Harness 哈希。基准对比应串行运行，避免其他回归争用 CPU；硬件相关耗时与确定性的查询上限分别报告。
 

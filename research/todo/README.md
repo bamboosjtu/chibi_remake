@@ -5,9 +5,11 @@
 
 | 类别 | 文件 | 内容 |
 |---|---|---|
-| 机制 | [`mechanics.md`](mechanics.md) | AI 攻击命令只带目标类型 vs 重制按 uid 跨图寻路 |
+| 机制 | [`mechanics.md`](mechanics.md) | 原版 AI 类型目标进入单位队列后如何解析为具体目标（行为档位 1 的四组数组、任务表 64/65 槽口径仍待统一） |
 | 技术债 | [`tech-debt.md`](tech-debt.md) | 读档/恢复边界（地图范围与 pi、悬空 `targetUid`） |
 
 ## 非待办
 
 [`baselines.md`](baselines.md) 是 `tools/inputs/baselines.json` 变更时必须同步的复核记录（CI `Require evidence for baseline changes` 校验），不是待办事项。
+
+原版结论已明确、但现行重制实现不同或尚未接上的机制，集中记在仓库根 `tmp/待复核机制.md`，不属于原版研究未决项。

@@ -25,14 +25,13 @@ git lfs pull
 |---|---|
 | Node.js 22 | 加入 PATH，可直接执行 `node` |
 | PowerShell 5.1 或 7 | 使用 `powershell` 或 `pwsh` |
-| Godot 4.7.2 Windows x86_64 | 将下列两个引擎文件放在仓库根目录 |
+| Godot 4.7.2 Windows x86_64 | 将下列引擎文件放在仓库根目录（或通过 `CHIBI_GODOT_ENGINE`/PATH 提供同版引擎） |
 | Godot 同版本 Windows x86_64 导出模板 | 安装到用户模板目录，或设置 `CHIBI_GODOT_TEMPLATES` |
 | .NET Framework 4 C# 编译器 | Windows 的 `Microsoft.NET/Framework64/v4.0.30319/csc.exe`，用于生成启动器 |
 
 引擎文件名：
 
 ```text
-Godot_v4.7.2-stable_win64.exe
 Godot_v4.7.2-stable_win64.exe
 ```
 
@@ -173,19 +172,20 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode prev
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode preview -SkipBuild
 
 # 在准备发布的提交上创建标签并推送到 origin（仅在标签尚未创建时执行）
-git tag -a v0.1.1 -m 'Release v0.1.1'
-git push origin refs/tags/v0.1.1
+git tag -a v0.1.6 -m 'Release v0.1.6'
+git push origin refs/tags/v0.1.6
 
 # 构建并分卷，要求远程标签匹配构建提交
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode release -Tag v0.1.1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode release -Tag v0.1.6
 
 # 已有干净版本只重新分卷
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode release -SkipBuild -Tag v0.1.1
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode release -SkipBuild -Tag v0.1.6
 ```
 
 - `preview` 允许 `dirty=true`，构建完成后写入 `release/versions/<时间>_<提交>_<ID>` 并切换 `release/current.json`；双击 `release\ChibiRTS.exe` 即可试玩本次构建。
 - `release` 要求干净工作区，且 `origin` 上的 `-Tag` 必须指向本次构建提交。分卷只使用构建清单中的交付文件和固定的许可证、发布元数据。分卷和校验全部成功后才替换 `dist/package`，新构建随后切换本地版本指针。发布说明与分卷保存在同一个目录。每个资产小于 1 GiB。
 - 发布资产采用扁平命名，避免 GitHub 资产名不能含路径。手动上传：
+- `dist/archive` 不属于上述自动发布链路；它保存手工制作的 7z 分卷归档（当前为 `ChibiRTS_v0.1.6_Windows_x64.7z.001`–`.003` 及校验/解压说明），不属于 `cleanup_project.ps1` 的自动清理目标，也不是可重复生成的发布清单资产。
 
 ```powershell
 # 使用 release.ps1 输出的 UPLOAD 命令。该命令显式指定 origin 对应仓库及 --verify-tag。

@@ -11,7 +11,7 @@
 | 主场景 | `menu.tscn` |
 | 自动加载 | `Game`（`app/game.gd`） |
 | 窗口 | 1920×1080，`canvas_items` 拉伸、`expand` 宽高比 |
-| 纹理过滤 | 最近邻（保持像素风） |
+| 纹理过滤 | 项目默认线性过滤（`default_texture_filter=1`）；高清 UI/单位按节点使用线性或 mipmap，历史原片 AVI 等像素素材局部显式最近邻 |
 | 平台 | Windows x86_64 |
 | 逻辑帧率 | 30 tick/秒，固定步长 |
 
@@ -48,7 +48,7 @@
 | `presentation/audio/sfx.gd`、`presentation/shell/` | 音效播放；常驻 PresentationHost 与软件光标 |
 | `app/battle/runtime/battle_runtime_state.gd`、`presentation/battle/view/battle_presentation_state.gd` | App 存档/就绪状态与表现节点/UI 瞬态分离 |
 | `app/saves/`、`app/battle/runtime/view_ops.gd` | 快照字段、完整校验、候选世界恢复与提交；读档事务的表现能力接口 |
-| `testing/` | 随候选包提供的自检套件；由原 `--selftest` 参数分派 |
+| `testing/` | 独立验收脚本源；玩家候选 PCK 明确排除 `testing/*`。`verify_candidate.ps1` 从暂存目录按需生成只含验收脚本的 `ChibiAcceptance.testpack` 供独立测试加载 |
 
 科技和武将使用组合服务；模拟状态由 `simulation/state/battle_state.gd` 持有，科技服务在 `simulation/technology/technology.gd`，不保留按旧资源路径命名的兼容脚本。场景同名方法仅保留仍有外部调用的转发。
 
@@ -145,12 +145,12 @@ while sim_acc >= 速度周期 且 本帧步数 < 5:
 | 指标 | 门槛 |
 |---|---:|
 | 开局进入战场 | ≤ 15 秒 |
-| 单次地形更新 | ≤ 5 秒 |
+| 整图地形预热 / 增量更新 | 预热最坏 <12 秒；随后 3 个增量矩形各 <2.5 秒（本地视图回归） |
 | 地形纹理驻留 | ≤ 384 MiB |
 | 全部渲染纹理峰值 | ≤ 768 MiB |
 | Godot 静态内存峰值 | ≤ 1.5 GiB |
 | 同时实体 | 每方 ≤ 200 |
-| 800 单位微基准（占格索引） | P95 ≤ 100 ms |
+| 800 单位微基准（占格索引） | 预热后 3 批 10 tick 的中位数 <100 ms |
 | 完整战场 200 机动单位 P95 | ≤ 500 ms |
 | 完整战场 660 机动单位压力 P95 | ≤ 1200 ms |
 | 完整战场实时 tick P95 | ≤ 当前逻辑周期（最快档 30 ms） |
@@ -190,7 +190,7 @@ while sim_acc >= 速度周期 且 本帧步数 < 5:
 
 指令队列发出 `commands_applied`，由宿主连接表现层刷新；队列不直接调用表现层。战斗使用独立 `simulation_rng`，与音效随机序列分离，`rngState` 以十进制字符串进入快照；当前格式要求该字段存在。旧整数 world digest 继续用于历史基线，子系统 SHA-256 由 `state_digest` 模块统一计算。
 
-城门附近的烘焙墙体按列复用现有纹理，在墙脚深度绘制前景遮挡，门洞继续使用相同开口材质。地面选框与插值后的脚底使用相同深度，避免遮挡恢复时选框浮在城墙上。遮挡属于表现层，不修改通行网格与墙体像素。
+城墙与木栅栏轮廓按列驱动前景遮挡。砌体墙列在各自墙脚深度绘制，门洞继续使用相同开口材质；同一立柱上的多段木栅栏共用柱脚深度，栏杆透明间隙不参与遮挡，单位可从间隙露出。`wallDepth` 覆盖 18 张砌体图与 13 张仅栅栏图（共 31 张），26 张地图的 4,225 处栅栏按真实轮廓烘焙。地面选框与插值后的脚底使用相同深度，避免遮挡恢复时选框浮在墙前。遮挡属于表现层，不修改通行网格与墙体像素。
 
 ## 13. 结构门禁
 

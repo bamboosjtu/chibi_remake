@@ -44,7 +44,7 @@ node tools/build_terrain.mjs --dev
 
 [开发规格](docs/README.md) · [技术架构](docs/80-runtime/01-architecture.md) · [测试与验收](docs/80-runtime/05-testing.md) · [CI 运行记录](https://github.com/bamboosjtu/chibi_remake/actions/workflows/ci.yml)
 
-Godot 工程入口为 [`godot/chibi_remake/project.godot`](godot/chibi_remake/project.godot)。CI 检查架构契约、关卡启动、存档和确定性。构建、安装和分卷只编译并打包资源，不运行实机测试；Windows 实机验收由 `tools/verify_candidate.ps1` 独立按需执行，不阻塞发布。研究记录与已知差异见 [research/todo](research/todo/README.md)。
+Godot 工程入口为 [`godot/chibi_remake/project.godot`](godot/chibi_remake/project.godot)。CI 检查架构契约、关卡启动、存档和确定性。构建、安装和分卷只编译并打包资源，不运行实机测试；Windows 实机验收由 `tools/verify_candidate.ps1` 独立按需执行，不阻塞发布。原版源码研究见 [research](research/README.md)，尚未解决的源码问题见 [research/todo](research/todo/README.md)，原版结论与当前实现的差异见 [tmp/待复核机制.md](tmp/待复核机制.md)。
 
 ## 致谢与权利
 
