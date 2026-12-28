@@ -1,4 +1,5 @@
 extends RefCounted
+const Format = preload("res://app/saves/save_format.gd")
 const TrainingQueue = preload("res://simulation/production/training_queue.gd")
 const SessionOptions = preload("res://simulation/session/session_options.gd")
 ## Validate a current-format archive, then atomically install its candidate world.
@@ -59,8 +60,8 @@ func _apply_snapshot(d: Dictionary) -> bool:
 		push_warning("load save: 存档为空或无法解析")
 		return false
 	var envelope = preload("res://app/saves/save_envelope.gd")
-	if d.get("v") != preload("res://app/saves/save_format.gd").VERSION:
-		last_load_error = "仅支持当前 v9 存档；旧版本不再迁移，当前战场已保留。"
+	if not envelope.supported_version(d):
+		last_load_error = "仅支持当前 v%d 存档。当前战场已保留。" % Format.VERSION
 		return false
 	if not envelope.valid_header(d) or not envelope.valid_collections(d):
 		last_load_error = "存档头部、资源或生产队列字段不兼容；当前战场已保留。"
@@ -101,7 +102,7 @@ func content_revision() -> String:
 	if _content_revision_cache.is_empty() or world_id != _content_revision_world:
 		var data: Dictionary=host.world.definition.duplicate(true)
 		var projection:=_map_projection(data)
-		_content_revision_cache=("battle-content-v3:"+preload("res://app/saves/rules_identity.gd").catalog_hash(JSON.stringify(projection))).sha256_text()
+		_content_revision_cache=(Format.CONTENT_ABI+":"+preload("res://app/saves/rules_identity.gd").catalog_hash(JSON.stringify(projection))).sha256_text()
 		_content_revision_world = world_id
 	return _content_revision_cache
 
@@ -113,7 +114,7 @@ func _map_projection(data: Dictionary) -> Dictionary:
 	if scenario is Dictionary:
 		var opening := str(scenario.get("avi", ""))
 		# Replacing these presentation files with HD does not change the world.
-		# Preserve the v9 spelling for identity only; runtime keeps the MP4 path.
+		# Normalize the opening name for identity only; runtime keeps the MP4 path.
 		var campaign_hd := RegEx.create_from_string("^(CAO([1-9]|1[0-5]|14A|15A)|LIU([1-9]|1[0-7]))[.]mp4$")
 		if campaign_hd.search(opening) != null:
 			simulation.scenario = scenario.duplicate()
@@ -215,5 +216,5 @@ func continuation_snapshot(game: Node) -> Dictionary:
 	for cell in host.world.nav.state.occupancy:
 		if int(host.world.nav.state.occupancy[cell]) > 0: occupied[cell] = host.world.nav.state.occupancy[cell]
 	payload["navigation"] = {"resources":host.world.nav.state.resource_cells.duplicate(),"blocked":host.world.nav.state.blocked_cells.duplicate(),"occupancy":occupied}
-	payload["pendingDuels"] = {} # Canonical continuation digest for v9.
+	payload["pendingDuels"] = {} # Canonical continuation digest.
 	return payload

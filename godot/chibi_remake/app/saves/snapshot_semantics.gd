@@ -53,11 +53,8 @@ static func valid_control(simulation: Dictionary) -> bool:
 	return _natural(simulation.get("tick"))
 
 static func valid_timing(simulation: Dictionary) -> bool:
-	# Historical v9 envelopes may predate this clock. World restore and new
-	# writes require it after the rules identity check.
-	if simulation.has("encounterClock"):
-		var clock=simulation.encounterClock
-		if not _natural(clock) or float(clock)>preload("res://simulation/combat/engagement.gd").MAX_DELAY: return false
+	var clock = simulation.get("encounterClock")
+	if not _natural(clock) or float(clock)>preload("res://simulation/combat/engagement.gd").MAX_DELAY: return false
 	var speed = simulation.get("speedIndex")
 	var accumulator = simulation.get("accumulator")
 	if not _natural(speed) or float(speed)>3: return false

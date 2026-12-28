@@ -8,7 +8,7 @@ func _initialize() -> void:
 func run() -> void:
 	var game: Node = root.get_node("Game")
 	var canonical_fixture := {"z":[null,true,false,1,1.0], "a":{"2":"quoted \"text\"", "10":"中文"}}
-	assert(game.save_canonical_text(canonical_fixture) == '{"a":{"10":"中文","2":"quoted \\"text\\""},"z":[null,true,false,1,1]}', "Canonical v9 bytes must retain recursive lexical ordering, escaping and integer normalization")
+	assert(game.save_canonical_text(canonical_fixture) == '{"a":{"10":"中文","2":"quoted \\"text\\""},"z":[null,true,false,1,1]}', "Canonical save bytes must retain recursive lexical ordering, escaping and integer normalization")
 	assert(game.save_canonical_text({2:"two",10:"ten"}) == '{"10":"ten","2":"two"}', "Integer dictionary keys retain string ordering")
 	var battle = load("res://main.tscn").instantiate()
 	root.add_child(battle); battle.set_process(false)
@@ -73,8 +73,8 @@ func _required_fields(game: Node, battle: Node2D) -> void:
 		assert(not game.is_valid_save(invalid) and not game.can_rotate_save(invalid))
 		assert(not battle.saver.apply_snapshot(invalid))
 		assert(battle.state.get_instance_id() == state_id)
-		assert(game.save_checksum(battle.saver.continuation_snapshot(game)) == before, "Rejected v8 changed resources or production")
-		var path: String = game.SAVE_PATH.get_base_dir().path_join("incomplete-v8.json")
+		assert(game.save_checksum(battle.saver.continuation_snapshot(game)) == before, "Rejected save changed resources or production")
+		var path: String = game.SAVE_PATH.get_base_dir().path_join("incomplete.json")
 		assert(game.Store.commit(path, JSON.stringify(invalid), game.verify_save_checksum))
 		assert(game.Store.read(path, game.is_valid_save).is_empty())
 	assert(battle.saver.apply_snapshot(complete))

@@ -1,4 +1,6 @@
 extends SceneTree
+const Format = preload("res://app/saves/save_format.gd")
+const Identity = preload("res://app/saves/rules_identity.gd")
 func _initialize() -> void:
 	run.call_deferred()
 
@@ -6,18 +8,27 @@ func run() -> void:
 	var game: Node=root.get_node("Game")
 	var battle=load("res://main.tscn").instantiate();root.add_child(battle);battle.set_process(false)
 	var current: Dictionary=game.snapshot(battle.units,battle.world.economy.player_resources(),battle.saver.save_extra())
-	assert(int(current.v)==9 and game.is_valid_save(current))
+	assert(Format.VERSION == 1 and game.SAVE_VERSION == Format.VERSION)
+	assert(Identity.ABI == "battle-rules-v1" and Format.CONTENT_ABI == "battle-content-v1")
+	assert(current.v == Format.VERSION and game.is_valid_save(current))
 	assert(not battle.saver.has_method("restore_legacy") and not preload("res://app/saves/rules_identity.gd").new().has_method("approved_migration"))
 	var identity: int=battle.state.get_instance_id()
 	var before: String=game.save_checksum(battle.saver.continuation_snapshot(game))
 	var stock_presence: Dictionary={}
 	for unit in battle.units: stock_presence[int(unit.uid)] = unit.has("stock")
-	for version in range(1,9):
+	for version in [0,2,3,4,5,6,7,8,9,10,1.5,"1",null]:
 		var retired: Dictionary=current.duplicate(true);retired.v=version
 		retired.erase("checksum");retired.checksum=game.save_checksum(retired)
 		assert(not game.is_valid_save(retired) and not game.can_rotate_save(retired))
 		assert(not battle.saver.apply_snapshot(retired))
+		assert("v%d" % Format.VERSION in battle.saver.last_load_error)
 		assert(battle.state.get_instance_id()==identity and game.save_checksum(battle.saver.continuation_snapshot(game))==before)
+	# Changing only the envelope version of an old save must not admit it.
+	var stale := current.duplicate(true)
+	stale.simulation.rulesRevision = "1f953907845eaa15dd97312cb57eb66dd19d90e75d4c66a39228fdf743b583f5"
+	stale.erase("checksum"); stale.checksum = game.save_checksum(stale)
+	assert(game.verify_save_checksum(stale) and not game.is_valid_save(stale) and not game.can_rotate_save(stale))
+	assert(not battle.saver.apply_snapshot(stale) and battle.state.get_instance_id() == identity)
 	for field in ["rulesRevision","contentRevision"]:
 		var invalid: Dictionary=current.duplicate(true);invalid.simulation[field]="retired-or-unknown"
 		assert(not battle.saver.apply_snapshot(invalid))
@@ -30,35 +41,40 @@ func run() -> void:
 	assert(game.save_checksum(battle.saver.continuation_snapshot(game))==before)
 	battle.scene.ready_to_save=false;battle.free()
 	_verify_head_fixtures(game)
-	print("CURRENT FORMAT PASS v9 only / retired versions rejected / exact rule and map identity / checksum required / isolated replacement")
+	print("CURRENT FORMAT PASS v%d only / retired versions rejected / exact rule and map identity / checksum required / isolated replacement" % Format.VERSION)
 	quit()
 
 func _verify_head_fixtures(game: Node) -> void:
 	var folder: String = get_script().resource_path.get_base_dir().path_join("../inputs")
 	var old = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("save-v9-liu1-east-gate.json")))
-	var data = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("save-v9-first-battles.json")))
+	var data = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("save-v%d-first-battles.json" % Format.VERSION)))
 	assert(old.fixtures.size() == 2 and data.fixtures.size() == 2)
 	game.current_map = "chibic1"
 	var battle = load("res://main.tscn").instantiate()
 	root.add_child(battle)
 	current_scene = battle
 	battle.set_process(false)
-	# Preserve the historical samples. They are well-formed v9 saves with a
-	# different economy. Loading them must leave the installed battle intact.
+	# Preserve the historical samples and their original checksums.
 	var original := game.save_checksum(battle.saver.continuation_snapshot(game)) as String
 	for fixture in old.fixtures:
 		var bytes := Marshalls.base64_to_raw(fixture.gzip).decompress(int(fixture.length), FileAccess.COMPRESSION_GZIP)
 		var contents := bytes.get_string_from_utf8()
 		assert(contents.sha256_text() == fixture.sha256)
 		var prior: Dictionary = JSON.parse_string(contents)
-		assert(game.is_valid_save(prior) and not battle.saver.apply_snapshot(prior))
+		assert(prior.v == 9 and game.verify_save_checksum(prior))
+		assert(not game.is_valid_save(prior) and not game.can_rotate_save(prior))
+		assert(not battle.saver.apply_snapshot(prior))
 		assert(game.save_checksum(battle.saver.continuation_snapshot(game)) == original)
+		if fixture.map == "chibil1":
+			# Simulate a pre-reset primary already on disk, with a valid new backup below.
+			assert(game.Store.commit(game.save_slot_path(19), contents, game.verify_save_checksum))
+			assert(game.repository.read_slot(19).source == "none")
 	for fixture in data.fixtures:
 		var raw := Marshalls.base64_to_raw(fixture.gzip).decompress(int(fixture.length), FileAccess.COMPRESSION_GZIP)
 		var text := raw.get_string_from_utf8()
 		assert(text.sha256_text() == fixture.sha256)
 		var snapshot = JSON.parse_string(text)
-		assert(game.is_valid_save(snapshot) and snapshot.simulation.tick == 31)
+		assert(snapshot.v == Format.VERSION and game.is_valid_save(snapshot) and snapshot.simulation.tick == 31)
 		var slot := 20 if fixture.map == "chibic1" else 19
 		var slot_path: String = game.save_slot_path(slot)
 		if slot == 19: slot_path += ".bak"
@@ -78,6 +94,8 @@ func _verify_head_fixtures(game: Node) -> void:
 		var result: Dictionary = battle.session_actions.load_slot(slot)
 		assert(result.ok and result.cross_map == (slot == 19))
 		assert(result.source == ("backup" if slot == 19 else "primary"))
+		if slot == 19:
+			assert(JSON.parse_string(FileAccess.get_file_as_string(game.save_slot_path(slot))).v == 9)
 		assert(current_scene == battle and battle.map_id == fixture.map and game.current_map == fixture.map)
 		var current_map: Dictionary = battle.world.definition
 		var opening := str(current_map.scenario.avi)
@@ -92,4 +110,4 @@ func _verify_head_fixtures(game: Node) -> void:
 		for tick in range(7): battle.world.battle_simulation._sim_step(battle.SIM_DT)
 		assert(game.save_checksum(battle.saver.continuation_snapshot(game)) == fixture.at38)
 	battle.free()
-	print("HEAD V9 FIXTURES PASS same map / cross map / backup / seven tick continuation")
+	print("HEAD V%d FIXTURES PASS same map / cross map / backup / seven tick continuation" % Format.VERSION)

@@ -14,8 +14,11 @@ static func integer(value, minimum := 0) -> bool:
 static func number(value) -> bool:
 	return (value is int or value is float) and is_finite(float(value))
 
+static func supported_version(data: Dictionary) -> bool:
+	return integer(data.get("v")) and int(data.v) == Format.VERSION
+
 static func valid_header(data: Dictionary) -> bool:
-	return integer(data.get("v")) and int(data.v)==Format.VERSION and integer(data.get("nextUid")) and integer(data.get("gameEnd")) and int(data.gameEnd)<=2
+	return supported_version(data) and integer(data.get("nextUid")) and integer(data.get("gameEnd")) and int(data.gameEnd)<=2
 
 static func valid_collections(data: Dictionary) -> bool:
 	if not data.get("resources") is Dictionary or not data.get("trainings") is Array: return false
@@ -33,6 +36,9 @@ static func valid(data: Dictionary) -> bool:
 	if not valid_header(data) or data.get("kind")!="save": return false
 	if not data.get("map") is String or data.map.is_empty() or not data.get("units") is Array: return false
 	if not valid_collections(data) or not data.get("simulation") is Dictionary: return false
+	# A pre-release save can have the same numeric version. Reject it before
+	# the slot catalog or backup rotation treats it as a usable record.
+	if data.simulation.get("rulesRevision") != preload("res://app/saves/rules_identity.gd").current(): return false
 	if not known_world_fields(data.simulation) or not valid_officer_pool(data.simulation, data.units): return false
 	if not Semantics.valid_tasks(data.simulation) or not Semantics.valid_control(data.simulation) or not Semantics.valid_timing(data.simulation): return false
 	var seen := {}

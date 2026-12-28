@@ -117,7 +117,7 @@ func run() -> void:
 	assert(b.world.transport_orders._order_board(foreign)==0 and not b.world.transport_orders._attach_to_ship(extra,foreign))
 	var stale: Dictionary=ship.duplicate();assert(b.world.transport_orders._order_board(stale)==0)
 	foreign.die_t=0;assert(b.world.transport_orders._order_board(foreign)==0) # 保持死亡，避免占着 sea 格阻止后续船停靠
-	var aboard:=snapshot();assert(aboard.v==9 and b.saver.apply_snapshot(aboard))
+	var aboard:=snapshot();assert(aboard.v==game.SAVE_VERSION and b.saver.apply_snapshot(aboard))
 	ship=find(ship_uid)
 	assert(ship.carry_n==16 and ship.carry_hp==1600)
 	if b.view!=null:

@@ -301,7 +301,7 @@ pwsh -NoProfile -File tools/bench_full_battle.ps1 -ReleasePack <候选目录>/Ch
 协议 v4 将 FPS 测量起点固定在预热 60 + 逻辑采样 300 = 360 tick。随后 30 个渲染预热帧保持自动模拟关闭，并比较完整快照摘要；确认状态未变化后，才开启正常逐帧处理并测量 FPS、真实 tick 吞吐和命令延迟。手动逻辑采样的渲染帧同步显示模型，防止新增单位长期保留初始化可见性。报告包含 `frameInitialTick`、`frameInitialStateChecksum`、`renderWarmupPreservedSimulation`；候选门禁核对固定起点。历史 v2/v3 的 FPS 数字保留，但不与 v4 结果当作同一初始状态直接比较。
 
 
-`test_command_determinism` 从战场输入入口提交采集命令，比较不同帧批次和速度的规范化快照，涵盖目标耗尽、暂停保存拒绝及 v9 续跑。固定摘要覆盖四张代表地图和 450、1800 tick，保留整数与分段摘要，并校验规范化完整快照。自检的存档写入、读取失败使用 `node tools/run_regressions.mjs --selftest-failures` 验证退出码。
+`test_command_determinism` 从战场输入入口提交采集命令，比较不同帧批次和速度的规范化快照，涵盖目标耗尽、暂停保存拒绝及 v1 续跑。固定摘要覆盖四张代表地图和 450、1800 tick，保留整数与分段摘要，并校验规范化完整快照。自检的存档写入、读取失败使用 `node tools/run_regressions.mjs --selftest-failures` 验证退出码。
 
 用 `pwsh -NoProfile -File tools/bench_capacity_stability.ps1 -ReleasePack <候选目录>/ChibiRTS.pck` 执行 460 单位的五轮专项验证。各轮使用相同 PCK 和初始摘要，要求窗口 ≥30 FPS、tick P95≤30 ms、吞吐≥95%、命令延迟 P95≤100 ms，积压符合完整战场检查，同时核对五轮 P95 极差低于中位数的 15%。报告保留每轮、最低 FPS 和内存峰值。加 `-IncludeSynthetic` 时另跑一次 660 单位诊断。对完整报告目录可用 `-OutputDirectory <报告目录> -SummarizeOnly` 复核专项验收条件。
 
@@ -366,4 +366,4 @@ release 套件包含 `test_unit_action_states`、`test_unit_state_transitions` �
 
 test_context_read_models 检查雾、时钟、选项、弹体及火场的递归冻结、字节缓冲隔离、暂停帧复用和手动步进失效；强制新世界的逻辑修订相同后验证身份失效、交换回滚、旧排队动作拒绝及服务释放。test_restored_view 核对可见/已探索/未知三种实际像素。
 
-test_current_format 接受 v9，拒绝 v1–v8、无 checksum、旧规则别名和不匹配地图内容；拒绝不得改变当前世界。旧格式恢复正向用例已退役，仍保留当前格式的完整读写与续跑、载员、计时、AI、Schema 和脚本/原生对照。
+test_current_format 接受当前 v1，拒绝其他格式、同号旧规则、无 checksum 和不匹配的地图内容；拒绝不得改变当前世界。旧格式恢复正向用例已退役，仍保留当前格式的完整读写与续跑、载员、计时、AI、Schema 和脚本/原生对照。

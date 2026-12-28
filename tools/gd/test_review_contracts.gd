@@ -15,7 +15,7 @@ func run() -> void:
 	malformed.units["30"].costs = [-1,0,0]
 	assert(not unit_rules.valid_catalog(malformed, true))
 	assert(not game.verify_save_checksum({"v":7}) and not game.is_valid_save({"v":7}))
-	assert(not game.verify_save_checksum({"v":8}))
+	assert(not game.verify_save_checksum({"v":game.SAVE_VERSION}))
 	game.current_map="chibil1"
 	var b:Node=load("res://main.tscn").instantiate();root.add_child(b);b.set_process(false);b.cli_mode=true;b.ai=null
 	b.view.event_view.restore_history()
@@ -37,5 +37,5 @@ func run() -> void:
 	assert(sample!=null and sample.data.size()>1000)
 	var music:AudioStreamWAV=preload("res://presentation/audio/generated_audio.gd").stream("public",true)
 	assert(music.loop_mode==AudioStreamWAV.LOOP_FORWARD and music.get_length()>3.0)
-	print("REVIEW CONTRACTS PASS empty groups / visibility / legacy checksum / v8 checksum / RNG continuity / economy digest / procedural audio")
+	print("REVIEW CONTRACTS PASS empty groups / visibility / legacy checksum / current checksum / RNG continuity / economy digest / procedural audio")
 	b.free();quit()

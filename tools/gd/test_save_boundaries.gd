@@ -32,7 +32,9 @@ func run() -> void:
 		invalid=base.duplicate(true);invalid.simulation.encounterClock=value
 		_signed(invalid);assert(not game.is_valid_save(invalid) and not game.can_rotate_save(invalid))
 		invalids.append(invalid)
-	invalid=base.duplicate(true);invalid.simulation.erase("encounterClock");invalids.append(invalid)
+	invalid=base.duplicate(true);invalid.simulation.erase("encounterClock")
+	_signed(invalid);assert(not game.is_valid_save(invalid) and not game.can_rotate_save(invalid))
+	invalids.append(invalid)
 	for field in ["tick","rngState"]:
 		invalid=base.duplicate(true);invalid.simulation[field]="9223372036854775808" if field=="rngState" else -1;invalids.append(invalid)
 	for field in ["targetUid","join_target_uid"]:

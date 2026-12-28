@@ -13,11 +13,17 @@
 
 ## 当前基线文件校验和
 
-`tools/inputs/baselines.json`（仓库内 LF 版本）SHA-256 为 `1a8a9875d8d3c905e19b7068d661b9d6c98741add30831be0cc9b035cab052e9`。
+`tools/inputs/baselines.json`（仓库内 LF 版本）SHA-256 为 `45e6acec99675718522073cdf04e2769f27df5db237c84b16b75eee3d6f992f5`。
 
 > CI 的 `Require evidence for baseline changes` 会校验本文件包含该值。
 
 ## 历史
+
+## 2026-12-28 · 存档版本统一为 v1
+
+- 以 `857b92c` 为对照。`SaveFormat.VERSION` 统一生成存档编号、`battle-rules-v1` 和 `battle-content-v1`。规则指纹直接纳入采集、作业和技能参数，新值为 `7dbb51154d27864aafc69cf724a00dee3361911b6e555906b3a36e43644ff407`。
+- 使用项目锁定的 Godot 4.7.2 采集 C1、L1、C10、C17 各 450 与 1800 tick 的八组快照。逐项比对确认仅 `full` 改变，整数与六项分段摘要全部相同。
+- 重录 `tools/inputs/save-v1-first-battles.json`，核验两个首关第 31 tick 存档和第 38 tick 续跑。与旧样本比较，只有版本号、保存时间、校验和、规则及地图指纹发生变化。历史东门 v9 样本保留原字节，检查拒载及备份保护。
 
 ## 2026-12-28 · 接敌时钟、采集改令与武将名册
 

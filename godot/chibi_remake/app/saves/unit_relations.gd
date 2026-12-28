@@ -1,5 +1,5 @@
 extends RefCounted
-## v9 relationship wire values come from the UnitSchema registry.
+## Relationship wire values come from the UnitSchema registry.
 const Schema = preload("res://simulation/units/unit_schema.gd")
 static var _fields := Schema.fields("relation")
 

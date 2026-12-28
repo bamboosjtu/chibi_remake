@@ -263,7 +263,7 @@ func _complete_plan(d: Dictionary, simulation: Dictionary, ids: Dictionary) -> D
 	if not host.world.construction.valid_snapshot(ids): return {}
 	if host.world.ai != null and not host.world.ai.valid_snapshot(simulation.get("ai",{}),ids,d.get("trainings",[]),int(d.get("nextUid",0))): return {}
 	var speed = simulation.get("speedIndex",2)
-	if not simulation.has("encounterClock") or not Semantics.valid_timing(simulation): return {}
+	if not Semantics.valid_timing(simulation): return {}
 	return {"simulation": simulation, "ids": ids, "speed": speed, "decor": decor_snapshot}
 
 func _valid_destination(destination) -> bool:

@@ -195,7 +195,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode rele
 
 ## 9. 存档、验收包与签名
 
-此版本读取 v9 存档。v1–v8 在读取界面显示“格式不支持或数据无效”。损坏主档与可用备份分别保留，清理隔离文件需要在存档界面确认。
+当前构建只读取新版 v1 存档。旧开发档不自动迁移，格式或规则不兼容时在读取界面显示“格式不支持或数据无效”。损坏主档与可用备份分别保留，清理隔离文件需要在存档界面确认。
 
 构建候选不含 `verification.json` 和 `ChibiAcceptance.testpack`；安装和分卷只校验构建清单、产物哈希、依赖与声明。需要单独做实机验收时，可对已构建候选运行：
 

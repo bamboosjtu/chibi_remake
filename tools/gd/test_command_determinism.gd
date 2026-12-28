@@ -13,7 +13,7 @@ func run() -> void:
 	var game: Node = root.get_node("Game")
 	var config: Dictionary = preload("res://simulation/definitions/rule_catalog.gd").get_catalog("balance.json")
 	assert(config.is_read_only() and Balance.harvest().is_read_only() and Contract.balance(config))
-	assert(Identity.current() == "1f953907845eaa15dd97312cb57eb66dd19d90e75d4c66a39228fdf743b583f5")
+	assert(Identity.current() == "7dbb51154d27864aafc69cf724a00dee3361911b6e555906b3a36e43644ff407")
 	var altered := config.duplicate(true)
 	altered.harvest.periodTicks = int(altered.harvest.periodTicks) + 1
 	assert(Contract.balance(altered) and Identity.rule_projection("balance.json", altered).has("harvest"))
@@ -23,7 +23,7 @@ func run() -> void:
 	var batched := _play(game, 3, 3.0)
 	assert(fine == batched, "Equivalent command ticks diverged across frame batching or speed")
 	done = true
-	print("COMMAND DETERMINISM PASS input / captured actor and resource / stale target / paused save / fixed ticks / v9 harvest continuation / frozen rules")
+	print("COMMAND DETERMINISM PASS input / captured actor and resource / stale target / paused save / fixed ticks / v%d harvest continuation / frozen rules" % game.SAVE_VERSION)
 	quit()
 
 func _play(game: Node, speed: int, ticks_per_frame: float) -> Array:

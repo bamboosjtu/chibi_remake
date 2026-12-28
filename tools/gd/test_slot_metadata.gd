@@ -34,5 +34,5 @@ func run() -> void:
 
 func fixture(game: Node, title: String) -> String:
 	var unit := {"uid":0,"unit":32,"owner":2,"ax":100,"ay":100,"hp":100,"maxhp":100,"base_maxhp":100,"alive":true,"is_building":false,"target":null}
-	var data: Dictionary=game.snapshot([unit],{}, {"saveName":title,"nextUid":1,"simulation":{"rngState":"0","tick":0,"speedIndex":2,"accumulator":0,"contentRevision":"0".repeat(64),"rulesRevision":preload("res://app/saves/rules_identity.gd").current()}})
+	var data: Dictionary=game.snapshot([unit],{}, {"saveName":title,"nextUid":1,"simulation":{"rngState":"0","tick":0,"encounterClock":0,"speedIndex":2,"accumulator":0,"contentRevision":"0".repeat(64),"rulesRevision":preload("res://app/saves/rules_identity.gd").current()}})
 	return JSON.stringify(data)

@@ -110,6 +110,6 @@ func run() -> void:
 	assert(game.change_battle("chibic4") == OK)
 	await _ready_battle("chibic4")
 	assert(_experience() == 0)
-	print("CAMPAIGN RESET PASS v9 live 30 / defeat art / retry at entry 15 / direct selection at 0")
+	print("CAMPAIGN RESET PASS v%d live 30 / defeat art / retry at entry 15 / direct selection at 0" % game.SAVE_VERSION)
 	battle.scene.ready_to_save = false
 	quit()
