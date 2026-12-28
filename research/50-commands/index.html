@@ -55,7 +55,7 @@
   指令不是硬编码的 9 个按钮：<code>INTERFAC.EXP</code> 登记 117 条「图标帧 + 指令 ID」，
   面板按选中对象选择模板：未编组 4 项、工人成员 3 项、战斗成员 4 项、工人队 8 项、战斗队 9 项、运输船 1–2 项、多选 3–4 项，
   再用位掩码启用/禁用槽位。点击/热键统一走
-  <code>PostMessage(WM_COMMAND)</code> → 命令块 → 势力 64 槽任务表 → 模式分派。
+  <code>PostMessage(WM_COMMAND)</code> → 命令块 → 势力 65 槽任务表（连续容量 64） → 模式分派。
 </div>
 
 <h2>核心指令</h2>
@@ -96,15 +96,15 @@
   <tr><td>无选择</td><td>—</td><td><code>0x11171</code></td><td>0</td><td>—</td></tr>
   <tr><td><b>单个武将 · 带工人</b></td><td><code>FUN_00424F30</code>（category 12）</td><td><code>0x111D4</code> / <code>0x11206</code></td><td>8 / <code>0xFFFF</code></td><td>移动 攻击 运输 建造 修理 休息 解散 上船</td></tr>
   <tr><td><b>单个武将 · 带士兵</b></td><td>category 9/13 或其它</td><td><code>0x11238</code></td><td>9 / <code>0xFFFF</code></td><td>移动 攻击 警戒 列阵 计谋 休息 解散 上船 单挑</td></tr>
-  <tr><td><b>单个工人成员</b>（有将，点成员）</td><td>category 10、leader ≠ <code>0xFFFF</code></td><td><code>0x11300</code></td><td>3 / <code>0x07</code></td><td>移动 / 解散 / 上船（+返回）</td></tr>
-  <tr><td><b>单个战斗成员</b>（有将，点成员）</td><td>category 3/7/8/11、leader ≠ <code>0xFFFF</code></td><td><code>0x1129C</code></td><td>4 / <code>0x0F</code></td><td>移动 / 组建 / 加入 / 上船（后两项待核）</td></tr>
+  <tr><td><b>单个工人成员</b>（有将，点成员）</td><td>category 10、leader ≠ <code>0xFFFF</code></td><td><code>0x11300</code></td><td>3 / <code>0x07</code></td><td>移动 / 解散 / 上船（仅单选载货工人另有返回）</td></tr>
+  <tr><td><b>单个战斗成员</b>（有将，点成员）</td><td>category 3/7/8/11、leader ≠ <code>0xFFFF</code></td><td><code>0x11300</code></td><td>3 / <code>0x07</code></td><td>移动 / 解散 / 上船（后两项待核）</td></tr>
   <tr><td><b>未编组单位</b></td><td>leader slot <code>+0x150 == 0xFFFF</code></td><td><code>0x1129C</code></td><td>4 / <code>0x0F</code></td><td>移动 / 组建 / 加入 / 上船</td></tr>
-  <tr><td>多选 · 工人队/工人成员</td><td><code>local_354</code></td><td><code>0x11300</code></td><td>3 / <code>0x07</code></td><td>移动 / 解散 / 上船（+返回）</td></tr>
-  <tr><td>多选 · 战斗队/战斗成员</td><td><code>local_358</code> / <code>local_34C</code></td><td><code>0x1129C</code></td><td>4 / <code>0x0F</code></td><td>移动 / 组建 / 加入 / 上船（+返回）</td></tr>
+  <tr><td>多选 · 工人队/工人成员</td><td><code>local_354</code></td><td><code>0x11300</code></td><td>3 / <code>0x07</code></td><td>移动 / 解散 / 上船</td></tr>
+  <tr><td>多选 · 战斗队/战斗成员</td><td><code>local_358</code> / <code>local_34C</code></td><td><code>0x11300</code></td><td>3 / <code>0x07</code></td><td>移动 / 解散 / 上船（+返回）</td></tr>
   <tr><td>单个运输船</td><td>type 47 <code>FUN_00425060</code></td><td><code>0x11364</code></td><td>1–2 / <code>0x3</code> / <code>0x1</code></td><td>移动 + 下船（载员时）</td></tr>
   <tr><td>建筑</td><td>选中建筑</td><td><code>0x11210</code> / <code>0x111DE</code></td><td>菜单</td><td>建造/生产/研究</td></tr>
 </table>
-<p class="meta">三层：<b>将本体/队伍级</b>（工人 8 / 战斗 9）→ <b>成员/个体级</b>（工人 3：移动/解散/上船；战斗 4：移动/组建/加入/上船）→ <b>未编组/预备级</b>（4：移动/组建/加入/上船）。<b>点将</b>和<b>点成员</b>是两套面板。</p>
+<p class="meta">三层：<b>将本体/队伍级</b>（工人 8 / 战斗 9）→ <b>成员/个体级</b>（有将的工人和战斗成员均为 3 格，移动/解散/上船）→ <b>未编组/预备级</b>（4：移动/组建/加入/上船）。<b>点将</b>和<b>点成员</b>是两套面板。</p>
 
 <div class="grid2" style="margin-top:14px">
   <div class="panel"><h3>未编组单位 · 4 项</h3><img src="assets/panel_ungrouped_worker_mock.png" alt="未编组面板">
@@ -125,11 +125,11 @@
   <tr><td><code>0x111D4</code> 工人</td><td>移动</td><td>攻击</td><td>运输</td><td>建造 16139</td><td>修理</td><td>休息</td><td>解散</td><td>上船</td><td>—</td></tr>
   <tr><td><code>0x11206</code> 工人变体</td><td>移动</td><td>攻击</td><td>运输</td><td>建造 16140</td><td>修理</td><td>休息</td><td>解散</td><td>上船</td><td>—</td></tr>
   <tr><td><code>0x11238</code> 战斗</td><td>移动</td><td>攻击</td><td>警戒</td><td>列阵</td><td>计谋</td><td>休息</td><td>解散</td><td>上船</td><td>单挑</td></tr>
-  <tr><td><code>0x1129C</code> 未编组/战斗成员</td><td>移动</td><td>组建</td><td>加入</td><td>上船</td><td>返回*</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
-  <tr><td><code>0x11300</code> 工人成员/多选工人</td><td>移动</td><td>解散</td><td>上船</td><td>返回*</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td><code>0x1129C</code> 未编组单位</td><td>移动</td><td>组建</td><td>加入</td><td>上船</td><td>返回*</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
+  <tr><td><code>0x11300</code> 有将成员</td><td>移动</td><td>解散</td><td>上船</td><td>返回*</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
   <tr><td><code>0x11364</code> 运输船</td><td>移动</td><td>下船</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td><td>—</td></tr>
 </table>
-<p class="meta">来源：<code>FUN_00411400</code> 0x4183EB–0x418D4D 的按钮表与面板数组；共享按钮 <code>EDX=0x4A2308</code> 移动、<code>ESI=0x4937D8</code> 攻击、<code>EDI=0x493488</code> 休息、<code>EBX=0x494920</code> 解散、<code>EAX=0x495700</code> 上船。<br>* 载货槽由 mask <code>0x10</code>/<code>0x0F</code> 启用，<code>0x4A1D90</code> 推断为 16146 返回；<code>0x49B1B0</code> / <code>0x4A1D90</code> 的指令按全局按钮表 16130–16146 的顺序推断。</p>
+<p class="meta">来源：<code>FUN_00411400</code> 0x4183EB–0x418D4D 的按钮表与面板数组；共享按钮 <code>EDX=0x4A2308</code> 移动、<code>ESI=0x4937D8</code> 攻击、<code>EDI=0x493488</code> 休息、<code>EBX=0x494920</code> 解散、<code>EAX=0x495700</code> 上船。<br>* 注册表与掩码表明，只在单选载货工人时打开 16146 返回，见 <a href="README.md">命令研究</a>。</p>
 
 <h2>工人 vs 士兵：指令 / 图标</h2>
 <table>
@@ -160,7 +160,7 @@
   <div>抬起 <code>0x404200</code> → 发命令</div><i>→</i>
   <div><code>0x403f40</code> PostMessage(WM_COMMAND, 指令ID)</div><i>→</i>
   <div><code>0x428a50</code> 组装模式/参数</div><i>→</i>
-  <div><code>0x42a8a0</code> 8 dword 命令块 → 势力 64 槽任务表</div><i>→</i>
+  <div><code>0x42a8a0</code> 8 dword 命令块 → 势力 65 槽任务表（连续容量 64）</div><i>→</i>
   <div><code>0x42ae10</code> 每帧泵</div><i>→</i>
   <div><code>0x45b4e0</code> 模式分派</div>
 </div>

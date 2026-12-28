@@ -30,15 +30,21 @@ func captain() -> Dictionary:
 func house(x: int, y: int) -> Dictionary:
 	return b.units.filter(func(u): return u.unit in [24,25] and u.ax == x and u.ay == y)[0]
 
+func issue_point(point: Vector2, kind: String, context := true) -> void:
+	assert(b.actions.submit_point_order(point, context) == b.selected.size())
+	assert(b.player_commands.pending_commands().back().kind == kind)
+	b.player_commands.command_finished.connect(func(command, result):
+		assert(command.kind == kind and result == "applied"), CONNECT_ONE_SHOT)
+
 func gather(site: Dictionary) -> void:
-	assert(b.world.command_groups._group_recall(1))
-	assert(b.player_commands.submit("gather", b.selected, Vector2(site.ax, site.ay - 43), int(site.uid)) == 5)
+	assert(b.actions.focus_group(1, false))
+	issue_point(Vector2(site.ax, site.ay - 43), "gather")
 
 func check_household() -> void:
 	open_map("chibil1")
 	advance(1101)
 	assert(b.gold == 2000 and house(1034, 2024).stock == 0)
-	assert(b.player_commands.submit("move", b.selected, Vector2(1034,1981)) == 5)
+	issue_point(Vector2(1034,1981), "move")
 	advance(1072)
 	assert(b.gold == 2000 and house(1034, 2024).alive)
 	gather(house(902,2068))
@@ -63,6 +69,7 @@ func check_household() -> void:
 		gather(house(902,1958))
 		advance(1200)
 		assert(b.gold == 3400 and int(captain().officer.exp) == 2)
+	check_redirect(saved)
 	assert(b.saver.apply_snapshot(saved))
 	assert(b.player_commands.submit("stop", [captain()]) == 1)
 	advance(400)
@@ -71,6 +78,22 @@ func check_household() -> void:
 	print("FIRST COLLECTION PASS empty house / two deposits / officer return / interrupt / save en route")
 	b.scene.ready_to_save = false
 	b.free()
+
+func check_redirect(saved: Dictionary) -> void:
+	assert(b.saver.apply_snapshot(saved))
+	assert(b.actions.focus_group(1, false))
+	issue_point(Vector2(506,2390), "gather")
+	advance()
+	var workers: Array = b.selected.filter(func(w): return w.unit == 30)
+	assert(workers.size() == 4)
+	for w in workers:
+		assert(b.world.harvest_orders._yield_of(w.gather_obj.unit) == "wood")
+	assert(captain().state != "deliver" and captain().carry_kind.is_empty())
+	var redirected := snapshot()
+	for trial in 2:
+		if trial == 1: assert(b.saver.apply_snapshot(redirected))
+		advance(250)
+		assert(int(captain().officer.get("exp", 0)) == 0, "redirected officer must lose pending experience")
 
 func check_crossing() -> void:
 	open_map("chibic1")

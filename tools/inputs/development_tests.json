@@ -2,6 +2,12 @@
   "description": "On-demand architecture, gameplay, media, rendering and performance regressions.",
   "tests": [
     {
+      "script": "test_harvest_commands",
+      "markers": ["HARVEST COMMANDS PASS", "HARVEST SAVES PASS"],
+      "args": ["--noview"],
+      "timeout": 240
+    },
+    {
       "script": "test_first_battle_orders",
       "markers": ["FIRST COLLECTION PASS", "FIRST FOUNDATION PASS", "CAO COLLECTION PASS"],
       "args": ["--noview"],
@@ -190,8 +196,10 @@
     },
     {
       "script": "test_texture_states",
+      "args": ["--noview"],
       "markers": [
-        "TEX-STATE PASS"
+        "TEX-STATE PASS: formal missing recorded",
+        "ERROR: TEX 缺失（声明为正式高清，不能回退）: res://art/full/__definitely_missing.png"
       ]
     },
     {
@@ -299,6 +307,7 @@
     {
       "script": "test_resource_input",
       "markers": [
+        "EMPTY HOUSE INPUT PASS",
         "RESOURCE INPUT PASS phase=0",
         "RESOURCE INPUT PASS phase=2",
         "BUILD INPUT PASS",
@@ -412,6 +421,7 @@
     {
       "script": "test_building_panels",
       "markers": [
+        "BANK SALES PASS",
         "BUILDING PANELS PASS",
         "LIU MINE PANEL PASS"
       ],
@@ -440,7 +450,8 @@
       "script": "test_world_exchange",
       "markers": [
         "WORLD EXCHANGE PASS",
-        "WORLD COMMIT PASS"
+          "WORLD COMMIT PASS",
+          "WORLD RETURN PASS"
       ]
     },
     {
@@ -543,6 +554,7 @@
       "script": "test_combat_rules",
       "markers": [
         "COMBAT FORMULA PASS",
+        "COMBAT ADJACENT PASS",
         "COMBAT NAVAL PASS",
         "COMBAT TECH PASS"
       ],
@@ -654,6 +666,7 @@
     {
       "script": "test_team_lifecycle",
       "markers": [
+        "OFFICER RESERVE PASS",
         "TEAM LIFECYCLE PASS"
       ],
       "timeout": 240

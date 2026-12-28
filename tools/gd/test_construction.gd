@@ -123,7 +123,10 @@ func run() -> void:
 	assert(not b.world.construction_orders._assign_build_worker(soldier, site))
 	assert(b.world.construction_orders._assign_build_worker(worker, site))
 	worker.hold = true
+	assert(not site.occupied_cells.is_empty())
 	b.world.combat._kill(site)
+	assert(site.occupied_cells.is_empty() and site not in b.selected)
+	assert(not b.world.construction_orders._assign_build_worker(worker, site))
 	for tick in range(8): b.world.unit_actions._step_unit(worker, b.SIM_DT); b.world.construction_orders._process_sites(b.SIM_DT)
 	assert(site.die_t >= 0 and site.hp == 2 and worker.state != "build" and worker.build_target == null)
 	print("CONSTRUCTION VALIDITY PASS foreign / attached / non-worker / destroyed site rejected")

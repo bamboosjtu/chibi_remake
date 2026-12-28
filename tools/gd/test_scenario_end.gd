@@ -1,5 +1,5 @@
 extends SceneTree
-## R12 回归：任务 29 的专属出口 = 参战方列表第 3 方（chibic13 为 owner 2）清空即胜，
+## 任务 29 的专属出口检查刘备军的非门建筑和在场武将，
 ## 即使第 2 方仍在；该分支必须与通用歼灭胜利分开（objective_done + 任务锁存）。
 var sim: Node2D
 var template: Dictionary
@@ -52,17 +52,28 @@ func run() -> void:
 	var player := make(1, 3, 32, Vector2i(10, 10))
 	var second := make(2, 1, 32, Vector2i(15, 10))
 	var third_building := make(3, 2, 1, Vector2i(30, 30), true)
-	install([player, second, third_building])
+	var soldier := make(4,2,32,Vector2i(24,20))
+	var gate := make(5,2,16,Vector2i(35,30),true)
+	var commander := make(6,2,29,Vector2i(26,22))
+	commander.officer={"index":45}; commander.team_kind="worker"
+	install([player,second,third_building,soldier,gate,commander])
 	sim.world.campaign._check_end()
 	assert(sim.game_end == 0, "R12: 第三参战方仍有建筑时不能结束")
+	commander.die_t = 0.0
+	sim.world.campaign._check_end()
+	assert(sim.game_end == 0, "A remaining non-gate building prevents the scripted exit")
+	commander.die_t = -1.0
 	third_building.alive = false
 	third_building.die_t = 0.0
 	sim.world.campaign._check_end()
-	assert(sim.game_end == 1, "R12: 第 3 参战方清空必须获得专属胜利（game_end=%d）" % sim.game_end)
+	assert(sim.game_end == 0, "A worker-team commander also counts")
+	commander.die_t = 0.0
+	sim.world.campaign._check_end()
+	assert(sim.game_end == 1 and soldier.alive and gate.alive, "Neither remnant troops nor gates prevent mission 29")
 	assert(sim.objective_done, "R12: 专属胜利必须标记 objective_done")
 	assert(bool(sim.task_latches.get("29/win", false)), "R12: 专属胜利阶段必须锁存")
 	assert(second.alive, "R12: 第 2 方仍存活，证明不是通用歼灭胜利")
-	print("SCENARIO 29 PASS third side cleared / second side alive / objective branch latched")
+	print("SCENARIO 29 PASS officers and non-gate buildings gone / second side alive / objective branch latched")
 	sim.free()
 
 	# 真实地图：chibic13 参战方依次是 owner 3 / 1 / 2；清空 owner 2 即结束。

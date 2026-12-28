@@ -1,4 +1,5 @@
 {
+  "saleIconNote": "历史文件名保留。帧 133、136 为粮，134、137 为铁，以命令和图案为准。",
   "productionSheet": "assets/production_sheet.png",
   "icons": "assets/tech_<command>_<stem>.png",
   "iconList": [

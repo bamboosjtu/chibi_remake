@@ -14,6 +14,19 @@ for (const message of ['ERROR: Error calling deferred method: Method not found.'
   assert.equal((await run('fatal-'+message.slice(0,20).replace(/\W/g,'_'), 'console.error('+JSON.stringify(message)+');console.log("PASS")', {markers:['PASS']})).ok,false,message);
 }
 assert.ok((await run('known-nonfatal','console.error("ERROR: Failed to read the root certificate store.");console.log("PASS")',{markers:['PASS']})).ok);
+const terrainError = 'ERROR: Missing HD terrain: chibil1';
+const withPass = msg => 'console.error('+JSON.stringify(msg)+');console.log("BUILD FEEDBACK PASS")';
+for (const [i, message] of [
+  terrainError, 'ERROR: Missing HD unit atlas: 30', 'ERROR: Invalid terrain chunk: chibil1/0.bin',
+  'ERROR: TEX 缺失（声明为正式高清，不能回退）: res://art/full/unit.png',
+  'ERROR: Failed loading resource: res://art/full/units/30.png',
+  'ERROR: 地形缩略图解码失败：chibil1', 'ERROR: Terrain decoded chunk exceeds resident budget',
+].entries()) {
+  assert.equal((await run('presentation-'+i, withPass(message), {markers:['BUILD FEEDBACK PASS']})).ok,false,message);
+}
+assert.ok((await run('no-view',withPass(terrainError),{checkPresentation:false,markers:['BUILD FEEDBACK PASS']})).ok);
+assert.equal((await run('no-view-error',withPass('SCRIPT ERROR: invalid command'),{checkPresentation:false})).ok,false);
+assert.equal((await run('split-terrain','process.stderr.write("ERROR: Missing HD te");setTimeout(()=>process.stderr.write("rrain: chibil1"),30);setInterval(()=>{},1000)',{timeout:5})).timedOut,false);
 const environment = await run('profile-env', 'console.log(JSON.stringify({APPDATA:process.env.APPDATA,LOCALAPPDATA:process.env.LOCALAPPDATA,XDG_DATA_HOME:process.env.XDG_DATA_HOME,XDG_CACHE_HOME:process.env.XDG_CACHE_HOME,XDG_CONFIG_HOME:process.env.XDG_CONFIG_HOME}))');
 assert.ok(environment.ok);
 const profile = path.resolve('_work/process-runner-tests/profile-env-profile');

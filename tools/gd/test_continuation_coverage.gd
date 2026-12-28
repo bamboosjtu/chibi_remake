@@ -33,8 +33,12 @@ func run() -> void:
 			assert(digest(battle,game) == continued,map_id+" AI continuation at "+str(point))
 			print("CONTINUATION CHECKPOINT ",map_id," ",point," tick=",battle.sim_tick)
 		var base := digest(battle,game)
+		var clock: int = battle.world.unit_actions.engagement.counter
+		battle.world.unit_actions.engagement.counter = (clock+1)%16
+		assert(digest(battle,game) != base,"Digest omitted global encounter clock")
+		battle.world.unit_actions.engagement.counter = clock
 		var unit: Dictionary = battle.units[0]
-		for field in ["stock","rest_t","gather_ticks","delivery_ticks","unload_t","site_inside_uid","tech_hp_bonus","aboard_uid","blocked_n"]:
+		for field in ["stock","rest_t","gather_ticks","delivery_ticks","cargo_house_uid","unload_t","site_inside_uid","tech_hp_bonus","aboard_uid","blocked_n"]:
 			var present := unit.has(field)
 			var old = unit.get(field)
 			unit[field] = int(old if old != null else 0) + 1

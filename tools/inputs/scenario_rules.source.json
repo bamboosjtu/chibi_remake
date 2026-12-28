@@ -448,8 +448,8 @@
         {
           "id": "win",
           "condition": {
-            "kind": "side_cleared",
-            "sideIndex": 2
+            "kind": "officers_and_buildings_gone",
+            "owner": 2
           },
           "win": true
         }

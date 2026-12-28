@@ -43,13 +43,15 @@ func describe() -> Dictionary:
 		var bound: bool=selected.all(func(u):return not _dep_command_groups._commander_for(u).is_empty())
 		kind="worker_member" if worker_members else ("combat_member" if bound else "ungrouped")
 		ids=(model.member.worker if worker_members else (model.member.combat if bound else model.ungrouped.commands)).duplicate()
-		if worker_members or selected.any(func(u):return float(u.get("carry",0))>0):ids.append(16146)
+		# CB 4282A0 / 4283E1: return is an extra slot for one loaded worker.
+		if selected.size() == 1 and Roles.is_worker(int(selected[0].unit)) \
+				and float(selected[0].get("carry",0)) > 0 and selected[0].get("carry_kind","") in ["wood","food","stone","gold"]:
+			ids.append(16146)
 	ids=ids.map(func(id):return int(id))
 	var disabled:=[]
 	if ids.has(16139) and _dep_command_groups._selected_construction_workers().is_empty():disabled.append(16139)
 	if kind=="transport" and not selected.any(func(u):return int(u.get("carry_n",0))>0):disabled.append(16143)
-	# Research leaves secondary member checks open. Preserve existing valid group rules.
-	if kind in ["combat_member","ungrouped"] and not selected.any(func(u):return u.get("officer",{}).is_empty() and int(u.get("group_officer",-1))<0):disabled.append_array([16144,16145])
+	if kind=="ungrouped" and not selected.any(func(u):return u.get("officer",{}).is_empty() and int(u.get("group_officer",-1))<0):disabled.append_array([16144,16145])
 	return {"kind":kind,"ids":ids,"disabled":disabled}
 
 func allows(id: int) -> bool:

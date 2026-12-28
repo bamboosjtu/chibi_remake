@@ -70,16 +70,16 @@
       "function": "FUN_00471600",
       "thresholdDefault": 70,
       "thresholdLowPlayerUnits": 6,
-      "lowPlayerRule": "进攻检查达到当前阈值时，若玩家可见实体计数 DAT_004b8d38[player] <6，则把阈值改为6；下一轮才使用6，首轮计数不追溯",
-      "waitRule": "【0 基等级字节】AI 大本营等级 < AI 的 init[1] 门槛，且（玩家大本营等级 < 玩家 init[1] 门槛−1 或 玩家金 <15000）→ 本次不进攻；missionId=0x0e（chibil14）走特殊分支绕过等待。现行重制准入另含玩家存活实体≥6，该前提待复核。",
+      "lowPlayerRule": "当前轮次到期时玩家活跃实体不足 6 个，跳过本次等待并将下一轮阈值改为 6。",
+      "waitRule": "除任务 14 和玩家不足 6 个实体外，AI 等级低于本方门槛时，玩家等级低于玩家门槛减一或玩家金低于 15000 都会触发等待。等级按 0 基计算。",
       "waitVariables": "AI HQ = DAT_004b8d29[AI]；AI gate = DAT_005d1e00[missionId]（当前 AI 的 DAT_004b8cc0 按关卡号槽写入）；玩家 HQ = DAT_004b8d29[player]；玩家 gate = DAT_004b8cc0[player]；玩家金 = DAT_004b8d08[player]",
       "targetFunction": "FUN_00464B40 / FUN_00464C90",
       "targetRule": "按玩家单位槽顺序扫描，返回第一个符合类型/状态的目标；不是空间最近邻；槽号来自运行时创建/存活顺序",
       "targetScope": "只扫描玩家方 DAT_004b8cac；AI 之间不攻击",
-      "action": "给空闲、可攻击的 AI 单位排队攻击命令（command local_14=1, sub=2）",
-      "heroTargetRule": "英雄/首领类 AI 单位先走 FUN_00464B40：玩家类型6特殊目标→类型7特殊目标→1000",
-      "unitTargetRule": "普通 AI 单位走 FUN_00464C90(4)：排除玩家类型0/2/4/5，按槽顺序取第一个 HP>0 的单位",
-      "mission14Special": "chibil14（missionId=0x0e）：FUN_00471600 的 param_2==0x0e 分支绕过等待门槛；普通 AI 单位目标改用 FUN_0046A850（优先玩家类型9且单位类型值0x23/0x24/0x26，再按槽顺序找地图上半部的类型9）",
+      "action": "模式 1、子类 2，发起与目标字段均为具体实体句柄。遇忙碌陆军继续扫描，遇忙碌水军或已发出首条舰船命令就停止后续扫描。",
+      "heroTargetRule": "陆战主将按类别 9 选择陆战目标，工人队主将（12）跳过，旗舰（13）和非运输水军（7）经 00464B40 优先找船坞 20，再找运输船 47。",
+      "unitTargetRule": "陆战士兵与陆战主将使用 00464C90(4)，按槽顺序选择 HP 大于 0 的目标。首趟排除类别 0/2/4/5，次趟放开类别 5。",
+      "mission14Special": "任务 14 绕过等待。陆战单位使用 0046A850 按槽顺序匹配类别 9 的武将编号 35/36/38，后备目标须在 A 坐标小于半图的位置。",
       "evidence": "0x00471600 / 0x00464B40 / 0x00464C90 / 0x0046A850"
     },
     "intercept": {
@@ -90,12 +90,12 @@
       "rule": "检查帅帐（DAT_005af2a4，类型0/1）槽位；取首个带目标的我方单位，然后把帅帐 ±90 像素内的 AI 普通单位排入攻击；属于大本营周边拦截/自动攻击",
       "evidence": "0x00471FD0"
     },
-    "retreat": {
+    "repair": {
       "function": "FUN_00471B30",
-      "periodAiThoughts": 42,
-      "countRule": "DAT_00485658[side] > 0x28 时归零并执行（每 42 次 AI 思考）",
-      "rule": "若该 AI 存在撤退目标 DAT_005d1ec8[side]，把带目标的单位排入 command 9（撤退/回城点）",
-      "evidence": "0x00471B30"
+      "firstCheckAiThoughts": 42,
+      "countRule": "DAT_00485658[side] 大于 40 时归零并搜索建筑，未命中则经 00471BBE 自增。",
+      "rule": "005D1EC8 按阵营登记工人队主将，将类别 1 的候选建筑作为目标，下模式 9、子类 2 的修理命令。",
+      "evidence": "0x0046B9D1 / 0x00471B30 / 0x0045DD90 / 0x00421DC0"
     },
     "production": {
       "functions": [
@@ -118,7 +118,7 @@
       ],
       "semantics": {
         "0": "FUN_0046A4E0 + FUN_0046A510 训练路径",
-        "1": "FUN_0046A760 + FUN_0046A790 训练路径；FUN_00471600 另有针对四组特殊目标的过滤分支",
+        "1": "0046A760 与 0046A790 训练路径。00471600 另检查本方四组陆军登记记录。",
         "2": "FUN_0046AF00 训练路径（关卡唯一档位 2 的 AI 见 FUN_0046AFF0）"
       },
       "note": "原版 init[0] 主要影响训练/建造行为档位；进攻计时在 FUN_00471600 中独立，不能把档位当作攻击性数值。",

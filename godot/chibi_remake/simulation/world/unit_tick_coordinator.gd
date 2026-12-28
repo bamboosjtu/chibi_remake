@@ -30,6 +30,7 @@ var _dep_spatial_index: Object
 var _dep_transport_orders: Object
 const Lifecycle = preload("res://simulation/units/unit_lifecycle.gd")
 var _lifecycle := Lifecycle.new()
+var engagement := preload("res://simulation/combat/engagement.gd").new()
 var profile_enabled := false
 var profile: Dictionary={}
 
@@ -117,7 +118,7 @@ func _prepare_action(u: Dictionary, delta: float) -> bool:
 	if u.state == "attack" and not preload("res://simulation/definitions/combat_rules.gd").can_attack(u):
 		_dep_command_groups._cancel_unit_command(u)
 	# 遭遇接战不受战略 AI 的出兵科技/金钱条件限制；忙碌与原地待命单位保留命令。
-	if u.state=="idle":preload("res://simulation/combat/engagement.gd").step(battle, u, _dep_combat._nearest_enemy)
+	if u.state=="idle":engagement.step(battle, u, _dep_combat._nearest_enemy)
 	# 箭楼独立守卫，AI之间不互相射击。
 	var tower := _is_tower(u)
 	if tower and u.state == "idle" and not bool(u.get("site", false)) and int(u.get("confused_t", 0)) <= 0:

@@ -90,6 +90,13 @@ func _select_click(pos: Vector2, add: bool) -> void:
 		battle.selected.clear()
 	if not u.is_empty() and not (u in battle.selected):
 		battle.selected.append(u)
+		# CB 427BD3..427C27 selects the officer before their deployed members.
+		var officer := int(u.get("officer",{}).get("index",-1))
+		if not add and officer >= 0 and int(u.owner) == battle.player_owner:
+			for member in battle.units:
+				if int(member.owner) != battle.player_owner or int(member.get("group_officer",-1)) != officer: continue
+				if _on_field(member) and not member.is_building and not is_same(member,u):
+					battle.selected.append(member)
 	if _effects != null:
 		if not u.is_empty(): _effects.sound("play_select", [[u]])
 		elif not battle.selected.is_empty(): _effects.sound("play_select", [battle.selected])

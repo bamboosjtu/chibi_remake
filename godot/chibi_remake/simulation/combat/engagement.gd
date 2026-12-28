@@ -2,30 +2,27 @@ extends RefCounted
 const UnitMotion = preload("res://simulation/movement/unit_motion.gd")
 const UnitPath = preload("res://simulation/movement/unit_path.gd")
 const Combat = preload("res://simulation/definitions/combat_rules.gd")
-## Local encounters are independent of the strategic AI's campaign assault gate.
-## Stagger scans at 5 Hz; explicit marching, work, cargo, rest and hold orders win.
-static func eligible(u: Dictionary) -> bool:
-	return str(u.get("state", "")) == "idle" and not bool(u.get("hold", false)) \
-		and not bool(u.get("is_building", false)) and not bool(u.get("attached", false)) \
-		and int(u.get("site_inside_uid", -1)) < 0 and float(u.get("carry", 0)) <= 0 \
-		and not preload("res://simulation/combat/stratagem_rules.gd").active(u) \
-		and Combat.can_attack(u)
+const Roles = preload("res://simulation/definitions/unit_roles.gd")
+## CB.EXE 4522B5..452306: all candidates share DAT_00484BB0.
+## The threshold is sampled per call, and the comparison precedes increment.
+const MIN_DELAY := 10
+const MAX_DELAY := 15
+var counter := 0
 
-static func step(host: RefCounted, u: Dictionary, nearest_enemy: Callable) -> void:
-	if (int(host.sim_tick) + int(u.uid)) % 6 != 0 or not eligible(u): return
-	var radius: float = minf(8.0, float(u.get("vision", 8))) * float(host.tile_w)
-	var enemy: Dictionary = nearest_enemy.call(u, radius)
-	if enemy.is_empty(): return
-	engage(u, enemy)
-	var leader: int = int(u.get("group_officer", -1))
-	if not (u.get("officer", {}) as Dictionary).is_empty(): leader = int(u.officer.index)
-	if leader < 0: return
-	for member in host.units:
-		if not bool(member.alive) or float(member.die_t) >= 0 or int(member.owner) != int(u.owner): continue
-		var same_team: bool = int(member.get("group_officer", -1)) == leader \
-			or int((member.get("officer", {}) as Dictionary).get("index", -2)) == leader
-		if same_team and eligible(member) and Vector2(member.ax-u.ax, member.ay-u.ay).length() <= radius:
-			engage(member, enemy)
+func step(host: RefCounted, u: Dictionary, nearest_enemy: Callable) -> void:
+	if u.state!="idle" or u.get("hold",false) or u.is_building or u.get("attached",false): return
+	if int(u.get("site_inside_uid",-1))>=0 or float(u.get("carry",0))>0: return
+	if Roles.is_transport(int(u.unit)) or preload("res://simulation/combat/stratagem_rules.gd").active(u): return
+	if counter < MIN_DELAY + host.simulation_rng.randi() % (MAX_DELAY-MIN_DELAY+1):
+		counter+=1
+		return
+	counter=0
+	# 452160 separates combat classes 3/7/9/13 from workers, civilians and
+	# worker commanders. A local scan produces at most one actor's order.
+	if Roles.can_harvest(int(u.unit)) or u.get("team_kind","")=="worker" or not Combat.can_attack(u): return
+	var sight := 10.0 if float(u.get("farsight_t",0))>0 else float(u.get("vision",0))
+	var enemy: Dictionary=nearest_enemy.call(u,sight*float(host.tile_w))
+	if not enemy.is_empty(): engage(u,enemy)
 
 static func engage(u: Dictionary, enemy: Dictionary) -> void:
 	u.target = enemy

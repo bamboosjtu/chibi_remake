@@ -42,16 +42,17 @@ func run() -> void:
 	b.economy.write(3,{"gold":15000,"food":1000,"wood":1000,"stone":1000})
 	b.ai._assault[2]=71;b.ai._assault_maybe(2)
 	var attacks: Array=b.units.filter(func(unit):return int(unit.owner)==2 and str(unit.state)=="attack")
-	# The fleet target scan used by the general assault still has no target.
-	assert(attacks.size()==21,"C1 assault excludes heroes without a dock/transport target")
+	assert(attacks.size()==23 and attacks.filter(func(unit):return not unit.officer.is_empty()).size()==2)
 	var first_player: Dictionary=b.units.filter(func(unit):return int(unit.owner)==3 and not unit.is_building)[0]
 	for unit in attacks:
-		assert((unit.officer as Dictionary).is_empty(),"FUN_00464B40: no dock/transport target on this map, heroes stay home")
-		assert(unit.target.uid==first_player.uid,"Ordinary units use player slot order")
+		assert(unit.target.uid==first_player.uid,"Soldiers and land commanders use the same slot-order target")
 	print("AI RESEARCH C1 PASS 2911 cycle / 10000 field squad / 15000 general assault / slot-order targets")
 	save_point_checks()
 	gate_checks()
 	intercept_checks()
+	target_checks()
+	assault_checks()
+	field_slot_checks()
 	await first_level_checks()
 	b.scene.ready_to_save=false;b.free();done=true;print("AI RESEARCH PASS");quit()
 func save_point_checks() -> void:
@@ -97,15 +98,14 @@ func gate_checks() -> void:
 	cancel();b.scenario_sides[0].init=[0,4,1];b.scenario_sides[1].init=[0,2,1]
 	b.ai._assault[2]=71;b.ai._assault_maybe(2)
 	assert(b.units.all(func(unit):return int(unit.owner)!=2 or unit.state!="attack"))
-	# This fixture uses C1's units. Give the synthetic interception a real
-	# eligible officer, since C1's civilian commander is not a Wulin target.
+	# Change both type and role: a worker team leader is class 12, not class 9.
 	var hero: Dictionary = b.units.filter(func(unit): return int(unit.owner)==3 and not unit.officer.is_empty())[0]
-	var previous: Array = [hero.unit,hero.officer]
-	hero.unit = 35
+	var previous: Array = [hero.unit,hero.officer,hero.team_kind]
+	hero.unit = 35;hero.team_kind="combat"
 	hero.officer = {"index":34}
 	b.scenario_mission=14;b.ai._assault[2]=71;b.ai._assault_maybe(2)
 	assert(b.units.any(func(unit):return int(unit.owner)==2 and unit.state=="attack" and is_same(unit.target,hero)),"Mission14 bypasses waiting and selects Zhang Fei")
-	hero.unit=previous[0];hero.officer=previous[1]
+	hero.unit=previous[0];hero.officer=previous[1];hero.team_kind=previous[2]
 	cancel();b.scenario_mission=17
 	for unit in b.units:
 		if int(unit.owner)==3:unit.owner=0
@@ -119,6 +119,84 @@ func copy_unit(uid: int, owner: int, point: Vector2, kind: int = 32) -> Dictiona
 	unit.uid=uid;unit.owner=owner;unit.unit=kind;unit.ax=point.x;unit.ay=point.y
 	unit.officer={};unit.group_officer=-1;unit.state="idle";unit.target=null;unit.path=[];unit.pi=0
 	return unit
+func target_checks() -> void:
+	var flag:=copy_unit(700,3,Vector2.ZERO,26)
+	var special:=copy_unit(701,3,Vector2.ZERO,21)
+	for kind in [21,22,24,25]:
+		special.unit=kind
+		assert(is_same(Targets.field_target([special,flag],3),flag))
+	for kind in [0,12,16,18,20,23,30]:
+		special.unit=kind
+		assert(is_same(Targets.field_target([flag,special],3),special))
+	var heads := []
+	for id in [35,36,38]:
+		var hero:=copy_unit(700+id,3,Vector2.ZERO,31)
+		hero.officer={"index":id-1};hero.team_kind="combat";hero.A=79;hero.B=5
+		heads.append(hero)
+	var reserve:=copy_unit(750,3,Vector2.ZERO,29)
+	reserve.officer={"index":39};reserve.team_kind="combat";reserve.A=49;reserve.B=80
+	for i in 3:
+		assert(is_same(Targets.wulin_target([reserve]+heads,3,100),heads[0]),"A later priority officer beats a fallback")
+		heads.append(heads.pop_front())
+	assert(is_same(Targets.wulin_target([reserve],3,100),reserve))
+	reserve.A=50;reserve.B=1
+	assert(Targets.wulin_target([reserve],3,100).is_empty(),"Half-map check is strict and uses A")
+	reserve.A=10;reserve.team_kind="worker"
+	assert(Targets.wulin_target([reserve],3,100).is_empty())
+
+func assault_checks() -> void:
+	var t:=copy_unit(801,3,Vector2(1000,1000))
+	var ship:=copy_unit(802,3,Vector2(800,800),47)
+	var dock:=copy_unit(803,3,Vector2(500,600),20)
+	var fleet:=copy_unit(804,2,Vector2(800,500),46)
+	var idle:=copy_unit(805,2,Vector2(660,660))
+	var busy:=copy_unit(806,2,Vector2(670,660))
+	var later:=copy_unit(807,2,Vector2(680,660))
+	var captain:=copy_unit(808,2,Vector2(700,660),52)
+	captain.officer={"index":12}
+	var orders=b.world.ai_orders
+	b.scenario_mission=17
+	b.scenario_sides[1].init=[0,1,1]
+	b.units=[t,ship,dock,busy,idle,fleet,later,captain];b.world.spatial_index._rebuild_unit_index()
+	busy.state="move"
+	orders.ai_order_assault(2)
+	assert(busy.state=="move" and is_same(idle.target,t),"Busy land units skip only their own turn")
+	assert(is_same(fleet.target,dock) and later.state=="idle","First successful naval order ends the scan")
+	cancel();fleet.state="move"
+	orders.ai_order_assault(2)
+	assert(is_same(idle.target,t) and later.state=="idle","Busy ship cannot undo earlier land orders")
+	cancel();dock.alive=false;ship.alive=false
+	orders.ai_order_assault(2)
+	assert(fleet.state=="idle" and is_same(later.target,t),"No naval target continues the scan")
+	ship.alive=true
+	assert(is_same(Targets.select(b.units,captain,3,17,100),ship))
+	dock.alive=true
+	assert(is_same(Targets.select(b.units,captain,3,17,100),dock))
+
+func field_slot_checks() -> void:
+	# Reuse C1 deployment with a synthetic tier-1 behavior switch. Its second
+	# land commander (Zhou Cang) overwrites Guan Ping in slot three.
+	var orders=b.world.ai_orders
+	assert(orders.opening_land_group(2)==37 and orders.opening_land_group(2,true)==36)
+	b.scenario_sides[1].init=[1,1,1]
+	var lead:=copy_unit(910,2,Vector2(550,440))
+	var member:=copy_unit(911,2,Vector2(590,440))
+	member.group_officer=36
+	var tail:=copy_unit(912,2,Vector2(620,440))
+	b.units=[lead,member,tail]
+	for i in 7: b.units.append(copy_unit(920+i,3,Vector2(930,440+i*30)))
+	b.world.spatial_index._rebuild_unit_index()
+	orders.ai_order_assault(2)
+	assert(lead.state=="attack" and member.state=="idle" and tail.state=="idle","Seven survivors stop the scan at a registered squad")
+	cancel();b.units.back().alive=false
+	orders.ai_order_assault(2)
+	assert(lead.state=="attack" and member.state=="idle" and tail.state=="attack","Six survivors skip the registered member but continue")
+	cancel()
+	var rec: Dictionary=b.ai.slots.record(2,2)
+	rec.members=[lead.uid];rec.ready=true
+	orders.ai_order_assault(2)
+	assert(lead.state=="idle" and tail.state=="attack","Tier one excludes trained slot members after formation")
+
 func intercept_checks() -> void:
 	var base: Dictionary=hq.duplicate(true);base.uid=500;base.ax=1000;base.ay=1000
 	var target:=copy_unit(501,3,Vector2(4000,2000))

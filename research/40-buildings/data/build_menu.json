@@ -72,7 +72,7 @@
           "buildable": true,
           "playerBuildableRemake": true,
           "set": "A",
-          "page": 1
+          "page": 2
         },
         {
           "frame": 65,
@@ -90,9 +90,9 @@
           "typeId": 8,
           "name": "建造车兵所",
           "buildable": true,
-          "playerBuildableRemake": false,
+          "playerBuildableRemake": true,
           "set": "A",
-          "page": 1
+          "page": 2
         },
         {
           "frame": 67,
@@ -100,7 +100,7 @@
           "typeId": 20,
           "name": "建造船厂",
           "buildable": true,
-          "playerBuildableRemake": false,
+          "playerBuildableRemake": true,
           "set": "A",
           "page": 2
         },
@@ -112,7 +112,7 @@
           "buildable": true,
           "playerBuildableRemake": true,
           "set": "A",
-          "page": 2
+          "page": 1
         },
         {
           "frame": 69,
@@ -152,7 +152,7 @@
           "buildable": false,
           "playerBuildableRemake": false,
           "set": "A",
-          "page": 2
+          "page": 1
         },
         {
           "frame": 73,
@@ -162,7 +162,7 @@
           "buildable": false,
           "playerBuildableRemake": false,
           "set": "A",
-          "page": 2
+          "page": null
         }
       ]
     },
@@ -237,7 +237,7 @@
           "buildable": true,
           "playerBuildableRemake": true,
           "set": "B",
-          "page": 1
+          "page": 2
         },
         {
           "frame": 81,
@@ -255,9 +255,9 @@
           "typeId": 9,
           "name": "建造车兵所",
           "buildable": true,
-          "playerBuildableRemake": false,
+          "playerBuildableRemake": true,
           "set": "B",
-          "page": 1
+          "page": 2
         },
         {
           "frame": 83,
@@ -265,7 +265,7 @@
           "typeId": 20,
           "name": "建造船厂",
           "buildable": true,
-          "playerBuildableRemake": false,
+          "playerBuildableRemake": true,
           "set": "B",
           "page": 2
         },
@@ -277,7 +277,7 @@
           "buildable": true,
           "playerBuildableRemake": true,
           "set": "B",
-          "page": 2
+          "page": 1
         },
         {
           "frame": 85,
@@ -317,7 +317,7 @@
           "buildable": false,
           "playerBuildableRemake": false,
           "set": "B",
-          "page": 2
+          "page": 1
         },
         {
           "frame": 89,
@@ -327,7 +327,7 @@
           "buildable": false,
           "playerBuildableRemake": false,
           "set": "B",
-          "page": 2
+          "page": null
         }
       ]
     }
@@ -339,12 +339,12 @@
     "武器库",
     "钱庄",
     "步兵所",
+    "箭楼",
     "弓兵所",
-    "骑兵所",
-    "车兵所"
+    "下一页"
   ],
   "codePrerequisites": {
-    "source": "FUN_00428810 mask bits; panel 0x111DE pointer order",
+    "source": "INTERFAC.EXP registrations, 0x418916..418A50 pointer tables, 0x428810..4288B3 masks",
     "flags": {
       "HQ": "DAT_005af2a4 (types 0/1)",
       "granary": "DAT_005af2c4 (types 10/11)",
@@ -367,29 +367,30 @@
         "mask": "bit5; granary absent -> clear"
       },
       {
-        "building": "弓兵所",
+        "building": "箭楼",
         "requires": [
           "木材场"
         ],
-        "mask": "bit6; wood absent -> clear"
+        "mask": "bit6"
       },
       {
-        "building": "骑兵所",
+        "building": "弓兵所",
         "requires": [
           "粮仓",
           "木材场"
         ],
-        "mask": "bit7; granary/wood absent -> clear"
+        "mask": "bit7"
       }
     ],
     "page2": {
-      "mask": "uVar2 (second build menu, 0x11210)",
+      "mask": "0x111E8 / 0x1121A",
       "clears": [
-        "weapon absent -> bit2",
-        "tier 0 -> bits0,1",
-        "always bits4,6"
-      ],
-      "note": "Second menu likely dock/tower/banner/gate; exact button order not fully decoded."
+        "无粮仓 0/1/2",
+        "无木材场 0/1/4",
+        "无武器库 0/2",
+        "原始等级 0 时清 0/1",
+        "常规恒清 4/6"
+      ]
     },
     "page1Slots": [
       {
@@ -444,40 +445,40 @@
         "slot": 6,
         "bit": 64,
         "pointer": "0x497730",
-        "command": 16164,
-        "type": 14,
-        "name": "弓兵所"
+        "command": 16168,
+        "type": 18,
+        "name": "箭楼"
       },
       {
         "slot": 7,
         "bit": 128,
         "pointer": "0x493B28",
-        "command": 16156,
-        "type": 6,
-        "name": "骑兵所"
+        "command": 16164,
+        "type": 14,
+        "name": "弓兵所"
       },
       {
         "slot": 8,
         "bit": 256,
         "pointer": "0x49FAF0",
-        "command": 16158,
-        "type": 8,
-        "name": "车兵所"
+        "command": 16181,
+        "type": null,
+        "name": "下一页"
       }
     ],
-    "note": "The mask bits are inferred from the 0x4A1818 panel pointer order (HQ, granary, wood, weapon, money, infantry, archer, cavalry, chariot). The docs/remake table says cavalry <- weapon; the original page-1 mask instead gates cavalry on granary+wood, while weapon is used by the second (building-side) menu mask. Treat the per-entry mapping as high-confidence, not yet screenshot-verified."
+    "note": "0x483424==1 overrides both masks."
   },
   "remakeDesignPrerequisites": [
+    {
+      "building": "钱庄",
+      "requires": [
+        "帅帐"
+      ]
+    },
     {
       "building": "步兵所",
       "requires": [
         "粮仓"
-      ]
-    },
-    {
-      "building": "弓兵所",
-      "requires": [
-        "木材场"
       ]
     },
     {
@@ -487,9 +488,34 @@
       ]
     },
     {
+      "building": "弓兵所",
+      "requires": [
+        "粮仓",
+        "木材场"
+      ]
+    },
+    {
       "building": "骑兵所",
       "requires": [
+        "粮仓",
         "武器库"
+      ]
+    },
+    {
+      "building": "车兵所",
+      "requires": [
+        "粮仓",
+        "木材场",
+        "武器库",
+        "大本营等级≥1"
+      ]
+    },
+    {
+      "building": "船坞",
+      "requires": [
+        "粮仓",
+        "木材场",
+        "大本营等级≥1"
       ]
     }
   ],
@@ -533,7 +559,26 @@
     {
       "id": 6,
       "name": "骑兵所"
+    },
+    {
+      "id": 8,
+      "name": "车兵所"
+    },
+    {
+      "id": 20,
+      "name": "船坞"
     }
   ],
-  "note": "Original build command range 0x3F16..0x3F30 covers all 27 types; types 21/22/24/25 have no build icon. The remake restricts the player list to 10 categories; the original worker menu 0x111DE shows 9 categories (including 车兵所) and a second building-side menu 0x11210 uses the other mask."
+  "note": "Both variants use two pages. Commands 16166 and 16167 are registered but masked off in regular play. Frames 73 and 89 are information icons.",
+  "page2Order": [
+    "车兵所",
+    "船坞",
+    "骑兵所",
+    "大旗",
+    "城门",
+    null,
+    null,
+    null,
+    "上一页"
+  ]
 }

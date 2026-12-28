@@ -2,6 +2,7 @@ extends Object
 ## officer pool: composed battle behavior.
 const State = preload("res://simulation/state/battle_state.gd")
 const Config = preload("res://simulation/definitions/battle_config.gd")
+const OfficerRules = preload("res://simulation/definitions/officer_grades.gd")
 var battle: State
 var _entry_changes := {}
 
@@ -46,7 +47,28 @@ func _sync_officer_to_pool(off: Dictionary) -> void:
 				(o as Dictionary)["level"] = int(off.get("level", 0))
 				return
 
-func _officer_pool_state() -> Dictionary:
+# 00443020 stores HP when disbanding. A zero HP record is no longer selectable
+# for this battle. Only progression passes to the next chapter or a retry.
+func return_officer(unit: Dictionary, killed: bool) -> void:
+	var officer: Dictionary = unit.officer
+	_sync_officer_to_pool(officer)
+	var record := _officer_by_index(int(officer.index))
+	if record.is_empty(): return
+	var life := 0.0 if killed else maxf(float(unit.hp), 0.0)
+	record.reserve = {"hp":life, "mou":float(unit.mou) if life > 0 else 0.0}
+
+func can_deploy(record: Dictionary) -> bool:
+	return not record.is_empty() and (not record.has("reserve") or float(record.reserve.hp) > 0)
+
+func recover_reserves() -> void:
+	for block in battle._officer_pool:
+		for record in block:
+			if not record.has("reserve"): continue
+			var life := float(record.reserve.hp)
+			if life > 0 and life < float(record.hp):
+				record.reserve.hp = life + OfficerRules.RESERVE_RECOVERY
+
+func _officer_pool_state(include_reserves := false) -> Dictionary:
 	var out := {}
 	for u in battle.units:
 		var off: Dictionary = u.get("officer", {})
@@ -65,6 +87,8 @@ func _officer_pool_state() -> Dictionary:
 			var exp := int(rec.get("exp", 0))
 			var lv := int(rec.get("level", 0))
 			out[str(idx)] = {"exp": exp, "level": lv, "hasExp": rec.has("exp")}
+			if include_reserves and rec.has("reserve"):
+				out[str(idx)].reserve = rec.reserve.duplicate()
 	return out
 
 func _restore_officer_pool(state: Dictionary) -> void:
@@ -79,6 +103,8 @@ func _restore_officer_pool(state: Dictionary) -> void:
 			# but their dictionary shapes differ in the canonical state digest.
 			if not bool(s.get("hasExp", true)): rec.erase("exp")
 			rec["level"] = int(s.get("level", 0))
+			rec.erase("reserve")
+			if s.has("reserve"): rec.reserve = s.reserve.duplicate()
 
 func officer_in_use(idx: int) -> bool:
 	for u in battle.units:
@@ -105,7 +131,7 @@ func available_officers(owner: int) -> Array:
 			if officer_in_use(idx):
 				continue
 			var o := _officer_by_index(idx)
-			if o.is_empty():
+			if not can_deploy(o):
 				continue
 			var c: Dictionary = (o as Dictionary).duplicate()
 			if k < ranks.size():
@@ -122,7 +148,7 @@ func available_officers(owner: int) -> Array:
 	if bi >= 0 and bi < battle._officer_pool.size():
 		for o in battle._officer_pool[bi]:
 			var idx2 := int((o as Dictionary).get("index", -1))
-			if idx2 >= 0 and not officer_in_use(idx2):
+			if idx2 >= 0 and not officer_in_use(idx2) and can_deploy(o):
 				out.append(o)
 	return out
 

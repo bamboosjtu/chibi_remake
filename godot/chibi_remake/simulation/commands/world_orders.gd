@@ -67,9 +67,9 @@ func _execute_order_at(pos: Vector2) -> void:
 	if not own.is_empty() and bool(own.get("site", false)) and _command_rules.allows_context(16139):
 		_dep_construction_orders._order_build(own)
 		return
-	# 武将/带将部队可攻击中立民居/资源建筑获取经验；工人单独选中仍走采集/移动。
+	# 自动攻击中立建筑时也按主将所属队伍判断，显式攻击仍走独立入口。
 	var neutral: Dictionary = _dep_selection._neutral_object_at(pos)
-	if not neutral.is_empty() and _command_rules.allows_context(16131) and _selected_has_nonworker_attacker() and not _selected_has_worker():
+	if not neutral.is_empty() and _allows_neutral_attack():
 		_attack_selected(neutral)
 		return
 	# 右键点在资源点上、且选中里有工人 → 采集/运输（优先于"走过去"）
@@ -129,10 +129,13 @@ func _resolve_pending(pos: Vector2) -> void:
 		_:
 			_clear_pending()
 
-func _selected_has_worker() -> bool:
+func _allows_neutral_attack() -> bool:
+	if not _command_rules.allows_context(16131) or not _selected_has_nonworker_attacker(): return false
 	for u in battle.selected:
-		if _dep_technology._is_harvester_unit(u): return true
-	return false
+		if not bool(u.get("alive", false)) or u.die_t >= 0.0 or bool(u.get("is_building", false)) or bool(u.get("attached", false)) or int(u.owner) != battle.player_owner: continue
+		if _dep_technology._is_harvester_unit(u): return false
+		if not u.get("officer", {}).is_empty() and _command_rules.team_kind(u) == "worker": return false
+	return true
 
 func _selected_has_nonworker_attacker() -> bool:
 	for u in battle.selected:
@@ -236,7 +239,8 @@ func _context_mode(pos: Vector2, use_pending := true) -> int:
 	var site: Dictionary = _dep_selection._own_object_at(pos)
 	if not site.is_empty() and bool(site.get("site",false)) and _command_rules.allows_context(16139):return 8
 	if not _dep_harvest_orders.player_resource_at(pos).is_empty() and _command_rules.allows_context(16138): return 7
-	return 1 if not _dep_selection._attack_target_at(pos).is_empty() and _command_rules.allows_context(16131) else 2
+	if not _dep_selection._enemy_at(pos).is_empty() and _command_rules.allows_context(16131): return 1
+	return 1 if not _dep_selection._neutral_object_at(pos).is_empty() and _allows_neutral_attack() else 2
 
 func submit_point_order(pos: Vector2, context: bool) -> int:
 	var pending := "" if context else cmd_pending_kind()
@@ -279,7 +283,7 @@ func submit_point_order(pos: Vector2, context: bool) -> int:
 				kind = "gather"; target = resource
 			elif not enemy.is_empty() and _command_rules.allows_context(16131):
 				kind = "attack"; target = enemy
-			elif _command_rules.allows_context(16131) and _selected_has_nonworker_attacker() and not _selected_has_worker():
+			elif _allows_neutral_attack():
 				target = _dep_selection._neutral_object_at(pos)
 				kind = "move" if target.is_empty() else "attack"
 			if kind in ["", "move"]:

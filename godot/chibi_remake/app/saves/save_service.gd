@@ -187,11 +187,12 @@ func save_extra() -> Dictionary:
 		var target: Dictionary = battle.decor_cells[key]
 		if int(target.unit) in [100,102,104]: decor[key] = {"stock": float(target.get("stock", 0))}
 	var extra := {"mapId": str(battle.map_id), "nextUid": int(battle.next_uid), "trainings": battle.trainings, "gameEnd": int(battle.game_end), "simulation": {
+		"encounterClock": host.world.unit_actions.engagement.counter,
 		"rngState": str(battle.simulation_rng.state), "contentRevision": content_revision(), "rulesRevision":preload("res://app/saves/rules_identity.gd").current(), "tick": battle.sim_tick, "accumulator": battle.sim_acc, "speedIndex": host.world.clock.speed_index,
 		"explored": host.world.visibility.snapshot(), "projectiles":host.world.projectiles.snapshot(), "fireFields":host.world.fire_fields.snapshot(), "decorResources": decor,
 		"aiResources": battle.ai_res, "groups": battle.control_groups,
 		"taskLatches": battle.task_latches, "officerProgress": battle.officer_progress, "terrainChanges": battle.terrain_changes, "taskEvents": battle.task_events, "objectiveDone": battle.objective_done,
-		"officerPool": host.world.officer_pool._officer_pool_state(),
+		"officerPool": host.world.officer_pool._officer_pool_state(true),
 		# 科技树：等级表（player_tech）与研究队列。
 		"playerTech": battle.player_tech.duplicate(true),
 		"armyTech": battle.army_tech.duplicate(true),

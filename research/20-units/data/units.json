@@ -18274,7 +18274,7 @@
       "attack": "floor((武力 + 品级) × 类型攻A/攻B / 100)",
       "defence": "floor(武力 × 类型防A/防B / 100)",
       "duelStamina": "武力 + 品级",
-      "maxStrategy": "2 × 智力 + 15",
+      "maxStrategy": "2 × 智力 + 15（恢复阈值，末次最多超过 4）",
       "initial": "将本体 HP 500，士气 70，谋略 10；等级由关卡档次决定"
     },
     "stratagemCostTable": {
@@ -18300,7 +18300,7 @@
         "name": "激励",
         "cost": 50,
         "target": "己方",
-        "effect": "设置状态1（激励）；FUN_0045B410 每100 tick 谋略+5（上限2×智+15）。未发现直接士气+15。"
+        "effect": "设置激励状态 1。FUN_0045B410 按武将出场标记恢复谋略。未发现直接士气 +15。"
       },
       {
         "order": 1,
@@ -18445,7 +18445,7 @@
       "hp": 500,
       "morale": 70,
       "strategy": 10,
-      "maxStrategy": "2×智力+15",
+      "maxStrategy": "2×智力+15（恢复阈值，末次最多超过 4）",
       "level": "关卡名单 level>0 时 level−1；否则武将库默认等级；索引 1–33 且当前等级 0 → 5（FUN_0042B790 已确认）",
       "levelEvidence": "FUN_0042B790: 0 < heroIndex < 0x22 && level==0 -> 5"
     }

@@ -1,5 +1,5 @@
 ﻿order,command,name,cost,target,status,duration_ticks,effect_kind,effect
-"0","16210","激励","50","己方队伍","1","800","strategyRegen","{""strategyPerPulse"":5,""pulseEveryGlobalTicks"":100,""cap"":""2 × 智力 + 15"",""moraleDelta"":0,""note"":""只加谋略，不直接加士气；每 100 个全局更新结算一次。""}"
+"0","16210","激励","50","己方队伍","1","800","inspirationStatus","{""moraleDelta"":0,""note"":""施加状态 1。每 100 次更新的谋略恢复由武将出场标记决定，未发现激励额外恢复谋略的证据。""}"
 "1","16211","加速","100","己方队伍","2","800","speedBuff","{""movementMultiplier"":2,""attackRateMultiplier"":2,""attackPeriod"":""floor(1000 / (baseRate × 2))"",""clearsStatus"":3,""note"":""移动为每更新 2 个子格步进；攻击 rate 直接 ×2。不是 ×1.5。""}"
 "2","16212","减速","100","敌方队伍","3","800","speedDebuff","{""movementMultiplier"":0.5,""attackRateMultiplier"":0.5,""attackPeriod"":""floor(1000 / (baseRate >> 1))"",""clearsStatus"":2,""note"":""移动只在奇数单位更新推进 1 步；攻击 rate 右移 1 位（奇数 rate 会取整）。""}"
 "3","16213","远视","100","己方队伍","4","800","visionOverride","{""visionCells"":10,""mode"":""override"",""baseVisionRestoredOnExpiry"":true,""note"":""有效视野固定为 10 格，不是基础视野 +10；状态 4 写入后 FUN_00426280 直接返回 10。""}"

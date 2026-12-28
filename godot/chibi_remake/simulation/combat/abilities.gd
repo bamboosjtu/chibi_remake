@@ -189,9 +189,11 @@ func _formation_target_cell(u: Dictionary, cell: Vector2i) -> Vector2i:
 	var fx := int(u.get("fo_x", 0))
 	var fy := int(u.get("fo_y", 0))
 	var c := cell + Vector2i(fx, fy)
-	# 场地夹取 3..W−4 / 3..H−3（原版同款限制）。
-	return Vector2i(clampi(c.x, 3, maxi(3, int(battle.map_data.rows) - 4)),
-		clampi(c.y, 3, maxi(3, int(battle.map_data.cols) - 3)))
+	# CB 42A9FE..42AA39 compares both axes against size - 2. The final
+	# interior A cell is valid; crossing it backs up two cells, not one.
+	var rows := int(battle.map_data.rows)
+	var a := rows - 4 if c.x >= rows - 2 else c.x
+	return Vector2i(maxi(3, a), clampi(c.y, 3, maxi(3, int(battle.map_data.cols) - 3)))
 
 func _spd_mult(u: Dictionary) -> float:
 	var m := 1.0

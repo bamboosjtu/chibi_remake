@@ -51,6 +51,12 @@ func refresh(owner: int) -> void:
 func line_busy(owner: int, unit: int) -> bool:
 	return state.trainings.any(func(tr): return int(tr.get("owner",tr.b.owner))==owner and family(int(tr.unit))==family(unit))
 
+func contains_member(u: Dictionary) -> bool:
+	for slot in range(4):
+		var rec: Dictionary = records.get(key_for(int(u.owner),slot),{})
+		if rec.get("members",[]).has(int(u.uid)): return true
+	return false
+
 func forming(u: Dictionary) -> bool:
 	for key in records:
 		var rec: Dictionary=records[key]

@@ -5,6 +5,7 @@ const Schema = preload("res://simulation/units/unit_schema.gd")
 const Cost = preload("res://simulation/definitions/resource_cost.gd")
 const Semantics = preload("res://app/saves/snapshot_semantics.gd")
 const Relations = preload("res://app/saves/unit_relations.gd")
+const OfficerRules = preload("res://simulation/definitions/officer_grades.gd")
 const RESOURCE_KEYS = Cost.KEYS
 
 static func integer(value, minimum := 0) -> bool:
@@ -32,7 +33,7 @@ static func valid(data: Dictionary) -> bool:
 	if not valid_header(data) or data.get("kind")!="save": return false
 	if not data.get("map") is String or data.map.is_empty() or not data.get("units") is Array: return false
 	if not valid_collections(data) or not data.get("simulation") is Dictionary: return false
-	if not known_world_fields(data.simulation): return false
+	if not known_world_fields(data.simulation) or not valid_officer_pool(data.simulation, data.units): return false
 	if not Semantics.valid_tasks(data.simulation) or not Semantics.valid_control(data.simulation) or not Semantics.valid_timing(data.simulation): return false
 	var seen := {}
 	for record in data.units:
@@ -41,7 +42,31 @@ static func valid(data: Dictionary) -> bool:
 		seen[int(record.uid)] = record
 		if not Schema.valid_snapshot(record.simulation): return false
 		if not preload("res://simulation/movement/tick_timers.gd").valid_snapshot(record.simulation): return false
+	if not Semantics.valid_harvest(seen, int(data.nextUid)): return false
 	return preload("res://simulation/transport/transports.gd").valid_records(seen)
+
+## A reserve or casualty belongs only to this battle. Its active counterpart
+## must not simultaneously carry a second set of HP and strategy points.
+static func valid_officer_pool(simulation: Dictionary, units: Array) -> bool:
+	var pool = simulation.get("officerPool", {})
+	if not pool is Dictionary: return false
+	var inactive := {}
+	for key in pool:
+		var row = pool[key]
+		if not row is Dictionary: return false
+		if not integer(row.get("exp", 0)) or not integer(row.get("level", 0)): return false
+		if not row.get("hasExp", true) is bool or (not row.get("hasExp", true) and int(row.get("exp", 0)) != 0): return false
+		if not row.has("reserve"): continue
+		if not key is String or not key.is_valid_int() or str(int(key)) != key or int(key)<0 or int(key)>=117: return false
+		var reserve = row.reserve
+		if not reserve is Dictionary or reserve.size() != 2 or not number(reserve.get("hp")) or not number(reserve.get("mou")): return false
+		if not OfficerRules.valid_reserve_hp(reserve.hp) or reserve.mou < 0 or reserve.mou > 2147483647: return false
+		if reserve.hp == 0 and reserve.mou != 0: return false
+		inactive[int(key)] = true
+	if not inactive.is_empty():
+		for unit in units:
+			if not unit is Dictionary or not integer(unit.get("officerIndex"), -1) or inactive.has(int(unit.officerIndex)): return false
+	return true
 
 static func known_world_fields(simulation: Dictionary) -> bool:
 	for key in simulation:

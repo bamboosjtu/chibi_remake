@@ -3,7 +3,8 @@ extends Object
 const UIState = preload("res://presentation/battle/view/battle_view_state.gd")
 # Stable slots on the 3 × 3 building panel, indexed by research row.
 # Unavailable actions leave their square empty until the prerequisite is met.
-const RESEARCH_SLOTS := [1,2,3, 0,1,2, 0,1,2,3,4,5, 0,1,2,3,4,5, 1,2, 3,4,5]
+# Bank rows 12..17 are wood/food/iron. Both visible tiers put food first.
+const RESEARCH_SLOTS := [1,2,3, 0,1,2, 0,1,2,3,4,5, 1,0,2,4,3,5, 1,2, 3,4,5]
 const SHIP_SLOTS := {46:0, 48:1, 47:2, 49:6}
 var _ui: UIState
 var surface: Node2D

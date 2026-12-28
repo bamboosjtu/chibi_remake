@@ -187,6 +187,9 @@ func ai_disband_slot(owner: int, slot: int) -> void:
 	if _ai != null and owner != battle.player_owner and slot>=0 and slot<4:
 		_ai.slots.disband(owner,slot)
 
+func in_training_slot(u: Dictionary) -> bool:
+	return _ai != null and _ai.slots.contains_member(u)
+
 func _ai_forming(u: Dictionary) -> bool:
 	return _ai != null and _ai.slots.forming(u)
 

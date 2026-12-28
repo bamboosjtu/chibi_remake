@@ -17,7 +17,7 @@
 | 40 建筑与经济 | 建筑/建造前置、费用、生产/研究/出售、首关光盘实测 | [40-buildings/README.md](40-buildings/README.md)、[40-buildings/first-level-parity.md](40-buildings/first-level-parity.md)、[40-tech/README.md](40-tech/README.md) |
 | 50 操作与界面 | 选择、命令、面板、光标、开局站位 | [50-commands/README.md](50-commands/README.md)、[50-cursor/README.md](50-cursor/README.md)、[50-ui/初始站位.md](50-ui/初始站位.md) |
 | 60 AI | 每关敌方进攻参数、目标选择、等待门槛、先遣队/任务脚本与预警 | [60-ai/README.md](60-ai/README.md) |
-| 未决与技术记录 | 类型目标解析等待办、基线变更复核 | [todo/README.md](todo/README.md)、[todo/mechanics.md](todo/mechanics.md)、[todo/baselines.md](todo/baselines.md) |
+| 未决与技术记录 | 局部接敌与队列时序等待办、基线变更复核 | [todo/README.md](todo/README.md)、[todo/mechanics.md](todo/mechanics.md)、[todo/baselines.md](todo/baselines.md) |
 
 ## 使用约定
 

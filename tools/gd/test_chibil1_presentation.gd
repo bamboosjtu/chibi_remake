@@ -72,7 +72,7 @@ func _run() -> void:
 		var tint := ramp.gradient.sample(0.6)
 		assert(tint.r > tint.g and tint.b > tint.g, "magenta team ramp")
 		battle.world.selection._select_click(Vector2(hero.ax, hero.ay - hero.h * 0.5), false)
-		assert(battle.selected.size() == 1 and int(battle.selected[0].officer.index) == 42)
+		assert(battle.selected.size() == 5 and int(battle.selected[0].officer.index) == 42)
 		var fog: RefCounted = battle.visibility
 		var position := Vector2(hero.ax, hero.ay)
 		assert(fog.is_visible(position) and not fog.is_visible(Vector2(3500, 100)))

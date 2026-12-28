@@ -166,10 +166,10 @@ func _kill(u: Dictionary, by: Dictionary = {}) -> void:
 	if int(u.unit) == Config.FLAG_TYPE:
 		for other in battle.units:
 			if int(other.owner) == int(u.owner) and not other.get("officer", {}).is_empty(): other.status_173 = (int(other.status_173) - 50) & 255
-	# 原版 FUN_00443020：HP 归零即释放该武将（清 DAT_004ae128[o*0x2c]），
-	# 于是这个武将可以再被"组建"到别的部队上。
+	# 00443041 clears the officer's roster ID. The slot is free but the
+	# defeated officer cannot return during this battle, including on sinking.
 	if not (u.get("officer", {}) as Dictionary).is_empty():
-		_dep_officer_teams._unassign_officer(u)
+		_dep_officer_teams._unassign_officer(u, true)
 	UnitLifecycle.set_die_t(u, 0.0)
 	if u.is_building:
 		UnitLifecycle.release_footprint(u, _nav)

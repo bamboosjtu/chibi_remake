@@ -71,6 +71,7 @@ func deposit(worker: Dictionary) -> bool:
 	res[kind] = float(res[kind]) + amount
 	write(owner, res)
 	worker.carry = 0.0; worker.carry_kind = ""; worker.gather_t = 0.0
+	worker.erase("cargo_house_uid")
 	# Class 10 unloads without granting experience. Keep the existing
 	# non-worker handling for campaign civilians.
 	if int(worker.unit) != 30:

@@ -1,6 +1,7 @@
 extends RefCounted
 ## Current-format map and bounded-collection admission.
 const Schema = preload("res://simulation/units/unit_schema.gd")
+const Balance = preload("res://simulation/definitions/balance_rules.gd")
 const MAX_TASK_ENTRIES := 4096
 const MAX_TASK_NODES := 32768
 const MAX_TASK_DEPTH := 8
@@ -52,6 +53,11 @@ static func valid_control(simulation: Dictionary) -> bool:
 	return _natural(simulation.get("tick"))
 
 static func valid_timing(simulation: Dictionary) -> bool:
+	# Historical v9 envelopes may predate this clock. World restore and new
+	# writes require it after the rules identity check.
+	if simulation.has("encounterClock"):
+		var clock=simulation.encounterClock
+		if not _natural(clock) or float(clock)>preload("res://simulation/combat/engagement.gd").MAX_DELAY: return false
 	var speed = simulation.get("speedIndex")
 	var accumulator = simulation.get("accumulator")
 	if not _natural(speed) or float(speed)>3: return false
@@ -59,6 +65,28 @@ static func valid_timing(simulation: Dictionary) -> bool:
 
 static func bounds(map: Dictionary) -> Vector2:
 	return Vector2(float(map.get("terrainW",0)), float(map.get("terrainH",0)))
+
+# Called after UnitSchema has checked every scalar and reference. A historical
+# cargo ID may belong to a depleted house no longer in the live unit list.
+static func valid_harvest(records: Dictionary, next_uid: int) -> bool:
+	for record in records.values():
+		var state: Dictionary = record.simulation
+		var origin := int(state.get("cargo_house_uid",-1))
+		if origin >= 0:
+			if origin >= next_uid or state.carry <= 0 or state.carry_kind != "gold": return false
+			if records.has(origin) and int(records[origin].unit) not in [24,25]: return false
+		elif state.carry > 0 and state.carry_kind == "gold": return false
+		# Delivery polls can repeat indefinitely at a full warehouse. Only a
+		# subsequent gather order uses this field as a remaining depot wait.
+		if state.delivery_ticks == 0 or record.state in ["deliver","dead"]: continue
+		if record.state != "gather" or state.carry != 0 or state.gather_ticks != 0: return false
+		var rule := Balance.harvest()
+		if state.delivery_ticks > int(rule.periodTicks) - int(rule.pollTicks): return false
+		var ref: Dictionary = state.get("gatherRef", {})
+		if ref.get("kind") == "unit":
+			if int(records.get(int(ref.uid),{}).get("unit",-1)) not in [24,25]: return false
+		elif ref.get("kind") != "spent" or int(ref.unit) not in [24,25]: return false
+	return true
 
 static func valid_point(point, map: Dictionary) -> bool:
 	if not Schema._point(point): return false

@@ -2,19 +2,18 @@ extends "res://testing/checks/checks_base.gd"
 const Balance = preload("res://simulation/definitions/balance_rules.gd")
 
 func _selftest_gather() -> void:
-	# ---- 先走**真实的右键点击路径**（_order_at），因为之前的测试直接调 _order_gather，
-	#      等于绕过了用户实际使用的那条路（"要组建后才能采集"就是这么漏掉的）。
-	var rnodes: Array = []
-	for u in host.units:
-		if u.alive and u.die_t < 0.0 and host.world.harvest_orders._yield_of(int(u.unit)) != "":
-			rnodes.append(u)
+	# L1 的第一座民居是空屋。采集自检要找实际可采资源，空屋的移动语义另有输入回归。
 	var rnode: Dictionary = {}
 	var rw: Dictionary = {}
 	for u in host.units:
 		if u.alive and not u.is_building and int(u.owner) == host.player_owner and int(u.unit) == 30:
 			rw = u
 			break
-	if not rnodes.is_empty() and not rw.is_empty():
+	var rnodes: Array = []
+	if not rw.is_empty():
+		for u in host.units:
+			if host.world.harvest_orders._can_harvest(rw,u,""): rnodes.append(u)
+	if not rnodes.is_empty():
 		# 严格仓库规则下，没有对应卸货建筑时工人会保留货物并停下。
 		# 自检先挑“已有对应仓库”的资源；没有就临时放一座测试仓库，避免把规则误判成不回运。
 		for cand in rnodes:
@@ -289,6 +288,11 @@ func _order_resource(worker: Dictionary, source: Dictionary) -> bool:
 	var scout := {"uid":host.next_uid,"owner":host.player_owner,"unit":30,"alive":true,
 		"is_building":false,"ax":source.ax,"ay":source.ay,"vision":4}
 	host.world.visibility.update(host.units + [scout], host.player_owner)
-	host.world.world_orders._order_context(Vector2(float(source.ax),float(source.ay)-float(source.h)*0.5))
+	var point := Vector2(float(source.ax), float(source.ay)-float(source.h)*0.5)
+	var queued: int = host.world.world_orders.submit_point_order(point,true)
+	var pending: Array = host.world.player_commands.pending_commands()
+	var gather: bool = queued > 0 and not pending.is_empty() and pending.back().kind == "gather"
+	suite._check(gather, "右键有存量的资源必须产生采集命令")
+	host.world.player_commands.apply_tick(host.sim_tick+1)
 	host.world.visibility.update(host.units, host.player_owner)
-	return true
+	return gather

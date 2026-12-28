@@ -139,7 +139,7 @@ func _research_plan(owner: int) -> bool:
 			break # 本系前一档未完成，不能跳过它派后档。
 	return false
 
-## 进攻闸门（FUN_00471600 的条件逐条照搬；L1 另走槽位顺序目标/单群命令）
+## 进攻闸门。任务 14 或玩家不足六个实体时跳过发展条件。
 
 func _assault_maybe(owner: int, skip_groups: Array = []) -> void:
 	var human_units: int = int(_ai_state.ai_economy.ai_force_units(_ai_state.state.player_owner))

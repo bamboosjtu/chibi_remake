@@ -1,8 +1,8 @@
 {
  "schemaVersion": 3,
  "engine": "4.7.2.stable",
- "updatedAt": "2026-12-21",
- "note": "双线首关及曹操第十、十七关按 battle-rules-v7 重新采样。未下令时整数和六项子系统摘要均不变。完整快照包含民居返程等待规则标识，变更依据见 research/todo/baselines.md。",
+ "updatedAt": "2026-12-28",
+ "note": "battle-rules-v8 更新采集改令、接敌、武将名册、命令面板和战役规则。战斗及总计受接敌时钟和随机数推进影响，完整摘要另含命令表指纹。见 research/todo/baselines.md。",
  "selftest": {
   "maps": [
    "chibic1",
@@ -18,13 +18,13 @@
    "digest": "953901439071641629",
    "subsystems": {
     "ai": "05e6be05043bfd607946127473e3d5a63937a930d7a161eada2b8a2d3f62f912",
-    "combat": "24fd6ae68c1cf10c7d055fe4584ec622e82fa2d1911aec6bdba38e2ff4c5139e",
+    "combat": "7b4d1399579892e92e2466bfc8e8506aa43a1b819d11f6eccd2c7daf3c09f31b",
     "economy": "216e2a94bac4281f7f66e07fd54a96688f4fcde0bdffc6e6c77a9710e8d86291",
     "scenario": "67d9273e3bda883e0d9f876027bac9ee7d18ffec1461e78353a66e41df9f1ce4",
-    "total": "766cd1b011b7360834d835d02bb198b333f6c05f7e8864af97e8f4ae27ba355d",
+    "total": "dcae8ab7be57d84f2b6ffe62ac0b8ac181dda82251c43b1fc06a5a077662a61d",
     "world": "4392aeb41da6665d15029558e9aa56658b976967cb8abf25d55fae10527c1d7d"
    },
-   "full": "7064d4abe21aba8a70a934b911fa727d3c5f1b2ee5f5455344359df17fee9f55"
+   "full": "4743176add076e09ad7cbfe5fad8816ec67d45d99752c1c78c78e00ca544cbe3"
   },
   {
    "map": "chibic1",
@@ -33,13 +33,13 @@
    "digest": "8631791175089160207",
    "subsystems": {
     "ai": "43faded902a1d1e87fafe1e125ec26ac18672c53f102911888f9230f6547c50d",
-    "combat": "a4cc762cd4744ddce0823fb5d46198e286eb72081a592c6bd79d998c58b57a6a",
+    "combat": "5b014aa7838eba1701df3c732defd8fcb1777d51ad80a630b87983855f8c76ce",
     "economy": "216e2a94bac4281f7f66e07fd54a96688f4fcde0bdffc6e6c77a9710e8d86291",
     "scenario": "67d9273e3bda883e0d9f876027bac9ee7d18ffec1461e78353a66e41df9f1ce4",
-    "total": "2592526defc533e3dbc2ebce47f83f10afe2f93ca29b5a59dad472b0f35e2026",
+    "total": "cdd0d08037e43491a4ce5e5524b42e7823a98b04a133bb94c26ec4ff89c2cd36",
     "world": "5ebb172932e58140b12468e3910059a8f98d3f802abefa903a74f984d00eb4f8"
    },
-   "full": "e953b34e2913699d4e7de713f22293db0126b16e80bfe0529838886853e922e1"
+   "full": "67ba62385b84bd4a5b1ad1775799055e922a3d39b6e41854550557c3bc1ca902"
   },
   {
    "map": "chibil1",
@@ -48,13 +48,13 @@
    "digest": "5687121321625847009",
    "subsystems": {
     "ai": "3c93bf52b2b56cbd8c063ccfb4c7fc5391dd65d1d98754ade1de5422091df730",
-    "combat": "d2a340f635b7a8846af7a2674c0b7b390c8d5d6416f8bb2a6058ced498e1c374",
+    "combat": "1110b9edc68b8a44922a8dec1ad859605d1da07347f29e8d9ee6467902256e15",
     "economy": "b70894b73549ba8075146261fe347535d31466c3229a0586284612502c4724ba",
     "scenario": "67d9273e3bda883e0d9f876027bac9ee7d18ffec1461e78353a66e41df9f1ce4",
-    "total": "83ae7e392cdd0d6913dca0bbae1a498b65da76032b74b1a807a2f71501454b76",
+    "total": "10627c207ed3d56f3f74b855046ddf2e2a79ea19b4d196f7cc9abfc5fcd5becc",
     "world": "5ba87deb382f91931830365f533032fecfe3f18d71fccf67914f7c9de5d70b7b"
    },
-   "full": "4d184157f067e441faca8273e0b3bfb60f541c9780cc12fbf00eb8288c827919"
+   "full": "3708b60498598da22998507d752088b95701eaf5bb369c67065469f8a7c059f2"
   },
   {
    "map": "chibil1",
@@ -63,13 +63,13 @@
    "digest": "5687121321625847009",
    "subsystems": {
     "ai": "f6c0dd8d84f650228997ab52a55b27dfdb8f71ee509067b5e6421b24c5d2a154",
-    "combat": "d2a340f635b7a8846af7a2674c0b7b390c8d5d6416f8bb2a6058ced498e1c374",
+    "combat": "574f495f70d8715f0fb5adae8e62717ecbce876404e3d860fe3a996100ab669c",
     "economy": "b70894b73549ba8075146261fe347535d31466c3229a0586284612502c4724ba",
     "scenario": "67d9273e3bda883e0d9f876027bac9ee7d18ffec1461e78353a66e41df9f1ce4",
-    "total": "3aa9d0ee3dcf422ca749cd71cab4260c48120a260180d66568b103e9ef6d9712",
+    "total": "07276704720c155fb6b6cd01418161dde3dab75d184394bef469c09fb71d52b5",
     "world": "5ba87deb382f91931830365f533032fecfe3f18d71fccf67914f7c9de5d70b7b"
    },
-   "full": "ed55791ed866121f9e409523385cdf34a79228869f54b0c178825fce5e79d778"
+   "full": "d12a7e1d302a8734b98cf81dbc6ec5643982f73ad3941ba72e4fc745dfaf4ca7"
   },
   {
    "map": "chibic10",
@@ -78,13 +78,13 @@
    "digest": "4255282153976003440",
    "subsystems": {
     "ai": "64c8ef04a43349d9628a034047a1d45474c4daf014fb0008d2a3a5397946740b",
-    "combat": "eaf889b7a9ed52c9fd5b5ddf056a9ba62b8e938e57890d00af0d61e4ac407f18",
+    "combat": "6213be2747014c3c480b7dada64c9e0aca119b1892ae57bf5e06c5f830e103a0",
     "economy": "c36701ab164ec959fbc6370238abcd3ae528af9748bac14ca94071b271a42411",
     "scenario": "67d9273e3bda883e0d9f876027bac9ee7d18ffec1461e78353a66e41df9f1ce4",
-    "total": "667a3d9ef558445e36e82f5b17ca1ec712a78ab8d908b90b6433f7cc83741635",
+    "total": "de42150a10113a1c71b148042102de35e813c8f7afbf4c923b7c99f930ab2592",
     "world": "4f75e73bfd012012b13216f7a4356dfd131cbea4c634f176e64aafc8965a549c"
    },
-   "full": "6461cdacdb858acb8ab12f205059366d9bf6f8e6abf61c65b444ec63ff24240f"
+   "full": "01e0caadeaa3fd79d0c4057b6a6282140e8b621a1808a33a5b52e99840b119a9"
   },
   {
    "map": "chibic10",
@@ -93,13 +93,13 @@
    "digest": "8179678449368939027",
    "subsystems": {
     "ai": "0a1c0af2699699e1bf86031c697ef3b8fb2959d562071a7f0cc025a597e82467",
-    "combat": "74926190f7893fbf4396ffdd25a84d8cea0a7fdb4a42bb636be5338dc8154942",
+    "combat": "8da449a37a6010bc8105ab7cd99b5f6d9eeadc592982a681145bd8de09d26746",
     "economy": "8f3ca6b14ef84a59a6ebd940a552cd5dc560393c4cfb02e370fad3f3fba29b14",
     "scenario": "67d9273e3bda883e0d9f876027bac9ee7d18ffec1461e78353a66e41df9f1ce4",
-    "total": "085fc7f640c35ddbea62fb6814072c76e9ca841f84a19c27f4cb1c0ac09b6625",
+    "total": "535e4141fedf4b98d1d41a1fa8e7f9da054710b5952c18927509d3f3cc8a0119",
     "world": "8ba6a41542fcd9c53cb11cba7f2944d583967e49c3f26aa94fec6711ef38923a"
    },
-   "full": "3d0e800ca675d22e9d4139f7b31878d9b9ac688a1cd3b165ab04065ff6f3146d"
+   "full": "f3b759fa0e445f80cee0dd78636e958eef59e5fdd320fb40b7b195a251aa521c"
   },
   {
    "map": "chibic17",
@@ -108,13 +108,13 @@
    "digest": "7746760545862073045",
    "subsystems": {
     "ai": "7fd66d7e26153932228c7d488d5f6c4986ed7dd650a733011de178853241af0b",
-    "combat": "882216a93d59e8038c20e0747ce3638e0c07ccfb98afb28ef09bb50f87575751",
+    "combat": "feff965f76bfe5a06c6018b882e71701c343c4fe42cb24a3bde4a74648c380a6",
     "economy": "a16f174bff140656f9d8c21dd37da54bac1262597a20e138f8292b4f2e0a0413",
     "scenario": "67d9273e3bda883e0d9f876027bac9ee7d18ffec1461e78353a66e41df9f1ce4",
-    "total": "3ccb325bb5cce6dbec19aaa2e75f7b82e42a55a2aefd7aa624eff4d81adfa04b",
+    "total": "9f3f7cf0ab1023ecdf55c0a6864b3f23ea1543a8509688e5e09dabb17d358537",
     "world": "6c9a726b8bef62c5241178021164147bc8467e2378be238204c235aa1f5498e4"
    },
-   "full": "e70cc42e7d028f21663a2581d12d33beb5ff778ccb8470576722bd49765f81f8"
+   "full": "990f1695b359d7e7753c712ffdda0606e26ca57b4dc9e359b7fa99462653158b"
   },
   {
    "map": "chibic17",
@@ -123,13 +123,13 @@
    "digest": "6245104121304110566",
    "subsystems": {
     "ai": "758c243745549d6de7b028a79184a03b4cc60ede19e321e458a478472cf1e0c6",
-    "combat": "b776d84d146a25d06b65b6050079b96235fb9a44813f455d4bddd97882f43e75",
+    "combat": "9fdefb26d82004a56a508e0dc471105b1d275cae6a919e6a69d6e86a873ceae6",
     "economy": "e88b62608c555f33430f677d72d80e73832ace3a88ab32199637bccf1deb2393",
     "scenario": "67d9273e3bda883e0d9f876027bac9ee7d18ffec1461e78353a66e41df9f1ce4",
-    "total": "fedbd51fee95df6eda993fabbb0383e124b6229712fe781c35b8c16e8f62eb83",
+    "total": "205779b17566899a6ca1280feb36e01aba0d18d738fe6f6b10b18be99fac3aff",
     "world": "0813a414b9af18b6d4a0b7f1a4112cc58fdcf6d030fbeaf1afb175d6cb4b9d3f"
    },
-   "full": "17ae6f9d8ca5d294252a815c80e1513a404a758ed19c4aaa6ba05a2ba1cde8a9"
+   "full": "cafa8fd9946e20d852f857245d89c2e42299d34aa572cb3b044e52c15306ff4a"
   }
  ]
 }

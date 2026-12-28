@@ -10,9 +10,15 @@ Game、SaveEnvelope 和恢复器共用版本定义。RulesIdentity 只比较当�
 
 ## 2. 文件结构
 
-当前战斗规则标识为 `battle-rules-v7`。正在继续采集同一座民居时，`delivery_ticks` 保存入库后剩余的停留时间，新的指令会清除这段等待。存档外层仍为 v9，旧规则指纹的记录不能直接载入新版战局。保留原存档，使用对应版本读取。
+当前战斗规则标识为 `battle-rules-v8`。存档外层仍为 v9，旧规则指纹的记录不能直接载入新版战局。保留原存档，使用对应版本读取。
+
+- 单位携带民居取得的金时，`cargo_house_uid` 记录该趟货物的来源。改令只更新下一目标 `gatherRef`。来源编号必须小于 `nextUid`，已采空并移除的民居可以不在单位列表中。交付成功后移除此字段。携金但缺少来源的记录拒绝载入。
+- `delivery_ticks` 为非负整数。`deliver` 阶段记录交付轮询次数，满仓重试允许超过 96。处于 `gather` 且下一目标为民居时，该字段表示入库后的剩余停留时间，范围为 0–96。返仓途中换屋保留本次入库流程，停留期间另下新命令清除剩余等待。文件准入、备份轮换与候选世界恢复均检查这些约束。
+- `simulation.encounterClock` 为 0–15 的整数，恢复时用于续接各单位共享的自动接敌检查周期。
 
 玩家完成研究后，`simulation.researchSites` 按建筑 UID 保存已完成的研究、失去设施后仍有效的加成和大本营实际升级次数。空记录省略。读档先检查记录归属、建筑类型、存活状态、研究种类和数值范围，再按该记录恢复战斗效果。额外的建筑生命奖励同时受研究次数和战场经过时间限制。
+
+武将解散或阵亡后，`simulation.officerPool[索引].reserve` 保存本关的 `hp` 和 `mou`。两者均为 0 代表本关阵亡。活着解散的主将可以保留最后一次恢复带来的少量额外生命，HP 必须小于 510。已在场的武将不可同时拥有这份记录。跨关与重试只传递相应的成长记录。
 
 顶层必需字段为 v、kind、map、nextUid、gameEnd、units、resources、trainings、simulation、checksum。kind 必须为 save；nextUid 为非负 32 位整数；gameEnd 为 0、1、2。resources 必须且只能包含 gold、wood、food、stone 四个有限非负值。
 

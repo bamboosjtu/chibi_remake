@@ -58,17 +58,13 @@
       "target": "己方队伍",
       "status": 1,
       "durationTicks": 800,
-      "effectKind": "strategyRegen",
+      "effectKind": "inspirationStatus",
       "effect": {
-        "strategyPerPulse": 5,
-        "pulseEveryGlobalTicks": 100,
-        "cap": "2 × 智力 + 15",
         "moraleDelta": 0,
-        "note": "只加谋略，不直接加士气；每 100 个全局更新结算一次。"
+        "note": "施加状态 1。每 100 次更新的谋略恢复由武将出场标记决定，未发现激励额外恢复谋略的证据。"
       },
       "code": [
         "FUN_0045F8B0 case 1",
-        "FUN_0045B410",
         "FUN_00443550"
       ],
       "evidence": [
@@ -400,8 +396,8 @@
     {
       "topic": "激励",
       "docsOrRemake": "士气 +15，并进入激励。",
-      "original": "状态 1；每 100 个全局 tick 谋略 +5，上限 2×智+15；没有直接士气 +15。",
-      "action": "移除直接士气加成，改为谋略回复。"
+      "original": "状态 1。每 100 次更新的谋略恢复由武将出场标记决定，未发现激励额外恢复谋略的证据。",
+      "action": "分开记录激励的持续时间和已部署武将的周期恢复。"
     },
     {
       "topic": "加速",

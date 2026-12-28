@@ -51,14 +51,18 @@ func initialize_commander(commander: Dictionary, officer: Dictionary) -> void:
 	_dep_entity_factory._attach_officer(commander, officer)
 	UnitLifecycle.set_base_maxhp(commander, float(officer.get("hp", commander.base_maxhp)))
 	UnitLifecycle.set_maxhp(commander, commander.base_maxhp)
-	UnitLifecycle.set_hp(commander, commander.base_maxhp)
+	var reserve: Dictionary = officer.get("reserve", {})
+	UnitLifecycle.set_hp(commander, float(reserve.get("hp", commander.base_maxhp)))
+	if not reserve.is_empty():
+		UnitLifecycle.set_mou(commander, float(reserve.mou))
+		officer.erase("reserve")
 	_dep_technology._apply_tech_bonuses(commander)
 
 func _form_hero_unit(u: Dictionary, idx: int, actors = null) -> bool:
 	if _dep_production._army_count(int(u.owner)) >= Balance.army_cap() or _dep_production._commander_count(int(u.owner)) >= Balance.commander_cap(): return false
 	if u.is_building or not u.alive or u.die_t >= 0.0 or _dep_officer_pool.officer_in_use(idx): return false
 	var o: Dictionary = _dep_officer_pool._officer_by_index(idx)
-	if o.is_empty(): return false
+	if not _dep_officer_pool.can_deploy(o): return false
 	var naval := Roles.is_naval(int(u.unit))
 	if naval and not _nav.has_water: return false
 	var hero_type := commander_type(u, o)
@@ -151,6 +155,9 @@ func _assign_officer_to(u: Dictionary, idx: int) -> bool:
 	if _dep_officer_pool.officer_in_use(idx) and not _dep_officer_pool._officer_held_only_by_selection(idx):
 		print("组建：武将 %d 已被占用（原版 CTRL_GROUP_Create_Error）" % idx)
 		return false
+	if int(u.get("officer", {}).get("index", -1)) == idx: return true
+	var o: Dictionary = _dep_officer_pool._officer_by_index(idx)
+	if not _dep_officer_pool.can_deploy(o): return false
 	# 只被选中部队持有 → 先从原持有者移出（原版 CTRL_GROUP_Sub），再指派
 	for u2 in battle.units:
 		if u2 == u or not u2.alive:
@@ -158,21 +165,9 @@ func _assign_officer_to(u: Dictionary, idx: int) -> bool:
 		var o2 = u2.get("officer", null)
 		if (o2 is Dictionary) and int((o2 as Dictionary).get("index", -1)) == idx:
 			_unassign_officer(u2)
-	var o: Dictionary = _dep_officer_pool._officer_by_index(idx)
-	if o.is_empty():
-		print("组建：找不到武将 %d" % idx)
-		return false
 	if int(u.get("officer", {}).get("index", -1)) >= 0 and int(u.officer.index) != idx:
 		_unassign_officer(u)
-	_dep_entity_factory._attach_officer(u, o)
-	# 原版：单位的 HP 取自**武将 HP**，而武将 HP = 该 tier 对应的"将"类兵种 HP
-	# （装载器里文本第 5 个整数读进 HP 后**立即被覆盖**，见 tools/lib/officer_hp.mjs 头部）。
-	var ohp := float(o.get("hp", 0))
-	if ohp > 0.0:
-		UnitLifecycle.set_base_maxhp(u, ohp)
-		UnitLifecycle.set_maxhp(u, ohp)
-		UnitLifecycle.set_hp(u, ohp)
-		_dep_technology._apply_tech_bonuses(u)
+	initialize_commander(u, o)
 	print("组建：%s ← 「%s」%s 武力=%.0f 智力=%.0f HP=%.0f" % [
 
 		str(u.get("name", "?")), str(o.get("name", "?")).replace(" ", ""),
@@ -180,12 +175,10 @@ func _assign_officer_to(u: Dictionary, idx: int) -> bool:
 		float(o.get("might", 0)), float(o.get("intellect", 0)), float(u.get("hp", 0))])
 	return true
 
-func _unassign_officer(u: Dictionary) -> void:
+func _unassign_officer(u: Dictionary, killed := false) -> void:
 	var previous := int(u.get("officer", {}).get("index", -1))
-	var previous_off: Dictionary = u.get("officer", {})
-	if not previous_off.is_empty():
-		_dep_officer_pool._sync_officer_to_pool(previous_off)
 	if previous >= 0:
+		_dep_officer_pool.return_officer(u, killed)
 		# Capture the team's identities before unlinking the officer. Death starts
 		# here; _finish_death runs later, after the officer field is already empty.
 		_dep_battle_simulation._clear_officer_control_groups(previous,int(u.owner),int(u.uid))
@@ -233,6 +226,7 @@ func _auto_assign_new_team(officer_index: int) -> void:
 func _process_officer_recovery() -> void:
 	if battle.sim_tick % 100 != 0:
 		return
+	_dep_officer_pool.recover_reserves()
 	for u in battle.units:
 		if not bool(u.get("alive", false)) or u.die_t >= 0.0 or bool(u.is_building):
 			continue

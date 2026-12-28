@@ -39,7 +39,7 @@ static func _condition(value, depth := 0) -> bool:
 			for child in value.conditions:
 				if not _condition(child, depth + 1): return false
 			return true
-		"side_cleared": return _integer(value.get("sideIndex"))
+		"officers_and_buildings_gone": return _integer(value.get("owner"),1) and value.owner <= 4
 		"officer_in_rect", "unit_in_rect", "any_officer_in_rect":
 			if not _coordinates(value.get("rect"), 4): return false
 			return value.rect[0] <= value.rect[1] and value.rect[2] <= value.rect[3] and (value.kind != "officer_in_rect" or _integer(value.get("officer"), 1))

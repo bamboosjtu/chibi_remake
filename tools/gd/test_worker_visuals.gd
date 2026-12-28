@@ -45,10 +45,29 @@ func poses(worker: Dictionary, cargo: String, clip: String) -> void:
 			battle.view.update_visual(worker)
 			assert(worker.clips[clip][(heading+2)%8].any(func(f):return int(f)==int(battle.view.unit_nodes(worker).frame)))
 			single_pose(worker)
-			if cargo == "":
+			if cargo in ["", "gold"]:
 				var skin: Sprite2D = battle.view.unit_nodes(worker).skin
 				var size: Vector2 = skin.region_rect.size * skin.scale * battle.view.unit_nodes(worker).spr.scale
-				assert(size.y >= 22 and size.y <= 23.1, "empty walking keeps the source body height")
+				assert(size.y >= 22 and size.y <= 23.1, "ordinary gait keeps the source body height")
+
+func gold_trip() -> void:
+	assert(battle.actions.focus_group(1, false))
+	assert(battle.actions.submit_point_order(Vector2(902,2025), true) == 5)
+	var observed := false
+	for tick in 900:
+		battle.world.battle_simulation.advance(battle.SIM_DT)
+		for unit in battle.selected:
+			if unit.unit != 30 or unit.state != "deliver" or not unit.moved or unit.carry <= 0: continue
+			assert(unit.carry_kind == "gold" and unit.cargo_house_uid == unit.gather_obj.uid)
+			var pose: Dictionary = battle.view.mobile_pose(unit)
+			assert(pose.clip == "turn", "returning gold carriers use the ordinary gait")
+			battle.view.update_visual(unit)
+			assert(int(battle.view.unit_nodes(unit).frame) == int(unit.clips.turn[pose.direction][pose.step % 4]))
+			single_pose(unit)
+			observed = true
+		if battle.gold == 2700: break
+	assert(observed and battle.gold == 2700)
+	print("GOLD RETURN VISUAL PASS L1 house / actual cargo / ordinary gait / 700 deposited")
 
 func action_poses(worker: Dictionary) -> void:
 	worker.carry = 100.0; worker.carry_kind = "wood"
@@ -107,11 +126,13 @@ func run() -> void:
 	battle=load("res://main.tscn").instantiate();root.add_child(battle)
 	battle.set_process(false);battle.cli_mode=true;battle.ai=null
 	await process_frame; await process_frame
+	gold_trip()
 	var worker: Dictionary=battle.units.filter(func(u):return int(u.unit)==30 and int(u.owner)==battle.player_owner)[0]
 	for cargo in ["","wood","stone","gold","food"]:
-		poses(worker,cargo,{"":"turn","wood":"act1","stone":"act2","gold":"act2","food":"act3"}[cargo])
+		poses(worker,cargo,{"":"turn","wood":"act1","stone":"act2","gold":"turn","food":"act3"}[cargo])
 	action_poses(worker)
 	await gallery()
+	battle.scene.ready_to_save = false
 	battle.free()
 	if stage != null: stage.free()
 	quit()

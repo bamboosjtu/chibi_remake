@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "source": "godot/chibi_remake/simulation/units/unit_schema.gd",
- "fieldCount": 119,
+ "fieldCount": 120,
  "fields": {
   "gate_open": {
    "group": "derived",
@@ -389,6 +389,19 @@
    "derived_by": null,
    "lifecycle": "unit_economy",
    "backing_store": "unit.carry_kind"
+  },
+  "cargo_house_uid": {
+   "group": "scalar",
+   "owner": "economy",
+   "current_writers": [],
+   "readers": [
+    "*"
+   ],
+   "persist": true,
+   "derived": false,
+   "derived_by": null,
+   "lifecycle": "unit_economy",
+   "backing_store": "unit.cargo_house_uid"
   },
   "gather_t": {
    "group": "scalar",

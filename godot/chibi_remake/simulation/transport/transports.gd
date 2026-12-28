@@ -171,7 +171,7 @@ static func valid_records(ids: Dictionary) -> bool:
 		# 载员校验因此不能再用 hp <= maxhp，而要用统一的可接受上限：
 		# 基础上限 + 科技累计获得的当前兵力（每级 400，最高 3 级 = 1200）。
 		var base=state.get("base_maxhp",maximum);var bonus=state.get("tech_hp_bonus",0)
-		if not TechnologyState.valid_hp(life,maximum,base,bonus):return false
+		if not TechnologyState.valid_hp(life,maximum,base,bonus,0,unit):return false
 		if not totals.has(int(aboard)):totals[int(aboard)]={"n":0,"hp":0.0}
 		totals[int(aboard)].n+=1;totals[int(aboard)].hp+=float(life)
 		if int(totals[int(aboard)].n)>Balance.transport_capacity():return false

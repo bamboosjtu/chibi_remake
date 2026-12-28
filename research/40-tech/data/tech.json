@@ -39,7 +39,8 @@
         "sha256": "9e499af35ad29d7b87ca754e4db94e144d78eeb886f73749b35f33140f10e402"
       }
     },
-    "note": "本轮没有重新从原始 ISO 读取 COST.EXP；费用/加成行来自既有提取，代码侧已核对字段/等级/生效路径。"
+    "note": "本轮没有重新从原始 ISO 读取 COST.EXP；费用/加成行来自既有提取，代码侧已核对字段/等级/生效路径。",
+    "verification": "2026-12-28 · research/40-tech/disc-verification.md"
   },
   "headline": "原版科技 = 17 项升级 + 6 项出售操作；升级研究 200 tick，面板按前置科技逐级开放。",
   "system": {
@@ -48,7 +49,7 @@
     "parallel": "不同建筑可并行；同一建筑同一时间只一项",
     "repeat": "同一势力同一科技不能重复派发；完成后只取当前等级",
     "completionFunction": "FUN_0045ECD0 → 200 tick → FUN_00422330",
-    "cancelFunction": "FUN_0045F0B0 / 0x45df60；FUN_00420070 退 75%",
+    "cancelFunction": "0x45F232 调用 FUN_00422810 退 75%",
     "techCaseCount": 23,
     "upgradeCount": 17,
     "saleCount": 6,
@@ -61,8 +62,8 @@
     "statFields": {
       "attackA": "DAT_004b8d10..13（兵器）",
       "attackB": "DAT_004b8d14..17（弓术）；投石 8d20；舰船 8d21/22",
-      "defenseA": "DAT_004b8d18..1b（甲胄）；舰船 8d23",
-      "defenseB": "DAT_004b8d1c..1f（甲胄）；舰船 8d23/24",
+      "defenseA": "DAT_004b8d18..1b（甲胄），快船、战船、连船分别为 8d23、8d24、8d22",
+      "defenseB": "DAT_004b8d1c..1f（甲胄），快船、战船、连船分别为 8d23、8d24、8d22",
       "hqLevel": "DAT_004b8d29",
       "hqMaxHpBonus": "DAT_004b8d0c",
       "bowLevel": "DAT_004b8d2a",
@@ -71,7 +72,8 @@
       "catapultLevel": "DAT_004b8d2d",
       "fastShipLevel": "DAT_004b8d2e",
       "warShipLevel": "DAT_004b8d2f",
-      "armorShipLevel": "DAT_004b8d30"
+      "armorShipLevel": "DAT_004b8d30",
+      "unranked": "无普通档位时，B 攻、防 A、防 B 分别读取 8d13、8d17、8d1b。投石车 B 攻读取 8d20。武将与专用水军另走分支。"
     }
   },
   "branches": [
@@ -90,7 +92,7 @@
             "iron": 700
           },
           "requirements": "campaign gate > 1；木材场+武器库条件（源码检查两个 100 标志）",
-          "effect": "DAT_004b8d29=1；所有既有普通单位当前 HP +400；最大 HP 加成 DAT_004b8d0c；开放 100/200 档生产",
+          "effect": "DAT_004b8d29=1，符合条件的存量建筑当前 HP +400，上限加成刷新为 400，开放 100/200 档生产",
           "commands": [
             16031,
             16034
@@ -105,8 +107,8 @@
             "wood": 2000,
             "iron": 1000
           },
-          "requirements": "campaign gate > 2；木材场+武器库条件（源码检查两个 100 标志）",
-          "effect": "DAT_004b8d29=2；再 +400 当前 HP；开放 500 档生产",
+          "requirements": "campaign gate > 2，骑兵所与车兵所标志均为 100",
+          "effect": "DAT_004b8d29=2，符合条件的存量建筑当前 HP +400，上限加成刷新为 400，开放 500 档生产",
           "commands": [
             16032,
             16035
@@ -122,7 +124,7 @@
             "iron": 2000
           },
           "requirements": "campaign gate > 3；弓术>1 且 兵器>1",
-          "effect": "DAT_004b8d29=3；再 +400 当前 HP；开放 1000 档生产",
+          "effect": "DAT_004b8d29=3，符合条件的存量建筑当前 HP +400，上限加成刷新为 400，开放 1000 档生产",
           "commands": [
             16033,
             16036
@@ -481,29 +483,29 @@
       "caseIndex": 13,
       "command": 16061,
       "frame": 133,
-      "label": "出售铁1000",
-      "goldGain": 800,
-      "cost": {
-        "gold": 0,
-        "wood": 0,
-        "iron": 1000,
-        "food": 0
-      },
-      "effect": "获得 800 金；扣除 1000 铁"
-    },
-    {
-      "caseIndex": 14,
-      "command": 16062,
-      "frame": 134,
       "label": "出售粮食1000",
-      "goldGain": 1000,
+      "goldGain": 800,
       "cost": {
         "gold": 0,
         "wood": 0,
         "iron": 0,
         "food": 1000
       },
-      "effect": "获得 1000 金；扣除 1000 粮食"
+      "effect": "获得 800 金，扣除 1000 粮食"
+    },
+    {
+      "caseIndex": 14,
+      "command": 16062,
+      "frame": 134,
+      "label": "出售铁1000",
+      "goldGain": 1000,
+      "cost": {
+        "gold": 0,
+        "wood": 0,
+        "iron": 1000,
+        "food": 0
+      },
+      "effect": "获得 1000 金，扣除 1000 铁"
     },
     {
       "caseIndex": 15,
@@ -523,29 +525,29 @@
       "caseIndex": 16,
       "command": 16064,
       "frame": 136,
-      "label": "出售铁5000",
-      "goldGain": 4000,
-      "cost": {
-        "gold": 0,
-        "wood": 0,
-        "iron": 5000,
-        "food": 0
-      },
-      "effect": "获得 4000 金；扣除 5000 铁"
-    },
-    {
-      "caseIndex": 17,
-      "command": 16065,
-      "frame": 137,
       "label": "出售粮食5000",
-      "goldGain": 5000,
+      "goldGain": 4000,
       "cost": {
         "gold": 0,
         "wood": 0,
         "iron": 0,
         "food": 5000
       },
-      "effect": "获得 5000 金；扣除 5000 粮食"
+      "effect": "获得 4000 金，扣除 5000 粮食"
+    },
+    {
+      "caseIndex": 17,
+      "command": 16065,
+      "frame": 137,
+      "label": "出售铁5000",
+      "goldGain": 5000,
+      "cost": {
+        "gold": 0,
+        "wood": 0,
+        "iron": 5000,
+        "food": 0
+      },
+      "effect": "获得 5000 金，扣除 5000 铁"
     }
   ],
   "hqProductionUnlock": {
@@ -558,8 +560,8 @@
   "prerequisites": {
     "sequential": "同一线必须逐级研究；面板只开放下一等级。",
     "hq": [
-      "一级：campaign gate >1；两个建筑/状态标志 ==100（docs 名称：木材场、武器库）",
-      "二级：campaign gate >2；两个建筑/状态标志 ==100",
+      "一级要求关卡门槛 ≥2，木材场和武器库标志均为 100",
+      "二级要求关卡门槛 ≥3，骑兵所和车兵所标志均为 100",
       "三级：campaign gate >3；弓术 >1 且 兵器 >1"
     ],
     "bow": "木材场已建成/状态 ==100；campaign gate >当前等级；前一级已完成",
@@ -572,8 +574,8 @@
     "researchAction": "FUN_0045ECD0（200 tick）",
     "techEffects": "FUN_00422330 case 0..0x16",
     "panelMasks": "FUN_00426E40",
-    "costCheck": "FUN_0041FF30",
-    "refund": "FUN_00420070",
+    "costCheck": "FUN_00421FB0",
+    "refund": "FUN_00422810",
     "attackA": "FUN_004255C0",
     "attackB": "FUN_00425800",
     "defenseA": "FUN_00425B50",
@@ -582,8 +584,9 @@
     "costExtract": "research/40-buildings/data/production.json",
     "ids": {
       "panelMasks": "ev_c65228d1d7798fa656ed6f397fb559125cf33d2ec221c4aeab4a8c1197b7e3d1",
-      "costCheck": "ev_a84eba1b8ca277d986d40068387aa445c9aaa3a46339d9ca92d9923b9121cc48"
-    }
+      "unitCostCheck": "ev_a84eba1b8ca277d986d40068387aa445c9aaa3a46339d9ca92d9923b9121cc48"
+    },
+    "debit": "FUN_004221A0"
   },
   "docsDeltas": [
     {
@@ -613,14 +616,14 @@
     {
       "topic": "取消退款",
       "docs": "75%",
-      "original": "FUN_00420070 退 75%。",
+      "original": "FUN_00422810 退 75%。",
       "action": "一致。"
     },
     {
       "topic": "加成对象",
-      "docs": "普通单位；武将/建筑/工人例外",
-      "original": "FUN_004255C0 等按类型档位读取；英雄走独立公式。",
-      "action": "不要把科技加成套到武将/建筑。"
+      "docs": "无档位单位读取相邻列，武将使用独立公式。",
+      "original": "425946、425C63、425F53 的索引初值为 −1。",
+      "action": "按属性分别读取，攻击资格依据兵种基础能力。"
     }
   ],
   "assets": {
@@ -661,6 +664,7 @@
       "assets/branch_vehicle.png",
       "assets/branch_dock.png"
     ],
-    "tree": "assets/tech_tree.svg"
+    "tree": "assets/tech_tree.svg",
+    "saleIconNote": "历史文件名保留。帧 133、136 为粮，134、137 为铁，以命令和图案为准。"
   }
 }

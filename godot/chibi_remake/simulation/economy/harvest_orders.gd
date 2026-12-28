@@ -99,6 +99,7 @@ func _selected_workers(actors = null, owner := -1) -> Array:
 func _order_gather_nearest() -> int:
 	var count := 0
 	var reserved := {}
+	var team_sites := {}
 	for worker in _selected_workers():
 		if worker.alive and worker.die_t < 0.0 and _dep_technology._is_harvester_unit(worker):
 			var candidate: Dictionary = _reachable_resource_for(worker, reserved)
@@ -107,7 +108,10 @@ func _order_gather_nearest() -> int:
 				if not path.is_empty():
 					reserved[_nav.cell_of_px(path[path.size() - 1].x, path[path.size() - 1].y)] = true
 				_begin_gather(worker, candidate.object, path)
+				var officer := int(worker.get("group_officer", -1))
+				if officer >= 0: team_sites[officer] = {}
 				count += 1
+	_assign_gather_leaders(battle.selected, battle.player_owner, team_sites, reserved)
 	_effects.feedback("已派出 %d 名工人采集" % count if count > 0 else "没有可达的资源点")
 	return count
 
@@ -124,7 +128,8 @@ func _begin_gather(worker: Dictionary, obj: Dictionary, path: Array) -> void:
 
 func _order_gather(target_obj: Dictionary, actors = null, owner := -1) -> int:
 	if owner < 0: owner = battle.player_owner
-	if not target_obj.get("alive", false) or _yield_of(int(target_obj.get("unit", -1))) == "": return 0
+	if not target_obj.get("alive", false) or target_obj.get("die_t", -1) >= 0 or _yield_of(int(target_obj.get("unit", -1))) == "": return 0
+	if _empty_house(target_obj): return 0
 	if int(target_obj.unit) in [10,11] and int(target_obj.owner) == owner:
 		_effects.feedback("己方粮仓是交付点")
 		return 0
@@ -147,23 +152,28 @@ func _order_gather(target_obj: Dictionary, actors = null, owner := -1) -> int:
 		reserved[_nav.cell_of_px(path[path.size() - 1].x, path[path.size() - 1].y)] = true
 		_begin_gather(worker, obj, path)
 		var officer := int(worker.get("group_officer", -1))
-		if officer >= 0 and not obj.get("decor",false) and not team_sites.has(officer):
-			team_sites[officer] = obj
+		if officer >= 0 and not team_sites.has(officer):
+			team_sites[officer] = {} if obj.get("decor",false) else obj
 		count += 1
-	# For a building, assigned workers have priority on the available edges.
-	# An officer only joins when the order includes them and a worker can reach it.
-	var selected: Array = battle.selected if actors == null else actors
+	_assign_gather_leaders(battle.selected if actors == null else actors, owner, team_sites, reserved)
+	_effects.feedback("已派出 %d 名工人采集" % count if count > 0 else "无法到达该资源点")
+	return count
+
+# A team accepts a replacement only once a worker has a route. The selected
+# leader loses the previous job even when no building or spare edge is available.
+func _assign_gather_leaders(selected: Array, owner: int, team_sites: Dictionary, reserved: Dictionary) -> void:
 	for leader in selected:
 		var index := int(leader.get("officer", {}).get("index", -1))
 		if not team_sites.has(index) or int(leader.owner) != owner: continue
 		if not leader.alive or leader.die_t >= 0.0 or leader.get("attached",false): continue
-		var choice := _harvest_interaction_choice(leader, team_sites[index], reserved)
-		if choice.is_empty(): continue
+		var site: Dictionary = team_sites[index]
+		var choice := {} if site.is_empty() else _harvest_interaction_choice(leader, site, reserved)
+		if choice.is_empty():
+			_dep_command_groups._cancel_unit_command(leader)
+			continue
 		var end: Vector2 = choice.path.back()
 		reserved[_nav.cell_of_px(end.x, end.y)] = true
 		_begin_gather(leader, choice.object, choice.path)
-	_effects.feedback("已派出 %d 名工人采集" % count if count > 0 else "无法到达该资源点")
-	return count
 
 func _reachable_resource_for(u: Dictionary, reserved := {}) -> Dictionary:
 	var candidates: Array = (battle.units + battle.decor_targets).filter(
@@ -385,11 +395,13 @@ func _remove_decor(obj: Dictionary) -> void:
 	_nav.clear_resource(_dep_spatial_index._unit_cell(obj))
 	battle.resource_revision += 1
 
+func _empty_house(target: Dictionary) -> bool:
+	return int(target.unit) in [24,25] and float(target.get("stock", 0)) <= 0
+
 # Raw spatial queries also serve benchmarks. Player targeting must respect fog.
 func player_resource_at(pos: Vector2) -> Dictionary:
 	var target := _resource_at(pos)
-	if target.is_empty(): return {}
-	if int(target.unit) in [24,25] and float(target.get("stock", 0)) <= 0: return {}
+	if target.is_empty() or _empty_house(target): return {}
 	var point := Vector2(target.ax, target.ay)
 	if _visibility.is_visible(point): return target
 	if int(target.owner) == 0 and _visibility.is_explored(point): return target

@@ -67,6 +67,10 @@ func run() -> void:
 	assert(battle.task_events[0].id == 5 and battle.rules.tick()==0 and battle.task_events.size()==1)
 	open_map("chibic13")
 	for unit in battle.units:
+		if int(unit.owner)==1:unit.alive=false;unit.die_t=0
+	battle.world.campaign._check_end()
+	assert(battle.game_end==0 and not battle.objective_done,"Sun Quan alone is not the exit condition")
+	for unit in battle.units:
 		if int(unit.owner)==2:unit.alive=false;unit.die_t=0
 	battle.world.campaign._check_end();assert(battle.game_end==1 and battle.objective_done)
 	assert(_next() == "chibic14")
@@ -196,6 +200,12 @@ func ambushes() -> void:
 		assert(battle.task_events.size() == 1 and fire.size() == 1)
 		if sample[0] == "chibic13":
 			assert(hero(34).event_experience == 100 and hero(7).event_experience == 0)
+			var remnant:=_soldier(2)
+			for u in battle.units:
+				if int(u.owner)==2 and (u.is_building or not u.officer.is_empty()): u.alive=false;u.die_t=0
+			battle.world.campaign._check_end()
+			assert(remnant.alive and battle.objective_done and _next()=="chibic14")
+			assert(battle.task_events.size()==1,"The scripted exit does not replay the ambush")
 	print("AMBUSH EVENTS PASS C3 / C4 / C13 officer-only triggers, one fire field, one event, correct army")
 
 func l14() -> void:

@@ -1946,20 +1946,20 @@
           "prompt": 110
         },
         {
-          "resource": "铁",
+          "resource": "粮食",
           "amount": 1000,
           "gold": 800,
           "rawRow": 13,
-          "prompt": 112,
-          "note": "raw cost row 13 = gold800/iron1000"
+          "prompt": 111,
+          "note": "0x4221A0 -> 0x4B8CFC (food)"
         },
         {
-          "resource": "粮食",
+          "resource": "铁",
           "amount": 1000,
           "gold": 1000,
           "rawRow": 14,
-          "prompt": 111,
-          "note": "raw cost row 14 = gold1000/food1000"
+          "prompt": 112,
+          "note": "0x4221A0 -> 0x4B8D04 (iron)"
         },
         {
           "resource": "木材",
@@ -1969,20 +1969,20 @@
           "prompt": 113
         },
         {
-          "resource": "铁",
+          "resource": "粮食",
           "amount": 5000,
           "gold": 4000,
           "rawRow": 16,
-          "prompt": 115,
-          "note": "raw cost row 16 = gold4000/iron5000"
+          "prompt": 114,
+          "note": "0x4221A0 -> 0x4B8CFC (food)"
         },
         {
-          "resource": "粮食",
+          "resource": "铁",
           "amount": 5000,
           "gold": 5000,
           "rawRow": 17,
-          "prompt": 114,
-          "note": "raw cost row 17 = gold5000/food5000"
+          "prompt": 115,
+          "note": "0x4221A0 -> 0x4B8D04 (iron)"
         }
       ],
       "stock": null,
@@ -3643,20 +3643,20 @@
         "prompt": 110
       },
       {
-        "resource": "铁",
+        "resource": "粮食",
         "amount": 1000,
         "gold": 800,
         "rawRow": 13,
-        "prompt": 112,
-        "note": "raw cost row 13 = gold800/iron1000"
+        "prompt": 111,
+        "note": "0x4221A0 -> 0x4B8CFC (food)"
       },
       {
-        "resource": "粮食",
+        "resource": "铁",
         "amount": 1000,
         "gold": 1000,
         "rawRow": 14,
-        "prompt": 111,
-        "note": "raw cost row 14 = gold1000/food1000"
+        "prompt": 112,
+        "note": "0x4221A0 -> 0x4B8D04 (iron)"
       },
       {
         "resource": "木材",
@@ -3666,20 +3666,20 @@
         "prompt": 113
       },
       {
-        "resource": "铁",
+        "resource": "粮食",
         "amount": 5000,
         "gold": 4000,
         "rawRow": 16,
-        "prompt": 115,
-        "note": "raw cost row 16 = gold4000/iron5000"
+        "prompt": 114,
+        "note": "0x4221A0 -> 0x4B8CFC (food)"
       },
       {
-        "resource": "粮食",
+        "resource": "铁",
         "amount": 5000,
         "gold": 5000,
         "rawRow": 17,
-        "prompt": 114,
-        "note": "raw cost row 17 = gold5000/food5000"
+        "prompt": 115,
+        "note": "0x4221A0 -> 0x4B8D04 (iron)"
       }
     ]
   },
@@ -3755,20 +3755,20 @@
         "prompt": 110
       },
       {
-        "resource": "铁",
+        "resource": "粮食",
         "amount": 1000,
         "gold": 800,
         "rawRow": 13,
-        "prompt": 112,
-        "note": "raw cost row 13 = gold800/iron1000"
+        "prompt": 111,
+        "note": "0x4221A0 -> 0x4B8CFC (food)"
       },
       {
-        "resource": "粮食",
+        "resource": "铁",
         "amount": 1000,
         "gold": 1000,
         "rawRow": 14,
-        "prompt": 111,
-        "note": "raw cost row 14 = gold1000/food1000"
+        "prompt": 112,
+        "note": "0x4221A0 -> 0x4B8D04 (iron)"
       },
       {
         "resource": "木材",
@@ -3778,20 +3778,20 @@
         "prompt": 113
       },
       {
-        "resource": "铁",
+        "resource": "粮食",
         "amount": 5000,
         "gold": 4000,
         "rawRow": 16,
-        "prompt": 115,
-        "note": "raw cost row 16 = gold4000/iron5000"
+        "prompt": 114,
+        "note": "0x4221A0 -> 0x4B8CFC (food)"
       },
       {
-        "resource": "粮食",
+        "resource": "铁",
         "amount": 5000,
         "gold": 5000,
         "rawRow": 17,
-        "prompt": 114,
-        "note": "raw cost row 17 = gold5000/food5000"
+        "prompt": 115,
+        "note": "0x4221A0 -> 0x4B8D04 (iron)"
       }
     ],
     "research": [

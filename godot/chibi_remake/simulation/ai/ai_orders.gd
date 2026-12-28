@@ -9,7 +9,6 @@ const UnitRoles = preload("res://simulation/definitions/unit_roles.gd")
 var battle: State
 var _dep_ai_economy: Object
 var _dep_combat: Object
-var _dep_harvest_orders: Object
 var _opening_field_groups := {}
 
 func _init(data: State) -> void:
@@ -18,17 +17,22 @@ func _init(data: State) -> void:
 ## 0046B83A..0046B9AA registers the first deployed land combat team in
 ## field slot zero. Derive the identity from immutable placement order. A
 ## different officer must not inherit the slot after a death or a reload.
-func opening_land_group(owner: int) -> int:
-	if _opening_field_groups.has(owner): return int(_opening_field_groups[owner])
-	var index := -1
+## Tier 1 instead overwrites field slot 3 for each land officer (46B588).
+func opening_land_group(owner: int, tier_one := false) -> int:
+	if _opening_field_groups.has(owner):
+		var groups: Array = _opening_field_groups[owner]
+		if groups.is_empty(): return -1
+		return int(groups.back() if tier_one else groups.front())
+	var formed := []
 	for item in battle.map_data.get("objects", []):
 		if int(item.owner) != owner or not UnitRoles.has_mobile_hp_technology(int(item.unit)): continue
 		var tail: Array = item.get("tail", [])
 		if tail.is_empty() or int(tail[0]) < 1 or int(tail[0]) > 117: continue
-		index = int(tail[0]) - 1
-		break
-	_opening_field_groups[owner] = index
-	return index
+		var index := int(tail[0])-1
+		if not formed.has(index): formed.append(index)
+	_opening_field_groups[owner] = formed
+	if formed.is_empty(): return -1
+	return int(formed.back() if tier_one else formed.front())
 
 ## 00465500 / 00465A1B asks for a land target for an idle field
 ## commander. This is separate from the 71-thought general assault.
@@ -42,7 +46,7 @@ func deploy_opening_team(owner: int, group: int, skip_groups: Array) -> bool:
 			commander = u
 		elif int(u.get("group_officer",-1)) == group and Targets.ordinary_attacker(u):
 			squad.append(u)
-	if commander.is_empty() or squad.is_empty() or int(commander.unit) not in [31,33,35]: return false
+	if commander.is_empty() or squad.is_empty() or not Targets.land_commander(commander): return false
 	if skip_groups.has(group) or commander.state != "idle" or commander.attached or int(commander.site_inside_uid) >= 0: return true
 	var target := Targets.field_target(battle.units, battle.player_owner)
 	if target.is_empty(): return true
@@ -64,7 +68,7 @@ func _pursuit_ready() -> bool:
 
 func _active_land_combatant(u: Dictionary, owner: int) -> bool:
 	if int(u.owner) != owner or not u.alive or u.die_t >= 0 or u.is_building or u.attached or int(u.site_inside_uid) >= 0: return false
-	return int(u.unit) in [31,33,35] or UnitRoles.has_mobile_hp_technology(int(u.unit))
+	return Targets.land_commander(u) or UnitRoles.has_mobile_hp_technology(int(u.unit))
 
 func _direct_attack(unit: Dictionary, target: Dictionary, owner: int) -> void:
 	if target.is_empty() or (unit.state == "attack" and is_same(unit.target,target)): return
@@ -111,39 +115,34 @@ func ai_order_rally(owner: int, skip_groups: Array = []) -> void:
 		if Vector2(u.ax, u.ay).distance_to(Vector2(b.ax, b.ay)) > AiConfig.RALLY_RADIUS:
 			_player_commands.apply_autonomous("move", owner, int(u.uid), -1, -1, "", Vector2(b.ax, b.ay))
 
-func _l1_target(player: int) -> Dictionary:
-	for u in battle.units:
-		if int(u.get("owner", -1)) != player or not bool(u.get("alive", false)) or float(u.get("die_t", -1)) >= 0.0:
-			continue
-		if float(u.get("hp", 0.0)) <= 0.0:
-			continue
-		if bool(u.get("decor", false)) or _dep_harvest_orders._yield_of(int(u.get("unit", -1))) != "":
-			continue
-		if int(u.get("unit", -1)) == Config.FLAG_TYPE:   # 大旗，类别 5
-			continue
-		return u
-	return {}
-
+## 47172E..4719EE visits slots in order. A busy soldier skips one slot.
+## A busy ship or the first issued naval order stops the remaining scan.
 func ai_order_assault(owner: int, skip_groups: Array = []) -> void:
-	# 先扫一遍：有任何单位正忙 → 整体放弃（原版行为）。撤退中的群不参与该判定。
-	for u in battle.units:
-		if int(u.owner) != owner or u.is_building or not u.alive or u.die_t >= 0.0:
-			continue
-		if not Targets.ordinary_attacker(u) and (u.get("officer",{}) as Dictionary).is_empty(): continue
-		if skip_groups.has(_dep_ai_economy.ai_group_of(u)): continue
-		if _dep_ai_economy._working_construction_team(u) or _dep_ai_economy._ai_forming(u) or bool(u.get("attached",false)): continue
-		if u.state == "attack" or u.state == "move":
-			return
 	var sent := 0
+	var behavior_one := int(_dep_ai_economy.ai_behavior(owner)) == 1
+	var field_group := opening_land_group(owner,true) if behavior_one else -1
+	var player_count := int(_dep_ai_economy.ai_force_units(battle.player_owner)) if behavior_one else 0
 	for u in battle.units:
-		if int(u.owner) != owner or u.is_building or not u.alive or u.die_t >= 0.0 or not preload("res://simulation/definitions/combat_rules.gd").can_attack(u):
+		if int(u.owner) != owner or u.is_building or not u.alive or u.die_t >= 0.0: continue
+		if bool(u.get("attached",false)) or int(u.get("site_inside_uid",-1))>=0: continue
+		var naval := UnitRoles.is_naval_technology(int(u.unit))
+		if not naval and not UnitRoles.has_mobile_hp_technology(int(u.unit)) and not Targets.land_commander(u): continue
+		var group := int(_dep_ai_economy.ai_group_of(u))
+		if skip_groups.has(group) or _dep_ai_economy._working_construction_team(u) or _dep_ai_economy._ai_forming(u): continue
+		if u.state != "idle" or u.get("hold",false):
+			if naval: break
 			continue
-		if not Targets.ordinary_attacker(u) and (u.get("officer",{}) as Dictionary).is_empty(): continue
-		if skip_groups.has(_dep_ai_economy.ai_group_of(u)): continue   # R10：撤退中的群不进攻
-		if _dep_ai_economy._working_construction_team(u) or _dep_ai_economy._ai_forming(u) or bool(u.get("attached",false)): continue
-		var e := Targets.select(battle.units,u,battle.player_owner,battle.scenario_mission,int(battle.map_data.rows))
-		if not e.is_empty() and _player_commands.apply_autonomous("attack", owner, int(u.uid), int(e.uid)):
+		if behavior_one and not naval:
+			# 471896..471957 filters friendly field slots, not enemy targets.
+			if field_group >= 0 and group == field_group:
+				if player_count > AiConfig.HUMAN_WEAK_UNITS: break
+				if u.get("officer",{}).is_empty(): continue
+			if _dep_ai_economy.in_training_slot(u): continue
+		var target := Targets.select(battle.units,u,battle.player_owner,battle.scenario_mission,int(battle.map_data.rows))
+		if target.is_empty(): continue
+		if _player_commands.apply_autonomous("attack",owner,int(u.uid),int(target.uid)):
 			sent += 1
+			if naval: break
 	if sent > 0:
 		print("AI 进攻：owner %d 投入 %d 个单位" % [owner, sent])
 
@@ -200,5 +199,4 @@ func _nearest_enemy_threat(u: Dictionary) -> Dictionary:
 func bind_dependencies(world: Object) -> void:
 	_dep_ai_economy = world.ai_economy
 	_dep_combat = world.combat
-	_dep_harvest_orders = world.harvest_orders
 	_player_commands = world.player_commands

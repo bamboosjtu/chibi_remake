@@ -1,6 +1,8 @@
 extends RefCounted
 ## Per-army research results. Scheduling and paid orders remain separate from effects.
 const Technology = preload("res://simulation/definitions/technology_rules.gd")
+const OfficerRules = preload("res://simulation/definitions/officer_grades.gd")
+const Roles = preload("res://simulation/definitions/unit_roles.gd")
 ## 现有建筑多次升级时当前生命可超过修理上限。旧档也可能保留部队的额外生命。
 ## 存档与船内乘员按实际记录的奖励检验，重算科技不再追加这笔生命。
 ## 返回 -1 表示字段本身非法。
@@ -11,10 +13,14 @@ static func hp_ceiling(maximum: Variant, base: Variant, bonus: Variant, hq_compl
 	if float(bonus) > Technology.hp_per_level() * maxi(hq_completions,int(Technology.limits().level)): return -1.0
 	return maxf(float(maximum), float(base) + float(bonus))
 
-static func valid_hp(life: Variant, maximum: Variant, base: Variant, bonus: Variant, hq_completions := 0) -> bool:
+static func valid_hp(life: Variant, maximum: Variant, base: Variant, bonus: Variant, hq_completions := 0, record := {}) -> bool:
 	if not (life is int or life is float) or not is_finite(float(life)) or float(life) < 0: return false
 	var ceiling := hp_ceiling(maximum, base, bonus, hq_completions)
-	return ceiling >= 0.0 and float(life) <= ceiling
+	if float(life) <= ceiling: return true
+	# A reserve's last recovery pulse can exceed the officer's maximum by <10.
+	return ceiling == OfficerRules.BODY_HP and base == maximum and bonus == 0 \
+		and int(record.get("officerIndex", -1)) >= 0 and Roles.is_hero(int(record.get("unit", -1))) \
+		and OfficerRules.valid_reserve_hp(float(life))
 
 static func initial() -> Dictionary:
 	# ship_war 在首次完成战船研究时写入，旧档未单列这项研究。

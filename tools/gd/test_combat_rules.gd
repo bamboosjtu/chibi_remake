@@ -44,6 +44,19 @@ func run() -> void:
 				assert(u.defence_bonus==(2+category)*level and u.defence_b_bonus==u.defence_bonus)
 				assert(Rules.attack(u)==12+(3+category)*level)
 				assert(Rules.attack(u,true)==15+(2+category)*level)
+	# Unmapped types use slot -1 in the original combat calculators. Different
+	# research levels distinguish preceding bytes from the normal rank columns.
+	b.player_tech={"weapon":2,"bow":3,"armor":1}
+	for id in [0,2,18,19,20,21,26,27,28,30,47]:
+		var unit := {"unit":id, "owner":b.player_owner, "officer":{}, "is_building":id<27,
+			"maxhp":500.0,"hp":500.0,"attack":0,"attack_b":40 if id in [18,19] else 0,
+			"defence":3,"defence_b":4,"atk_range":6}
+		b.world.technology._apply_tech_bonuses(unit)
+		assert(unit.attack_bonus==0 and unit.attack_b_bonus==12)
+		assert(Rules.defence(unit)==18 and Rules.defence(unit,true)==9)
+		assert(Rules.can_attack(unit)==(id in [18,19]),"Research cannot arm a non-combat unit")
+		if id in [18,19]:assert(Rules.damage(unit,{"defence_b":7},true)==45)
+	print("COMBAT ADJACENT PASS buildings / towers / workers / transport / armed eligibility")
 	var hero:Dictionary=b.units.filter(func(unit):return not unit.officer.is_empty())[0]
 	assert(b.world.abilities._stamina_of(hero)==float(hero.officer.might)+Rules.grade(hero.officer))
 	# 快船/战船分别占独立研究位；连船使用用户确认的相邻字段规则。
@@ -52,7 +65,7 @@ func run() -> void:
 			for catapult in range(3):
 				b.player_tech={"weapon":3,"bow":3,"armor":3,"ship_atk":ship_level,"ship_def":armored,"catapult":catapult}
 				for id in [46,48,49,47,52]:
-					# 运输船普通研究档位尚待确认，此处只验证专用船舶研究不外溢。
+					# 单独隔离运输船，验证水军专用研究不外溢。
 					for key in ["weapon","bow","armor"]:b.player_tech[key]=0 if id==47 else 3
 					var ship:Dictionary=hero.duplicate(true)
 					ship.unit=id;ship.officer={};ship.attack=10;ship.attack_b=30;ship.defence=4;ship.defence_b=7

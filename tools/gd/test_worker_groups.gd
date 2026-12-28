@@ -23,7 +23,7 @@ func _run() -> void:
 		for u in battle.units:
 			if int(u.unit) == 30 and int(u.owner)==battle.player_owner: workers.append(u)
 		assert(workers.size() == 4)
-		# 新研究：单选将本体，才能发整队采集指令。
+		# 直接提交仅含主将的选择，也应让工人接到采集指令。
 		battle.selected = [battle.units.filter(func(u):return int(u.owner)==battle.player_owner and not u.officer.is_empty())[0]]
 		var origin := Vector2(workers[0].ax, workers[0].ay)
 		var objects: Array = battle.decor_targets.duplicate()
@@ -104,7 +104,9 @@ func _run() -> void:
 		if unit.owner == battle.player_owner and int(unit.unit) == 30: original.append(unit)
 	assert(not restored.is_empty())
 	battle.world.selection._select_click(Vector2(restored.ax, restored.ay - restored.h * 0.5), false)
-	assert(battle.selected.size() == 1 and battle.selected[0].officer.index == 42)
+	assert(battle.selected.size() == 5 and is_same(battle.selected[0],restored))
+	for worker in original:
+		assert(battle.selected.has(worker) and worker.group_officer == 42)
 	assert(battle.world.officer_teams._order_disband() == 1)
 	battle.selected = battle.units.filter(func(w): return w.owner == battle.player_owner and not w.is_building and int(w.unit) == 30)
 	assert(battle.selected.size() == 4)

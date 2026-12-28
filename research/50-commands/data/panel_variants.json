@@ -15,7 +15,7 @@
     "member": {
       "description": "成员/个体级：只保留移动、队伍管理、上船；不能单独发队伍级命令",
       "worker": [16130, 16136, 16142],
-      "combat": [16130, 16144, 16145, 16142]
+      "combat": [16130, 16136, 16142]
     },
     "ungrouped": {
       "description": "未编组/预备级：把散兵/散工并成队伍",
@@ -66,7 +66,7 @@
       "mask": "0xFFFF",
       "commands": [16130, 16131, 16138, 16140, 16141, 16134, 16136, 16142],
       "icons": [154, 155, 162, 163, 164, 158, 160, 165],
-      "confidence": "observed-panel / 0x49B1B0 按全局按钮表顺序推断为 16140 建造"
+      "confidence": "observed-panel / 0x49B1B0 对应 16140 建造（变体 B）"
     },
     {
       "id": "0x11238",
@@ -79,23 +79,23 @@
     },
     {
       "id": "0x1129C",
-      "role": "成员/未编组/多选 · 战斗成员或预备单位（4 项）",
+      "role": "未编组单位（4 项）",
       "slots": 4,
-      "mask": "0x0F（有载货时 |0x10，第 5 槽）",
+      "mask": "0x0F（单选载货工人时 |0x10，第 5 槽）",
       "commands": [16130, 16144, 16145, 16142],
       "icons": [154, 167, 168, 165],
       "extra": [16146],
-      "confidence": "observed-panel / button-table-confirmed / extra slot 0x4A1D90 inferred 16146 返回"
+      "confidence": "observed-panel / button-table-confirmed / 0x4132C8 registers 16146 / one loaded worker only"
     },
     {
       "id": "0x11300",
-      "role": "成员/多选 · 工人成员（有将）或工人队（3 项）",
+      "role": "已有归属的工人或战斗成员（3 项）",
       "slots": 3,
-      "mask": "0x07（有载货时 |0x0F，第 4 槽）",
+      "mask": "0x07（单选载货工人时 |0x0F，第 4 槽）",
       "commands": [16130, 16136, 16142],
       "icons": [154, 160, 165],
       "extra": [16146],
-      "confidence": "observed-panel / button-table-confirmed / extra slot 0x4A1D90 inferred 16146 返回"
+      "confidence": "observed-panel / button-table-confirmed / 0x4132C8 registers 16146 / one loaded worker only"
     },
     {
       "id": "0x11364",
@@ -141,13 +141,13 @@
       "0x4981D8": "16137 单挑",
       "0x496B78": "16138 运输",
       "0x49F450": "16139 建造",
-      "0x49B1B0": "16140 建造（建筑/生产菜单）",
+      "0x49B1B0": "16140 建造（变体 B）",
       "0x49ABF0": "16141 修理",
       "0x4953B0": "16143 下船",
       "0x4A03D8": "16144 组建",
       "0x49C9A8": "16145 加入",
       "0x4A3398": "16146 返回",
-      "0x4A1D90": "推断 16146 返回（限制面板的载货/返回槽，与 0x4A3398 同指令不同图标）"
+      "0x4A1D90": "16146 返回（单选载货工人）"
     },
     "panel_arrays": {
       "0x4994A8 (0x111D4)": "[EDX, ESI, 0x496B78, 0x49F450, 0x49ABF0, EDI, EBX, EAX]",
@@ -175,7 +175,7 @@
     { "command": 16143, "name": "下船", "ungrouped": false, "workerTeam": false, "combatTeam": false, "transport": true, "note": "运输船载员时" },
     { "command": 16144, "name": "组建", "ungrouped": true, "workerTeam": false, "combatTeam": false, "transport": false, "note": "未编组单位" },
     { "command": 16145, "name": "加入", "ungrouped": true, "workerTeam": false, "combatTeam": false, "transport": false, "note": "未编组单位" },
-    { "command": 16146, "name": "返回/采集", "ungrouped": false, "workerTeam": true, "combatTeam": false, "transport": false, "note": "工人队运输链；限制面板载货槽（0x1129C/0x11300，推断）" },
+    { "command": 16146, "name": "返回/采集", "ungrouped": false, "workerTeam": true, "combatTeam": false, "transport": false, "note": "0x1129C/0x11300 单选且工人携货，第 5/4 槽" },
     { "command": 16025, "name": "取消", "ungrouped": false, "workerTeam": false, "combatTeam": false, "transport": false, "note": "建造/生产/研究菜单" }
   ],
   "icon_map": {
@@ -197,9 +197,9 @@
     "post_command": "ev_5a957f1e87e0b0ace493a74a1f6afb26904a4fab5333713e6b8bffb22c630528"
   },
   "unknowns": [
-    "0x1129C / 0x11300 的 4/3 个基础槽位已由按钮表确认；第 5/4 个载货槽（0x4A1D90）推断为 16146 返回，仍需截图核对图标/文本。",
-    "0x1129C 对战斗成员显示“组建/加入”时，这两项是否被二级可用性检查禁用（而不是从面板移除）未确认。",
-    "DAT_004b8cb8 的含义（决定 0x111D4 用 16139 建造 还是 0x11206 用 16140 建筑）未确认。",
+    "0x1129C / 0x11300 的 4/3 个基础槽位已由按钮表确认；第 5/4 个载货槽（0x4A1D90）已按注册次序核对为 16146 返回，载货时的实际提示仍需比对。",
+    "跨队混选与 Shift 加选的完整优先级尚未穷举。",
+    "DAT_004b8cb8 决定玩家工人面板及建筑变体，其他消费者尚未穷举。",
     "运输船 0x11364 的 mask 0x3/0x1 与 +0x164 字段的精确含义未确认（按载员/空船解释）。",
     "组建后 category 9 与 13 的区别（FUN_00425020 的 7/13 分支）未完全追踪。"
   ]

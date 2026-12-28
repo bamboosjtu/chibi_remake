@@ -216,6 +216,8 @@ func teams_and_formations() -> void:
 	assert([leader.hp,leader.attack,leader.defence,leader.status_173]==before)
 	assert(b.world.abilities._formation_target_cell(leader,Vector2i(-100,-100))==Vector2i(3,3))
 	assert(b.world.abilities._formation_target_cell(leader,Vector2i(1000,1000))==Vector2i(56,117))
+	assert(b.world.abilities._formation_target_cell(leader,Vector2i(57,121))==Vector2i(57,117))
+	assert(b.world.abilities._formation_target_cell(leader,Vector2i(58,122))==Vector2i(56,117))
 	b.selected=[unrelated]; b.world.abilities._set_formation(2); assert(unrelated.formation==-1)
 	b.selected=[leader]; b.game_end=1; b.world.abilities._set_formation(1); assert(leader.formation==0)
 	print("FORMATION TEAM PASS canonical commander-first15 / stable clicked-member order / foreign-stale-dead-aboard-interior rejected / immediate leader offset / bounds / no stats / no arbitrary selection")

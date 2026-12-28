@@ -103,6 +103,7 @@ func _restore_scalars(unit: Dictionary, record: Dictionary, state: Dictionary) -
 
 func _restore_clock(simulation: Dictionary, speed: int) -> void:
 	host.world.clock.set_speed(speed)
+	host.world.unit_actions.engagement.counter = int(simulation.encounterClock)
 	battle.sim_tick = int(simulation.tick)
 	battle.simulation_rng.state = int(simulation.rngState)
 	battle.sim_acc = float(simulation.accumulator)

@@ -28,6 +28,11 @@ func run() -> void:
 	var invalid: Dictionary=base.duplicate(true);invalid.units[0].simulation.path=[[1000000,0]];invalids.append(invalid)
 	invalid=base.duplicate(true);invalid.units[0].simulation.repathTo=[0,-10000];invalids.append(invalid)
 	invalid=base.duplicate(true);invalid.units[0].simulation.path.resize(int(battle.map_data.rows)*int(battle.map_data.cols)+3);invalid.units[0].simulation.path.fill([1,1]);invalids.append(invalid)
+	for value in [-1,16,1.5,"5",null]:
+		invalid=base.duplicate(true);invalid.simulation.encounterClock=value
+		_signed(invalid);assert(not game.is_valid_save(invalid) and not game.can_rotate_save(invalid))
+		invalids.append(invalid)
+	invalid=base.duplicate(true);invalid.simulation.erase("encounterClock");invalids.append(invalid)
 	for field in ["tick","rngState"]:
 		invalid=base.duplicate(true);invalid.simulation[field]="9223372036854775808" if field=="rngState" else -1;invalids.append(invalid)
 	for field in ["targetUid","join_target_uid"]:

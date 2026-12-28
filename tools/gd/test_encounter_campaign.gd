@@ -1,5 +1,4 @@
 extends SceneTree
-const Engagement = preload("res://simulation/combat/engagement.gd")
 var b: Node2D
 var done := false
 
@@ -7,6 +6,46 @@ func _initialize() -> void:
 	create_timer(120).timeout.connect(func():
 		if not done: quit(1))
 	run.call_deferred()
+
+func _encounters(hero: Dictionary, workers: Array, enemy: Dictionary) -> void:
+	var scan=b.world.unit_actions.engagement
+	var nearest: Callable=b.world.combat._nearest_enemy
+	for i in 16:
+		for u in workers+[hero]: scan.step(b.state,u,nearest)
+	assert(hero.state=="idle" and workers.all(func(u):return u.state=="idle"),"Engineering teams never auto-attack")
+	var fighter: Dictionary=workers[0].duplicate(true)
+	fighter.unit=32; fighter.group_officer=-1; fighter.vision=8; fighter.attack=20; fighter.atk_range=1
+	fighter.ax=hero.ax; fighter.ay=hero.ay
+	scan.counter=0
+	for i in 10: scan.step(b.state,fighter if i%2 else enemy,nearest)
+	assert(scan.counter==10 and fighter.state=="idle" and enemy.state=="idle","Shared counter cannot fire before ten calls")
+	for i in 6:
+		scan.step(b.state,fighter,nearest)
+		if fighter.state=="attack": break
+	assert(scan.counter==0 and is_same(fighter.target,enemy),"A scan must run by the sixteenth eligible call")
+	assert(enemy.state=="idle","Contact is not instant retaliation")
+	scan.counter=15
+	b.world.unit_actions._step_unit(enemy,b.SIM_DT)
+	assert(enemy.state=="attack" and int(enemy.target.owner)==b.player_owner)
+	for state in ["move","gather","deliver","build","repair","rest","board"]:
+		b.world.command_groups._cancel_unit_command(fighter); fighter.state=state
+		scan.counter=15; scan.step(b.state,fighter,nearest)
+		assert(fighter.state==state and fighter.target==null and scan.counter==15)
+	b.world.command_groups._cancel_unit_command(fighter)
+	fighter.hold=true; scan.step(b.state,fighter,nearest); assert(fighter.state=="idle")
+	fighter.hold=false; fighter.carry=200; scan.step(b.state,fighter,nearest); assert(fighter.state=="idle")
+	fighter.carry=0
+	for u in b.units:
+		if int(u.owner)!=b.player_owner and int(u.owner)!=0:u.ambush_t=10
+	scan.counter=15; scan.step(b.state,fighter,nearest)
+	assert(fighter.state=="attack" and int(fighter.target.owner)!=0)
+	var before: float=enemy.target.hp
+	var target: Dictionary=enemy.target
+	for tick in range(200):
+		b.world.battle_simulation._sim_step(b.SIM_DT)
+		if target.hp<before: break
+	assert(target.hp<before,"Encounters must produce actual damage")
+	print("ENCOUNTER PASS both armies / shared scan / preserve worker team and explicit commands / no neutral target")
 
 func run() -> void:
 	var game := root.get_node("Game"); game.current_map = "chibil1"
@@ -22,28 +61,7 @@ func run() -> void:
 	enemy.ax=origin.x+100; enemy.ay=origin.y; enemy.vision=8
 	for u in [hero, enemy]+workers: b.world.command_groups._cancel_unit_command(u)
 	b.visibility.update(b.units,b.player_owner)
-	b.sim_tick = (6-int(hero.uid)%6)%6
-	b.world.unit_actions._step_unit(hero,b.SIM_DT)
-	assert(hero.state=="attack" and is_same(hero.target,enemy))
-	assert(workers.all(func(u):return u.state=="attack" and is_same(u.target,enemy)))
-	# The first chapter has no enemy production building; local combat still starts.
-	b.sim_tick = (6-int(enemy.uid)%6)%6
-	b.world.unit_actions._step_unit(enemy,b.SIM_DT)
-	assert(enemy.state=="attack" and int(enemy.target.owner)==b.player_owner)
-	hero.hp=100000;hero.maxhp=100000;enemy.hp=100000;enemy.maxhp=100000
-	for tick in range(200):b.world.battle_simulation._sim_step(b.SIM_DT)
-	assert(enemy.hp<100000 or hero.hp<100000,"encounters must produce real battle damage")
-	for state in ["move","gather","deliver","build","repair","rest","board"]:
-		b.world.command_groups._cancel_unit_command(hero); hero.state=state
-		Engagement.step(b.state,hero,b.world.combat._nearest_enemy); assert(hero.state==state and hero.target==null)
-	b.world.command_groups._cancel_unit_command(hero); hero.hold=true; Engagement.step(b.state,hero,b.world.combat._nearest_enemy); assert(hero.state=="idle")
-	hero.hold=false;hero.carry=200;Engagement.step(b.state,hero,b.world.combat._nearest_enemy);assert(hero.state=="idle");hero.carry=0
-	# Ambush is not stealth: idle encounters still acquire these visible enemies.
-	for u in b.units:
-		if int(u.owner)!=b.player_owner and int(u.owner)!=0:u.ambush_t=10
-	b.sim_tick = (6-int(hero.uid)%6)%6
-	Engagement.step(b.state,hero,b.world.combat._nearest_enemy);assert(hero.state=="attack" and int(hero.target.owner)!=0)
-	print("ENCOUNTER PASS both armies / chapter-one camp / idle worker cohort / preserve explicit work-march-hold / ambush remains targetable / no neutral target")
+	_encounters(hero,workers,enemy)
 	assert(game.next_level("chibil1").map=="chibil2")
 	assert(game.next_level("chibil6", true).map=="chibil7a")
 	assert(game.next_level("chibil6").map=="chibil7b")

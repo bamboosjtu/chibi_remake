@@ -25,16 +25,17 @@ func run() -> void:
 	var worker: Dictionary=workers[0]
 	panel([leader],"worker",[16130,16131,16138,16139,16141,16134,16136,16142])
 	assert(b.world.command_groups._command_units().size()==5 and b.world.harvest_orders._selected_workers().size()==4)
-	panel([worker],"worker_member",[16130,16136,16142,16146])
+	panel([worker],"worker_member",[16130,16136,16142])
 	assert(b.world.command_groups._command_units()==[worker] and b.world.harvest_orders._selected_workers()==[worker])
 	b.view.art_sub="hot";b.view.update_panel();assert(b.view.art_sub=="")
 	var resource: Dictionary=b.decor_targets.filter(func(o):return int(o.phase)==0)[0]
 	assert(b.world.world_orders._context_mode(Vector2(resource.ax,resource.ay-30))==2,"member context cannot issue team gathering")
 	panel([leader,worker],"worker",[16130,16131,16138,16139,16141,16134,16136,16142])
 	assert(b.command_rules.allows_context(16138),"selected commander accepts context gathering for the whole group")
-	panel([worker],"worker_member",[16130,16136,16142,16146])
+	panel([worker],"worker_member",[16130,16136,16142])
 	assert(not b.command_rules.allows_context(16138),"members alone retain their panel limits")
 	worker.carry=20;worker.carry_kind="wood"
+	panel([worker,workers[1]],"worker_member",[16130,16136,16142])
 	panel([worker],"worker_member",[16130,16136,16142,16146])
 	var old_wood: float=b.wood
 	b.world.command_groups._return_selected_cargo()
@@ -49,9 +50,11 @@ func run() -> void:
 	var soldier: Dictionary=b.units.back()
 	panel([soldier],"ungrouped",[16130,16144,16145,16142])
 	soldier.group_officer=leader.officer.index
-	panel([soldier],"combat_member",[16130,16144,16145,16142])
-	assert(b.command_rules.describe().disabled==[16144,16145])
-	soldier.group_officer=-1
+	panel([soldier],"combat_member",[16130,16136,16142])
+	assert(b.command_rules.describe().disabled.is_empty())
+	assert(b.world.officer_teams._order_disband() == 1 and soldier.group_officer == -1)
+	assert(b.units.has(leader) and worker.group_officer == leader.officer.index)
+	panel([soldier],"ungrouped",[16130,16144,16145,16142])
 	var available: Array=b.world.officer_pool.available_officers(b.player_owner)
 	assert(not available.is_empty())
 	b.world.officer_teams._order_form_up(int(available[0].index))

@@ -62,7 +62,7 @@ func _finish_death(u: Dictionary) -> void:
 	# 主将阵亡：部队自动解散，并把已失效的编队槽一起清掉，避免呼出只剩工人。
 	if not (u.get("officer", {}) as Dictionary).is_empty():
 		_clear_control_group_for(int(u.uid))
-		_dep_officer_teams._unassign_officer(u)
+		_dep_officer_teams._unassign_officer(u, true)
 	if _effects != null:
 		_effects.visual("hide_unit", [u])
 	CommandState.forget_selection(battle, u)

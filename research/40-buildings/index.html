@@ -107,52 +107,26 @@
   <tr><td>钱庄</td><td>23</td><td>16173 / 62</td><td>16173 / 78</td><td><span class="ok">✓</span></td><td>第一页</td></tr>
   <tr><td>步兵所</td><td>12/13</td><td>16162 / 63</td><td>16163 / 79</td><td><span class="ok">✓</span></td><td>第一页</td></tr>
   <tr><td>弓兵所</td><td>14/15</td><td>16164 / 65</td><td>16165 / 81</td><td><span class="ok">✓</span></td><td>第一页</td></tr>
-  <tr><td>骑兵所</td><td>6/7</td><td>16156 / 64</td><td>16157 / 80</td><td><span class="ok">✓</span></td><td>第一页</td></tr>
-  <tr><td>车兵所</td><td>8/9</td><td>16158 / 66</td><td>16159 / 82</td><td><span class="no">✗</span></td><td>第一页</td></tr>
-  <tr><td>船坞</td><td>20</td><td>16170 / 67</td><td>16170 / 83</td><td><span class="no">✗</span></td><td>第二页</td></tr>
-  <tr><td>箭楼</td><td>18/19</td><td>16168 / 68</td><td>16169 / 84</td><td><span class="ok">✓</span></td><td>第二页</td></tr>
+  <tr><td>骑兵所</td><td>6/7</td><td>16156 / 64</td><td>16157 / 80</td><td><span class="ok">✓</span></td><td>第二页</td></tr>
+  <tr><td>车兵所</td><td>8/9</td><td>16158 / 66</td><td>16159 / 82</td><td><span class="ok">✓</span></td><td>第二页</td></tr>
+  <tr><td>船坞</td><td>20</td><td>16170 / 67</td><td>16170 / 83</td><td><span class="ok">✓</span></td><td>第二页</td></tr>
+  <tr><td>箭楼</td><td>18/19</td><td>16168 / 68</td><td>16169 / 84</td><td><span class="ok">✓</span></td><td>第一页</td></tr>
   <tr><td>大旗</td><td>26</td><td>16176 / 69</td><td>16176 / 85</td><td><span class="ok">✓</span></td><td>第二页</td></tr>
   <tr><td>城门</td><td>16/17</td><td>16166 / 70</td><td>16167 / 86</td><td><span class="no">✗</span></td><td>第二页</td></tr>
   <tr><td>民居（信息）</td><td>24/25</td><td>16186 / 73</td><td>16187 / 89</td><td><span class="no">✗</span></td><td>信息图标</td></tr>
 </table>
 </div>
-<p class="meta">0x111DE 第一页 9 项：帅帐、粮仓、木材场、武器库、钱庄、步兵所、弓兵所、骑兵所、车兵所。车兵所/船坞/城门在原版命令表存在，重制设计不放行。民居只有信息图标 16186/16187，不可建造。</p>
-
-<div class="grid2" style="margin-top:14px">
-  <div class="panel"><h3>建造菜单第一页（示意）</h3><img src="assets/build_menu_mock.png" alt="建造菜单第一页">
-    <div class="cap">3×3 排布仅用于展示 9 个条目；实际面板为 0x111DE，图标来自 BMP 帧 58–66。</div></div>
-  <div class="panel"><h3>A 套建造图标</h3><img src="assets/build_icons_A.png" alt="A 套建造图标">
-    <div class="cap">帧 58–73：13 类 + 翻页 + 民居信息。民居 73 是 40×40 单态。</div></div>
-</div>
-
-<h2>建造前置：原版代码 vs 重制设计</h2>
-<div class="grid2">
-  <div class="panel">
-    <h3>原版：FUN_00428810 菜单掩码</h3>
-    <table>
-      <tr><th>目标</th><th>原版代码前置</th></tr>
-      <tr><td>钱庄 23</td><td>帅帐 0/1</td></tr>
-      <tr><td>步兵所 12/13</td><td>粮仓 10/11</td></tr>
-      <tr><td>弓兵所 14/15</td><td>木材场 4/5</td></tr>
-      <tr><td>骑兵所 6/7</td><td>粮仓 10/11 + 木材场 4/5</td></tr>
-      <tr><td>帅帐、粮仓、木材场、武器库、车兵所</td><td>无</td></tr>
-    </table>
-    <div class="cap">由 0x4A1818 指针顺序（bit4 钱庄、bit5 步兵、bit6 弓兵、bit7 骑兵）和掩码清位反推；武器库标志用于第二菜单，尚未逐位截图核对。</div>
-  </div>
-  <div class="panel">
-    <h3>重制/docs 设计</h3>
-    <table>
-      <tr><th>目标</th><th>设计前置</th></tr>
-      <tr><td>步兵所 12/13</td><td>粮仓 10/11</td></tr>
-      <tr><td>弓兵所 14/15</td><td>木材场 4/5</td></tr>
-      <tr><td>箭楼 18/19</td><td>木材场 4/5</td></tr>
-      <tr><td>骑兵所 6/7</td><td>武器库 2/3</td></tr>
-    </table>
-    <div class="cap">重制版写进 <code>main.gd::prerequisites</code>；与原版第一页掩码的骑兵前置不同，保留差异。</div>
-  </div>
-</div>
-<div class="note warn">关键差异：原版第一页掩码不读取武器库标志；骑兵所由粮仓+木材场控制。武器库标志用于 <code>uVar2</code> 第二建造菜单（船坞/箭楼/大旗/城门/建筑侧），逐位映射待实机核对。</div>
-
+<p class="meta">第一页的末三格是箭楼、弓兵所、翻页。第二页的前五格对应车兵所、船坞、骑兵所、大旗和城门，城门在普通模式不可选。</p>
+<h2>建造前置</h2>
+<table>
+<tr><th>项目</th><th>必要条件</th></tr>
+<tr><td>钱庄、步兵所、箭楼</td><td>分别要求帅帐、粮仓、木材场</td></tr>
+<tr><td>弓兵所</td><td>粮仓和木材场</td></tr>
+<tr><td>骑兵所</td><td>粮仓和武器库</td></tr>
+<tr><td>船坞</td><td>粮仓、木材场、原始大本营等级至少 1</td></tr>
+<tr><td>车兵所</td><td>粮仓、木材场、武器库、原始大本营等级至少 1</td></tr>
+</table>
+<p>两套面板的指针表、命令号和条件见 <a href="README.md">建造研究第 4 节</a>。图集本身的排列不能直接当作九格顺序。</p>
 <h2>建造流程与工地</h2>
 <div class="flow">
   <div>选带工武将队伍</div><i>→</i>
@@ -214,13 +188,13 @@
     <table>
       <tr><th>项</th><th>支出</th><th>获得金</th></tr>
       <tr><td>卖木一千</td><td>木 1000</td><td>500</td></tr>
-      <tr><td>卖铁一千</td><td>铁 1000</td><td>800</td></tr>
-      <tr><td>卖粮一千</td><td>粮 1000</td><td>1000</td></tr>
+      <tr><td>卖粮一千</td><td>粮 1000</td><td>800</td></tr>
+      <tr><td>卖铁一千</td><td>铁 1000</td><td>1000</td></tr>
       <tr><td>卖木五千</td><td>木 5000</td><td>2500</td></tr>
-      <tr><td>卖铁五千</td><td>铁 5000</td><td>4000</td></tr>
-      <tr><td>卖粮五千</td><td>粮 5000</td><td>5000</td></tr>
+      <tr><td>卖粮五千</td><td>粮 5000</td><td>4000</td></tr>
+      <tr><td>卖铁五千</td><td>铁 5000</td><td>5000</td></tr>
     </table>
-    <div class="cap">按 DATA.EXP 费用行 12–17 与 M_ESTABL 6 行列表；docs 的粮/铁 1000 档价格写反，本文按原始行订正。</div>
+    <div class="cap"><a href="../40-tech/disc-verification.md">光盘程序扣款试验</a>确认第 13、16 行扣粮，第 14、17 行扣铁。</div>
   </div>
 </div>
 <div class="note"><b>粮容</b>：每座已建成帅帐 0/1 或粮仓 10/11 提供 +10000。代码：FUN_00442970/42B90 增删计数，FUN_004262F0 用 count×10000 判断。敌方粮仓也可作为粮食资源点被采集，粮池耗尽后销毁。</div>

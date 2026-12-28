@@ -2,6 +2,7 @@ extends RefCounted
 const UnitLifecycle = preload("res://simulation/units/unit_lifecycle.gd")
 const OfficerState = preload("res://simulation/officers/officer_state.gd")
 const CombatState = preload("res://simulation/combat/combat_state.gd")
+const Config = preload("res://simulation/definitions/battle_config.gd")
 const Balance = preload("res://simulation/definitions/balance_rules.gd")
 const NavRuntime = preload("res://simulation/navigation/nav.gd")
 var _nav: NavRuntime
@@ -73,14 +74,13 @@ func side_owner(index: int) -> int:
 	if index < 0 or index >= _state.scenario_sides.size(): return -1
 	return int((_state.scenario_sides[index] as Dictionary).get("owner", -1))
 
-## 该参战方是否已无任何存活实体（含建筑；淡出中的尸体不算存活）。
-func side_cleared(index: int) -> bool:
-	var owner := side_owner(index)
-	if owner < 0: return false
+## 45B1BE compares the live non-gate building count and officer roster of owner 2.
+## A surviving soldier or gate cannot keep the C13 objective open.
+func officers_and_buildings_gone(owner: int) -> bool:
 	for u in _state.units:
-		if int(u.get("owner", -1)) != owner: continue
-		if bool(u.get("alive", false)) and float(u.get("die_t", -1)) < 0.0:
-			return false
+		if int(u.owner)!=owner or not u.alive or u.die_t>=0: continue
+		if not u.get("officer",{}).is_empty(): return false
+		if u.is_building and int(u.unit) not in Config.GATE_TYPES: return false
 	return true
 
 func side_matches(u: Dictionary, side: String) -> bool:
@@ -99,10 +99,8 @@ func condition(c: Dictionary) -> bool:
 			if not condition(child):
 				return false
 		return true
-	# R12 任务 29：参战方列表按序号取第 3 方；“单位清空”按该方**全部存活实体**
-	# （机动单位 + 建筑）计数，与默认歼灭规则的实体范围一致。
-	if str(c.kind) == "side_cleared":
-		return side_cleared(int(c.get("sideIndex", -1)))
+	if str(c.kind) == "officers_and_buildings_gone":
+		return officers_and_buildings_gone(int(c.owner))
 	if str(c.kind) == "enemy_officer_present":
 		return not _ambush_officers().is_empty()
 	for u in candidates(str(c.get("side", "player"))):

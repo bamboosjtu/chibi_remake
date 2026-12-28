@@ -392,9 +392,9 @@ func _apply_tech_bonuses(u: Dictionary) -> void:
 		CombatState.set_attack_b_bonus(u, _combat_tech_value("bow", 3, category, owner))
 		CombatState.set_defence_bonus(u, _combat_tech_value("armor", 9, category, owner))
 		CombatState.set_defence_b_bonus(u, u.defence_bonus)
-	if int(u.unit) == 34 or Roles.is_transport(int(u.unit)):
-		# 两类均没有普通家族档位，按用户补充与现有规格的槽−1规则读取各研究列。
-		CombatState.set_attack_bonus(u, 0.0)
+	elif not _is_water_unit(u):
+		# 425946 / 425C63 / 425F53 use column -1 for unranked types,
+		# including buildings and workers. Eligibility still uses base stats.
 		CombatState.set_attack_b_bonus(u, _catapult_tech_value(owner) if int(u.unit) == 34 else _combat_tech_value("weapon", 6, 3, owner))
 		CombatState.set_defence_bonus(u, _combat_tech_value("bow", 3, 3, owner))
 		CombatState.set_defence_b_bonus(u, _combat_tech_value("armor", 9, 3, owner))
@@ -411,7 +411,7 @@ func _apply_tech_bonuses(u: Dictionary) -> void:
 				CombatState.set_attack_b_bonus(u, float(Technology.table()[21].v[4]) if warship else 0.0)
 				CombatState.set_defence_bonus(u, float(Technology.table()[22].v[5]) if armored else 0.0)
 			49:
-				# 用户确认的相邻字段规则：连船B攻取投石车研究，防取战船研究。
+				# 4258CB / 425BD9 / 425EC9：连船B攻取投石车研究，防取战船研究。
 				CombatState.set_attack_b_bonus(u, _catapult_tech_value(owner))
 				CombatState.set_defence_bonus(u, float(Technology.table()[21].v[4]) if warship else 0.0)
 		CombatState.set_defence_b_bonus(u, u.defence_bonus)

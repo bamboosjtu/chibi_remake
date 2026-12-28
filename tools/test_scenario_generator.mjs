@@ -1,7 +1,7 @@
 import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';
 import {definitions,generate,commitOutputs} from './lib/scenario_rules.mjs';
 const root=path.resolve('_work/review-gameplay-20261114/generator');fs.mkdirSync(root,{recursive:true});
-const data=definitions();assert(data.missions['29'].stages.some(s=>s.win&&s.condition.kind==='side_cleared'&&s.condition.sideIndex===2));
+const data=definitions();assert(data.missions['29'].stages.some(s=>s.win&&s.condition.kind==='officers_and_buildings_gone'&&s.condition.owner===2));
 assert(data.missions['14'].stages.every(s=>s.condition.side==='enemy'));
 assert(data.missions['14'].stages.find(s=>s.id==='rect').win);
 assert.deepEqual(data.missions['5'].stages.find(s=>s.id==='win').unless,['a']);

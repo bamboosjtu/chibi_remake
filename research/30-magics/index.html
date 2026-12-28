@@ -54,7 +54,7 @@
 <div class="scroll">
 <table>
   <tr><th>#</th><th>计谋</th><th>谋略</th><th>目标</th><th>状态</th><th>核心效果</th><th>持续</th></tr>
-  <tr><td>0</td><td>激励</td><td>50</td><td>己方队伍</td><td>1</td><td>每 100 全局更新谋略 +5，上限 2×智+15；<b>不直接加士气</b></td><td>800</td></tr>
+  <tr><td>0</td><td>激励</td><td>50</td><td>己方队伍</td><td>1</td><td>施加状态 1。谋略按出场标记恢复，<b>不直接加士气</b></td><td>800</td></tr>
   <tr><td>1</td><td>加速</td><td>100</td><td>己方队伍</td><td>2</td><td>移动 <b>×2</b>；攻击 rate <b>×2</b>；不是 ×1.5</td><td>800</td></tr>
   <tr><td>2</td><td>减速</td><td>100</td><td>敌方队伍</td><td>3</td><td>移动 <b>×0.5</b>；攻击 rate <b>&gt;&gt;1</b>；整数截断</td><td>800</td></tr>
   <tr><td>3</td><td>远视</td><td>100</td><td>己方队伍</td><td>4</td><td>有效视野 <b>固定 10 格</b>（覆盖）</td><td>800</td></tr>
@@ -144,7 +144,7 @@
 <div class="scroll">
 <table>
   <tr><th>计谋</th><th>原版行为</th><th>与 docs/重制的差异</th></tr>
-  <tr><td>激励</td><td>状态1；每 100 全局更新谋略 +5，上限 2×智+15；不直接加士气。</td><td>docs 的“士气 +15”不成立。</td></tr>
+  <tr><td>激励</td><td>状态 1，无直接士气加成。谋略恢复取决于武将是否出场。</td><td>docs 的“士气 +15”不成立。</td></tr>
   <tr><td>混乱</td><td>状态5；追加 0x1B 任务，队列轮到后才空转；不立即打断当前动作，不随机移动。</td><td>docs 的“即时暂停并保留进度”过于简化。</td></tr>
   <tr><td>滚木</td><td>状态7；每 30 更新在施法者视野内取第一个敌人，武将士气 −50；无 HP 伤害；命中清状态。</td><td>docs 的“2 格 40 伤害”完全不符。</td></tr>
   <tr><td>埋伏</td><td>状态6；仅步兵(32)/弓兵(45) 射程=视野（5/7），攻击固定 30；没有隐身。</td><td>docs 的“不可索敌/不可选中”不成立。</td></tr>
@@ -165,7 +165,7 @@
   <tr><td>计谋分派</td><td><code>FUN_0045F8B0</code></td><td>ev_67de12c7…</td></tr>
   <tr><td>状态写入</td><td><code>FUN_00443550</code></td><td>ev_0a247658…</td></tr>
   <tr><td>800 更新清除</td><td><code>FUN_0045B4E0</code></td><td>ev_90dbf2b0…</td></tr>
-  <tr><td>激励 +5</td><td><code>FUN_0045B410</code></td><td>ev_4adf2cb5…</td></tr>
+  <tr><td>出场武将每 100 tick 谋略 +5</td><td><code>FUN_0045B410</code></td><td>ev_4adf2cb5…</td></tr>
   <tr><td>移动倍率</td><td><code>FUN_0045B910</code></td><td>ev_f459b4ce…</td></tr>
   <tr><td>攻击 rate</td><td><code>FUN_0045D440 / FUN_0045DD90</code></td><td>ev_ccf1943e… / ev_b5bb4533…</td></tr>
   <tr><td>远视 10</td><td><code>FUN_00426280</code></td><td>ev_5ba5e8eb…</td></tr>

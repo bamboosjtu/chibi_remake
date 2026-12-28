@@ -24,6 +24,27 @@ func press_key(code: Key) -> void:
 		root.push_input(event,false)
 	battle.view.update_panel()
 
+func empty_house_input() -> void:
+	var leader: Dictionary = battle.world.command_groups.control_group_leader(1)
+	var point := Vector2(1034,1981)
+	var center := Vector2(leader.ax, leader.ay - leader.h * 0.5)
+	battle.cam.position = center.lerp(point,0.5) - (battle.view.battle_rect().get_center() - root.get_visible_rect().size*0.5) / battle.cam.zoom
+	battle.view.clamp_camera(); battle.cam.force_update_scroll()
+	var screen: Vector2 = battle.get_canvas_transform() * point
+	assert(battle.view.battle_rect().has_point(screen))
+	var house: Dictionary = battle.world.selection._neutral_object_at(point)
+	assert(not house.is_empty() and house.stock == 0)
+	click_at(battle.get_canvas_transform() * center, MOUSE_BUTTON_LEFT)
+	assert(battle.selected.size()==5 and battle.selected[0].uid == leader.uid)
+	assert(battle.selected.slice(1).all(func(u):return u.unit==30 and u.group_officer==leader.officer.index))
+	var orders := []
+	battle.player_commands.command_finished.connect(func(command,result):
+		orders.append([command.kind,result]), CONNECT_ONE_SHOT)
+	click_at(screen, MOUSE_BUTTON_RIGHT)
+	assert(orders == [["move","applied"]] and leader.target == null)
+	assert(house.hp == 800 and house.alive and battle.gold == 2000)
+	print("EMPTY HOUSE INPUT PASS click officer / team selection / screen right-click / no implicit attack")
+
 func run() -> void:
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
 	root.size = Vector2i(1920, 1080)
@@ -31,10 +52,11 @@ func run() -> void:
 		root.get_node("Game").current_map = "chibil1"
 		battle = load("res://main.tscn").instantiate()
 		root.add_child(battle)
-		load(get_script().resource_path.get_base_dir().path_join("economy_fixture.gd")).warehouses(battle)
 		battle.set_process(false); battle.cli_mode = true
 		await process_frame; await process_frame
 		battle.view.event_view.restore_history()
+		if phase == 0: empty_house_input()
+		load(get_script().resource_path.get_base_dir().path_join("economy_fixture.gd")).warehouses(battle)
 		var workers: Array = battle.units.filter(func(w): return int(w.unit) == 30 and int(w.owner)==battle.player_owner)
 		var origin := Vector2(workers[0].ax, workers[0].ay)
 		var targets: Array = battle.decor_targets.filter(func(o): return int(o.phase) == phase)

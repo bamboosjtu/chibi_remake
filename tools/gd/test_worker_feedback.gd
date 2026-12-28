@@ -69,7 +69,7 @@ func run() -> void:
 		if int(worker.group_officer) >= 0: break
 	assert(int(worker.group_officer) == int(leader.officer.index) and b.world.command_groups.control_group_size(1) == 6, "join must reach the commander and update the existing slot")
 	b.view.update_panel()
-	assert(b.view.command_art._panel_specs().map(func(sp): return int(sp.id)) == [16130,16136,16142,16146])
+	assert(b.view.command_art._panel_specs().map(func(sp): return int(sp.id)) == [16130,16136,16142])
 	assert(b.view.art_buttons[1].btn.get_meta("cmd_name") == "解散", "independent -> member refresh")
 	b.view.command_art._on_panel_slot(1)
 	assert(b.player_commands.has_pending())

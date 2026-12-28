@@ -370,7 +370,8 @@ func _apply_visual(u: Dictionary, nodes: Dictionary, context: Dictionary) -> voi
 				nodes["health_ratio"]=r
 
 const POSE_CLIPS := ["turn","act1","act2","act3","walk"]
-const CARRY_POSE_CLIPS := {"wood":1,"stone":2,"gold":2,"food":3}
+# CB.EXE 44245C and 4427A5 leave the direction slot unshifted for gold (3).
+const CARRY_POSE_CLIPS := {"wood":1,"stone":2,"gold":0,"food":3}
 func mobile_pose(u: Dictionary, gait_tick := -1.0) -> Dictionary:
 	var pose:=_pose_components(u,gait_tick)
 	return {"clip":POSE_CLIPS[pose.x],"direction":pose.y,"step":pose.z}

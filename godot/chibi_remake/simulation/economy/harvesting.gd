@@ -84,9 +84,11 @@ func extract(worker: Dictionary, target: Dictionary) -> void:
 			_economy.write(int(target.owner), pool)
 		else: target.stock = stock - amount
 		worker.carry = amount; worker.carry_kind = kind
+		# Orders may change gather_obj before this load reaches a depot.
+		if amount > 0 and int(target.unit) in [24,25]: worker.cargo_house_uid = int(target.uid)
 		worker.state = "deliver"; UnitPath.set_points(worker, []); UnitPath.reset_cursor(worker)
 		worker.gather_ticks = 0; worker.gather_t = 0.0
-	if stock - amount <= 0:
+	if stock - amount <= 0 and (stock > 0 or int(target.unit) not in [24,25]):
 		if bool(target.get("decor", false)): _dep_harvest_orders._remove_decor(target)
 		elif target.die_t < 0:
 			UnitLifecycle.set_hp(target, 0.0)
@@ -145,11 +147,12 @@ func step_deliver(u: Dictionary, delta: float) -> bool:
 		var rule := Balance.harvest()
 		if int(u.delivery_ticks) % int(rule.pollTicks) != 0: return false
 		if _dep_harvest_orders._deposit_carry(u):
+			u.delivery_ticks = 0
 			UnitPath.set_points(u, []); UnitPath.reset_cursor(u)
 			# 卸货后继续玩家指定的资源，不暗中改采其他种类。
 			if u.gather_obj is Dictionary:
-				# CB 45EB8F keeps the actor at the depot for a full work
-				# period. Both officers and workers wait on a second house load.
+				# CB 45EB75..45EB98 checks the depot, not the previous house.
+				# Redirecting a load in transit still finishes this work period.
 				var house := int(u.gather_obj.get("unit",-1)) in [24,25]
 				if resume_after_deposit(u, u.gather_obj) and house:
 					u.delivery_ticks = maxi(0, int(rule.periodTicks) - int(rule.pollTicks))
@@ -165,6 +168,7 @@ func step_deliver(u: Dictionary, delta: float) -> bool:
 		if u.path.is_empty():
 			if deposits.is_empty():
 				u.state = "idle"
+				u.delivery_ticks = 0
 				if not u.get("officer", {}).is_empty():
 					u.carry_kind = ""
 					u.gather_obj = null

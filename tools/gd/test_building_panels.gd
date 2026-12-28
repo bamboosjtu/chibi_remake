@@ -34,7 +34,13 @@ func run() -> void:
 	await capture("worker-member")
 	var panel = b.view.classic_panel
 	assert(panel.captions[0].text == "归属" and panel.values[0].text == str(leader.officer.name).replace(" ", ""))
+	assert(not b.view.art_buttons[3].btn.visible)
+	worker.carry = 100; worker.carry_kind = "wood"
+	b.view.update_panel()
 	assert(b.view.art_buttons[3].btn.visible and b.view.art_buttons[3].btn.get_meta("command_id") == 16146)
+	worker.carry = 0; worker.carry_kind = ""
+	b.view.update_panel()
+	assert(not b.view.art_buttons[3].btn.visible)
 	assert(_verify_mine_stock(worker))
 	assert(b.world.entity_factory._spawn_unit(23, b.player_owner, 1000, 1600, true))
 	var bank: Dictionary = b.units.back()
@@ -56,6 +62,7 @@ func run() -> void:
 	assert(b.world.technology._start_tech(12))
 	for tick in range(200): b.world.technology._process_tech(b.SIM_DT)
 	assert(b.view.cmd_capsules.size() == 6 and not panel.work_icon.visible, "sale completed between HUD refreshes")
+	check_bank_sales()
 	var hq: Dictionary = b.units.filter(func(u): return int(u.unit) == 0 and int(u.owner) == b.player_owner)[0]
 	b.selected = [hq]; assert(b.world.production._queue_train(b.player_owner, hq, 30))
 	assert(panel.work_icon.visible and b.view.cmd_capsules.size() == 1)
@@ -98,6 +105,30 @@ func run() -> void:
 		assert(b.view.right_panel.get_global_rect().encloses(b.view.cmd_buttons[0].get_global_rect()))
 	print("BUILDING PANELS PASS member ownership / empty return / sale icons / sale cancel / training badge / construction progress /640-1920")
 	done = true; quit()
+
+func check_bank_sales() -> void:
+	# The disc panel displays food, wood, iron. Internal rows start with wood.
+	var initial: Dictionary = b.world.economy.player_resources().duplicate()
+	b.wood = 9800; b.food = 8100; b.stone = 6700
+	for slot in 6:
+		var key: String = ["food","wood","stone"][slot%3]
+		var amount := 1000 if slot < 3 else 5000
+		var gain: int = [800,500,1000,4000,2500,5000][slot]
+		var expected: Dictionary = b.world.economy.player_resources().duplicate()
+		var item: Dictionary = b.view.cmd_capsules[slot]
+		assert(item.tech == [13,12,14,16,15,17][slot] and item.sale and item.enabled)
+		assert(item.text.begins_with(["卖粮","卖木","卖铁"][slot%3]))
+		b.view.command_actions._on_cmd(slot)
+		assert(b.player_commands.apply_tick(b.sim_tick+1)==1)
+		expected[key] -= amount
+		assert(b.world.economy.player_resources() == expected)
+		for tick in 199: b.world.technology._process_tech(b.SIM_DT)
+		assert(b.world.economy.player_resources() == expected)
+		b.world.technology._process_tech(b.SIM_DT)
+		expected.gold += gain
+		assert(b.world.economy.player_resources() == expected and b.view.cmd_capsules.size()==6)
+	b.world.economy.write_player_resources(initial)
+	print("BANK SALES PASS six command slots / food wood iron / exact debit and delayed gold")
 
 func _verify_mine_stock(worker: Dictionary) -> bool:
 	var mines: Array = b.units.filter(func(u): return int(u.unit) == 22)

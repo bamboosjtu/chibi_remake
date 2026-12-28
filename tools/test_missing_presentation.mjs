@@ -35,7 +35,8 @@ for(const [mode,relative] of Object.entries(cases)){
   if(mode==='minimap-png')fs.writeFileSync(target,JSON.stringify({maps:{chibil1:{png:Buffer.from('invalid PNG').toString('base64')}}}));
  }
  try{
-  const result=await runGodot({engine,directory,name:mode,timeout:120,
+  // These fixtures deliberately remove inputs and assert the specific recovery in Godot.
+  const result=await runGodot({engine,directory,name:mode,timeout:120,checkPresentation:false,
    args:['--headless','--path',project,'--script',path.resolve('tools/gd/test_missing_presentation.gd'),'--',
     '--no-intro','--save-test-id=presentation-'+crypto.randomUUID(),'--presentation-case='+mode],
    markers:['PRESENTATION FAILURE PASS '+mode]});

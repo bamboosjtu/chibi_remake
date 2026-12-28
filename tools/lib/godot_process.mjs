@@ -5,9 +5,13 @@ import {finished} from 'node:stream/promises';
 
 export const isEngineFailure = output => /SCRIPT ERROR:|Parse Error:|SELFTEST RESULT: FAIL|ERROR: (?:Error calling (?:deferred method|from signal)|Corrupted header|(?:Error: )?Couldn't load project data|Couldn't save project\.binary)/.test(output);
 
+// A headless process can still instantiate the full view. Only explicit simulation
+// runs and controlled missing-resource fixtures may omit the presentation checks.
+const presentationError = /ERROR: (?:Missing HD (?:terrain|unit atlas):|Invalid terrain chunk:|Terrain (?:minimum LOD|decoded chunk|resident accounting) exceeds (?:resident )?budget|TEX 缺失（声明为正式高清，不能回退）|(?:Failed loading resource|Failed to load resource|Cannot open file): ["']?res:\/\/art\/|(?:缺少地形缩略图目录|缺少当前关卡的地形缩略图|地形缩略图目录损坏|地形缩略图解码失败)：)/;
+
 /** Run one isolated engine process. Drain both pipes while enforcing a deadline. */
 export async function runGodot({engine, args, directory, name, markers = [], timeout = 120, env = {},
-  expectSelftestFailure = false, isolateProfile = true, collectOutput = true}) {
+  expectSelftestFailure = false, isolateProfile = true, collectOutput = true, checkPresentation = !args.includes('--noview')}) {
   if (!Number.isFinite(timeout) || timeout <= 0 || timeout * 1000 > 2_147_483_647) throw Error('Invalid engine timeout: ' + timeout);
   fs.mkdirSync(directory, {recursive: true});
   const profile = path.resolve(directory, name + '-profile');
@@ -51,7 +55,8 @@ export async function runGodot({engine, args, directory, name, markers = [], tim
   });
   writer.on('error', stop);
   writer.on('drain', () => { for (const pipe of pipes) pipe.resume(); });
-  const failure = text => isEngineFailure(expectSelftestFailure ? text.replaceAll('SELFTEST RESULT: FAIL', '') : text);
+  const failure = text => isEngineFailure(expectSelftestFailure ? text.replaceAll('SELFTEST RESULT: FAIL', '') : text)
+    || (checkPresentation && presentationError.test(text));
   const overlap = Math.max(256, ...markers.map(marker => marker.length));
   for (const pipe of pipes) {
     let tail = '';

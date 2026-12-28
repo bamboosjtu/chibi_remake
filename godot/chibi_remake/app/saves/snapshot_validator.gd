@@ -44,6 +44,7 @@ func prepare(d: Dictionary, arr: Array) -> Dictionary:
 	var ids: Dictionary = indexed.ids
 	if not _valid_terrain(simulation): return _reject("terrain")
 	if not _valid_owners_and_groups(simulation): return _reject("owners/groups/officers")
+	if not preload("res://app/saves/save_envelope.gd").valid_officer_pool(simulation, arr): return _reject("officer pool")
 	var production := _production_buildings(d, ids)
 	if production.is_empty(): return _reject("production")
 	if not _valid_technology(simulation, ids, arr, production.buildings): return _reject("technology/research")
@@ -129,13 +130,6 @@ func _valid_owners_and_groups(simulation: Dictionary) -> bool:
 		for gu in (gv as Array):
 			if not _valid_integer.call(gu) or float(gu)>2147483647:
 				return false
-	var pool = simulation.get("officerPool", {})
-	if not pool is Dictionary:
-		return false
-	for k in (pool as Dictionary):
-		var s0 = (pool as Dictionary)[k]
-		if not _valid_officer_state(s0): return false
-
 	return true
 
 func _production_buildings(d: Dictionary, ids: Dictionary) -> Dictionary:
@@ -216,12 +210,12 @@ func _valid_unit_states(d: Dictionary, arr: Array, ids: Dictionary) -> bool:
 			var awards:=0
 			if rec2.building and rec2.owner==battle.player_owner and int(rec2.unit) not in [18,19,21]:
 				awards=int(d.simulation.get("researchSites",{}).get("hqCompletions",0))
-			if not TechnologyState.valid_hp(life, maximum, base_max, tech_bonus,awards): return false
+			if not TechnologyState.valid_hp(life, maximum, base_max, tech_bonus, awards, rec2): return false
 		var last = st2.get("last_attacker_uid",-1)
 		if not (last is int or last is float) or not is_finite(float(last)) or float(last)!=floorf(float(last)) or float(last)<-1 or float(last)>2147483647: return false
 		var team=st2.get("team_kind")
 		if team!=null and team not in ["","worker","combat"]:return false
-		for key in ["group_officer", "carry", "gather_t", "gather_ticks", "delivery_ticks", "tech_hp_bonus", "mou", "formation", "haste_t", "slow_t", "farsight_t", "confused_t"]:
+		for key in ["group_officer", "carry", "gather_t", "gather_ticks", "tech_hp_bonus", "mou", "formation", "haste_t", "slow_t", "farsight_t", "confused_t"]:
 			var v1 = st2.get(key, null)
 			if v1 != null and (not (v1 is float or v1 is int) or not is_finite(float(v1))):
 				return false
@@ -251,7 +245,7 @@ func _valid_unit_states(d: Dictionary, arr: Array, ids: Dictionary) -> bool:
 					var coordinate = gref.get(axis)
 					if not (coordinate is float or coordinate is int) or not is_finite(float(coordinate)): return false
 
-	return true
+	return Semantics.valid_harvest(ids, int(d.nextUid))
 
 func _complete_plan(d: Dictionary, simulation: Dictionary, ids: Dictionary) -> Dictionary:
 	var decor_snapshot = simulation.get("decorResources", {})
@@ -269,15 +263,8 @@ func _complete_plan(d: Dictionary, simulation: Dictionary, ids: Dictionary) -> D
 	if not host.world.construction.valid_snapshot(ids): return {}
 	if host.world.ai != null and not host.world.ai.valid_snapshot(simulation.get("ai",{}),ids,d.get("trainings",[]),int(d.get("nextUid",0))): return {}
 	var speed = simulation.get("speedIndex",2)
-	if not Semantics.valid_timing(simulation): return {}
+	if not simulation.has("encounterClock") or not Semantics.valid_timing(simulation): return {}
 	return {"simulation": simulation, "ids": ids, "speed": speed, "decor": decor_snapshot}
-
-func _valid_officer_state(value) -> bool:
-	if not value is Dictionary: return false
-	for key in ["exp", "level"]:
-		if not _valid_integer.call(value.get(key, 0)): return false
-	if value.has("hasExp") and not value.hasExp is bool: return false
-	return bool(value.get("hasExp", true)) or int(value.get("exp", 0)) == 0
 
 func _valid_destination(destination) -> bool:
 	if destination == null: return true
