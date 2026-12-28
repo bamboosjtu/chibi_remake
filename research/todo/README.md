@@ -12,4 +12,4 @@
 
 [`baselines.md`](baselines.md) 是 `tools/inputs/baselines.json` 变更时必须同步的复核记录（CI `Require evidence for baseline changes` 校验），不是待办事项。
 
-原版结论已明确、但现行重制实现不同或尚未接上的机制，集中记在仓库根 `tmp/待复核机制.md`，不属于原版研究未决项。
+原版结论已明确、但现行重制实现不同或尚未接上的机制，集中记在[`research/待复核机制.md`](../待复核机制.md)，不属于原版研究未决项。
