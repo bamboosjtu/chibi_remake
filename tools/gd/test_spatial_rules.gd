@@ -1,7 +1,7 @@
 extends SceneTree
 ## R05/R06 空间规则回归：
 ##   · 防叠让位必须连通，不能把单位瞬移过墙；
-##   · 近战两格补偿必须检查双方之间的阻挡，不能隔墙扣血。
+##   · 近战只从可接触的第一圈命中，不能隔墙扣血。
 ## 使用空白 40×40 夹具，不依赖真实地图资产。
 var sim: Node2D
 var template: Dictionary
@@ -130,7 +130,7 @@ func run() -> void:
 	assert(new_cell != Vector2i(10, 10), "R05: 存在连通空位时应让位")
 	assert(not sim.nav.find_path(old, Vector2(a.ax, a.ay), true).is_empty(), "R05: 绕行让位必须真实可达 new=%s" % [new_cell])
 
-	# ---- R06：两格近战补偿不得穿透阻挡 ----
+	# ---- R06：墙拆除后仍须走到第一圈 ----
 	blank()
 	a = make(1, 3, 32, Vector2i(10, 10), 1000.0)
 	b = make(2, 1, 32, Vector2i(12, 10), 1000.0)
@@ -143,11 +143,12 @@ func run() -> void:
 	for tick in range(8):
 		sim.world.unit_actions._step_unit_inner(a, sim.SIM_DT)
 	assert(float(b.hp) == hp0, "R06: 中间有墙时近战不能扣血（hp %.1f → %.1f）" % [hp0, float(b.hp)])
-	# 拆掉阻挡后同一距离应恢复命中（保留拥堵补偿的初衷）。
+	# 不把拆墙等同于射程增加。扣血时必须已经抵达接触位置。
 	sim.nav.unblock(Vector2i(11, 10))
-	for tick in range(16):
+	for tick in range(90):
 		sim.world.unit_actions._step_unit_inner(a, sim.SIM_DT)
-	assert(float(b.hp) < hp0, "R06: 无阻挡的两格近战仍应命中（hp %.1f）" % float(b.hp))
+		if float(b.hp) < hp0: break
+	assert(float(b.hp)<hp0 and sim.world.combat._melee_line_clear(a,b), "R06: 拆墙后应靠近并命中")
 
 	# ---- R04：四格单位的整条路线不得让身体穿越封锁格 ----
 	blank()

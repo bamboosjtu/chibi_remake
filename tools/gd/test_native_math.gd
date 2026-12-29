@@ -31,6 +31,18 @@ func run():
 func visibility_equivalence() -> void:
 	var View=preload("res://simulation/visibility/battle_visibility.gd")
 	var actual:=View.new();var expected:=View.new()
+	for row in [110,111]:
+		for fog in [actual,expected]:
+			fog.setup(Vector2(4048,2910),Vector2i(90,250))
+		var unit := {"uid":32,"owner":1,"alive":true,"die_t":-1.0,"is_building":false,"unit":32,
+			"ax":44*30+22*(row&1)+22,"ay":11*row+22,"vision":5,"farsight_t":0}
+		for stage in [[0,0,81,121],[0,800,121,121],[44,799,361,441],[0,0,81,441]]:
+			unit.ax+=stage[0];unit.farsight_t=stage[1]
+			actual.update([unit],1)
+			expected.update_script([unit],1)
+			assert(actual.current.count(1)==stage[2] and actual.explored.count(1)==stage[3])
+			assert(actual.current==expected.current and actual.explored==expected.explored and actual.reveals==expected.reveals)
+			assert(actual._sources==expected._sources and actual.revision==expected.revision)
 	actual.setup(Vector2(1600,1000));expected.setup(Vector2(1600,1000))
 	var rng:=RandomNumberGenerator.new();rng.seed=100723
 	var units: Array=[]

@@ -59,9 +59,15 @@ static func prepare_attack(unit: Dictionary,target: Dictionary,attack_range: flo
 	if kernel!=null:return int(kernel.prepare_attack(unit,target,attack_range,width,tower))
 	return prepare_attack_script(unit,target,attack_range,width,tower)
 
-static func prepare_attack_script(unit: Dictionary,target: Dictionary,attack_range: float,width: float,tower: bool) -> int:
+## Clock and facing are shared. Actual battle reach needs the map and both
+## footprints; the standalone math probe below has no navigation context.
+static func step_facing_attack(unit: Dictionary, target: Dictionary, tower: bool) -> bool:
 	var offset:=Vector2(target.ax-unit.ax,target.ay-unit.ay)
 	unit.dir=int(round(offset.angle()/(PI/4.0)))&7
-	var strike:=step_script(unit,"attack",int(target.uid),tower)
-	var reach:=attack_range*width
-	return (1 if strike else 0)|(2 if offset.length_squared()<=reach*reach else 0)
+	return step_script(unit,"attack",int(target.uid),tower)
+
+static func prepare_attack_script(unit: Dictionary,target: Dictionary,attack_range: float,width: float,tower: bool) -> int:
+	const Grid = preload("res://simulation/navigation/range_grid.gd")
+	var strike:=step_facing_attack(unit,target,tower)
+	var distance := Grid.distance(Grid.cell(Vector2(unit.ax,unit.ay),width),Grid.cell(Vector2(target.ax,target.ay),width))
+	return (1 if strike else 0)|(2 if distance > 0 and distance <= attack_range else 0)

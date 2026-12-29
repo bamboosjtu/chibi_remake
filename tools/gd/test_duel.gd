@@ -32,7 +32,9 @@ func run() -> void:
 	battle.selected = [battle.world.command_groups.control_group_leader(1)]
 	caster = battle.selected[0]
 	enemy = battle.units.filter(func(u): return u.owner != battle.player_owner and not u.get("officer",{}).is_empty())[0]
-	caster.vision = 20
+	# An allied scout keeps both boundary positions visible across a reload.
+	# The ten-cell duel limit must be tested independently of the caster's sight.
+	assert(battle.world.entity_factory._spawn_unit(32,battle.player_owner,caster.ax + battle.tile_w * 9,caster.ay,true))
 	enemy.ax = caster.ax + battle.tile_w * 2; enemy.ay = caster.ay; refresh()
 	assert(is_same(battle.world.selection._enemy_at(point()),enemy))
 	# Caster is revalidated on confirmation, including a control-group change to flagship.
@@ -114,6 +116,7 @@ func run() -> void:
 	caster=battle.units.filter(func(u):return int(u.uid)==caster_id)[0]
 	enemy=battle.units.filter(func(u):return int(u.uid)==enemy_id)[0]
 	battle.selected=[caster];refresh()
+	assert(is_same(battle.world.selection._enemy_at(point()),enemy))
 	battle.view.event_view._finish_media()
 	assert(caster.hp==caster.maxhp*0.5 and enemy.hp==enemy.maxhp)
 	# Guaranteed victory with stamina120 versus1. The loser releases its surviving members.
@@ -145,7 +148,7 @@ func run() -> void:
 	caster.officer.might=1;caster.officer.level=0;caster.officer.tier=4
 	enemy.officer.might=100;enemy.officer.level=9;enemy.officer.tier=1
 	caster.hp=caster.maxhp;enemy.hp=enemy.maxhp
-	enemy.ax=caster.ax+88;enemy.ay=caster.ay;caster.vision=20
+	enemy.ax=caster.ax+88;enemy.ay=caster.ay
 	battle.selected=[caster];refresh()
 	for value in range(100):
 		battle.simulation_rng.seed=value

@@ -21,7 +21,20 @@ func hidden_land(avoid: Array) -> Vector2:
 
 func mask_alpha(point: Vector2) -> float:
 	var image: Image=battle.view.fog_sprite.texture.get_image()
-	return image.get_pixel(floori(point.x/22),floori(point.y/11)).a
+	var sample_point:=Vector2i((point/battle.view.fog_sprite.scale).floor())
+	return image.get_pixelv(sample_point).a
+
+func check_projection() -> void:
+	var sprite: Sprite2D=battle.view.fog_sprite
+	var mask: Image=sprite.texture.get_image()
+	var fog=battle.visibility
+	assert(Vector2(mask.get_size())*sprite.scale==battle.view.host.queries.map.visibility_geometry())
+	for y in mask.get_height():
+		for x in mask.get_width():
+			var point:=Vector2(x+0.5,y+0.5)*sprite.scale
+			var alpha:=0 if fog.is_visible(point) else (165 if fog.is_explored(point) else 255)
+			assert(roundi(255*mask.get_pixel(x,y).a)==alpha,"Mask differs at "+str(point))
+	print("FOG PROJECTION PASS ",mask.get_size()," / all texel centres, both row parities and padded borders")
 
 func capture(name: String) -> void:
 	if output=="": return
@@ -46,7 +59,7 @@ func restored_mask() -> void:
 	var saved: Dictionary=root.get_node("Game").load_save()
 	# A fresh entry world has never seen the saved army's distant position.
 	hero.ax=home.x;hero.ay=home.y;battle.world.battle_simulation._place_unit(hero)
-	battle.visibility.setup(Vector2(battle.map_data.terrainW,battle.map_data.terrainH))
+	battle.visibility.setup(Vector2(battle.map_data.terrainW,battle.map_data.terrainH),Vector2i(battle.map_data.rows,battle.map_data.cols))
 	battle.visibility.update(battle.units,battle.player_owner)
 	battle.view.fog_sprite._process(0)
 	if DisplayServer.get_name()!="headless":await RenderingServer.frame_post_draw
@@ -66,6 +79,7 @@ func restored_mask() -> void:
 	assert(is_zero_approx(mask_alpha(visible)),"loaded army must clear the real rendered mask")
 	assert(is_equal_approx(mask_alpha(remembered),165.0/255.0),"explored fog must remain translucent")
 	assert(mask_alpha(unknown)==1.0,"unexplored terrain must remain opaque")
+	check_projection()
 	await capture("after-load")
 	paused=false
 	print("RESTORED FOG PASS live model identity / paused load / visible-explored-unknown alpha / terrain headroom")

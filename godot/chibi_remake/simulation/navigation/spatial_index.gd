@@ -12,6 +12,10 @@ var _dep_battle_simulation: Object
 var _dep_command_groups: Object
 var _dep_interaction_paths: Object
 var _position_cells: Dictionary={}
+## Structures already block navigation through the terrain grid. Keep their
+## target footprints separate so opening a gate never makes it a mobile body.
+var _structure_targets := {}
+var _structure_cells := {}
 var _geometry_revision := -1
 const TRANSIT_STATES := ["move","gather","deliver","join","build","repair","board","unload"]
 const CLOSE_WORK_STATES := ["gather","deliver","build"]
@@ -143,6 +147,27 @@ func _index_sync(u: Dictionary) -> void:
 	_index_forget(u)
 	_index_remember(u)
 
+func _forget_structure(uid: int) -> void:
+	if not _structure_cells.has(uid): return
+	for cell: Vector2i in _structure_cells[uid]:
+		var bucket: Dictionary = _structure_targets[cell]
+		bucket.erase(uid)
+		if bucket.is_empty(): _structure_targets.erase(cell)
+	_structure_cells.erase(uid)
+
+func _remember_structure(u: Dictionary, uid: int) -> void:
+	var cells: Array = _dep_interaction_paths._footprint_cells(u)
+	_structure_cells[uid] = cells
+	for cell: Vector2i in cells:
+		if not _structure_targets.has(cell): _structure_targets[cell] = {}
+		_structure_targets[cell][uid] = u
+
+func target_layers() -> Array:
+	_index_ensure_current()
+	var layers := battle._cell_index.values()
+	if not _structure_targets.is_empty(): layers.append(_structure_targets)
+	return layers
+
 func _target_sync(u: Dictionary) -> void:
 	if u == null: return
 	var uid := int(u.get("uid", -1))
@@ -151,6 +176,8 @@ func _target_sync(u: Dictionary) -> void:
 	var known = battle._target_owner.get(uid, null)
 	var tracked := int(u.get("site_inside_uid", -1)) < 0 and bool(u.get("alive", false)) and float(u.get("die_t", -1)) < 0.0 \
 			and not bool(u.get("attached", false)) and owner > 0
+	if _structure_cells.has(uid): _forget_structure(uid)
+	if tracked and u.get("is_building", false): _remember_structure(u, uid)
 	if not tracked:
 		if known != null:
 			battle._targets[int(known)].erase(uid)
@@ -167,6 +194,7 @@ func _target_sync(u: Dictionary) -> void:
 
 func _target_forget(u: Dictionary) -> void:
 	var uid := int(u.get("uid", -1))
+	_forget_structure(uid)
 	var known = battle._target_owner.get(uid, null)
 	if known != null:
 		battle._targets[int(known)].erase(uid)
@@ -187,6 +215,8 @@ func _contains_unit(unit: Dictionary) -> bool:
 
 func _rebuild_unit_index() -> void:
 	_position_cells.clear()
+	_structure_targets.clear()
+	_structure_cells.clear()
 	battle._index_units_ref = battle.units
 	battle._index_units_size = battle.units.size()
 	battle._cell_index.clear()

@@ -25,7 +25,7 @@ func fixture() -> void:
 	b.map_data = {"rows":60,"cols":120,"tileW":44,"terrainW":2684,"terrainH":2684,"walkable":land,"terrainWalkable":land.duplicate(),"units":template.duplicate(true),"objects":[],"decor":[],"navigation":{}}
 	b.terrain_base = land.duplicate()
 	b.nav.setup(b.map_data)
-	b.visibility.setup(Vector2(2684,2684))
+	b.visibility.setup(Vector2(2684,2684),Vector2i(60,120))
 	b.decor_targets.clear(); b.decor_cells.clear(); b.trainings.clear(); b.selected=[]
 	b.gold=10000; b.wood=10000; b.food=10000; b.stone=10000
 
@@ -232,12 +232,15 @@ func farsight_refresh() -> void:
 	assert(not b.visibility.is_visible(remote))
 	b.world.abilities._jimou_begin(3)
 	b.world.abilities._jimou_cast_at(Vector2(caster.ax,caster.ay-float(caster.h)*0.5))
-	assert(caster.farsight_t==800 and caster.mou==900 and b.visibility.is_visible(remote))
+	assert(caster.farsight_t==800 and caster.mou==900 and not b.visibility.is_visible(remote))
+	assert(not b.visibility.is_explored(remote),"Casting without movement must respect the unexplored layer")
+	caster.ax+=44; b.world.battle_simulation._place_unit(caster); b.visibility.update(b.units,b.player_owner)
+	assert(b.visibility.is_visible(remote) and b.visibility.is_explored(remote))
 	caster.farsight_t=1; caster.hold=true
 	b.world.unit_actions._step_unit(caster,b.SIM_DT); b.visibility.update(b.units,b.player_owner)
 	assert(caster.farsight_t==0 and not b.visibility.is_visible(remote))
-	assert(b.visibility.effective_vision(caster)==1)
-	print("STRATAGEM VISIBILITY PASS immediate cast reveal /800 unit updates / restore base vision / explored memory")
+	assert(b.visibility.effective_vision(caster)==1 and b.visibility.is_explored(remote))
+	print("STRATAGEM VISIBILITY PASS stationary coverage / movement reveals /800 unit updates / restore base vision / explored memory")
 
 func campaign_keys() -> void:
 	fixture()

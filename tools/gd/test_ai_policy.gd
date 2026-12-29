@@ -67,12 +67,14 @@ func run() -> void:
 	var ai1 := make(1, 1, 32, Vector2i(10, 10))
 	var ai2 := make(2, 2, 32, Vector2i(11, 10))
 	var human := make(3, 3, 32, Vector2i(15, 10))
+	human.vision = 5 # The worker template has vision 4, but this actor is infantry.
 	install([ai1, ai2, human])
+	assert(sim.visibility.is_visible(Vector2(ai2.ax,ai2.ay)) and not sim.visibility.is_visible(Vector2(ai1.ax,ai1.ay)))
 	var threat: Dictionary = sim.world.ai_orders._nearest_enemy_threat(ai1)
 	assert(not threat.is_empty() and int(threat.owner) == 3, "R09: AI 应把玩家当威胁，实际 %s" % str(threat.get("owner", -1)))
-	var nearest: Dictionary = sim.world.combat._nearest_enemy(ai1, 99999.0)
-	assert(not nearest.is_empty() and int(nearest.owner) == 3, "R09: AI 箭楼不能选其他 AI")
-	assert(int(sim.world.combat._nearest_enemy(human, 99999.0).owner) == 2, "R09: 玩家仍可攻击最近的 AI")
+	var nearest: Dictionary = sim.world.combat._nearest_visible_enemy(ai1, 99999.0)
+	assert(not nearest.is_empty() and int(nearest.owner) == 3, "R09: 全图查询不选择其他 AI")
+	assert(int(sim.world.combat._nearest_visible_enemy(human, 99999.0).owner) == 2, "R09: 玩家仍可攻击最近的 AI")
 	sim.world.ai_orders.ai_order_assault(1)
 	assert(str(ai1.state) == "attack" and int(ai1.target.owner) == 3, "R09: 普通进攻目标必须是玩家方")
 	ai1.state = "idle"; ai1.target = null

@@ -19,7 +19,7 @@ func fixture() -> void:
 	for a in range(60):
 		for row in range(120):land.append(1 if a>=30 else 0);water.append(1 if a<30 else 0)
 	b.map_data={"rows":60,"cols":120,"tileW":44,"terrainW":2684,"terrainH":2684,"walkable":land,"terrainWalkable":land.duplicate(),"waterWalkable":water,"units":template.duplicate(true),"objects":[],"decor":[],"navigation":{}}
-	b.terrain_base=land.duplicate();b.nav.setup(b.map_data);b.visibility.setup(Vector2(2684,2684))
+	b.terrain_base=land.duplicate();b.nav.setup(b.map_data);b.visibility.setup(Vector2(2684,2684),Vector2i(60,120))
 	b.decor_targets.clear();b.decor_cells.clear();b.trainings.clear();b.selected=[]
 	b.gold=10000;b.wood=10000;b.food=10000;b.stone=10000
 func spawn(kind:int,cell:Vector2i,owner:=2) -> Dictionary:
@@ -196,7 +196,7 @@ func run() -> void:
 	for tick in range(100):b.projectiles.step()
 	assert(victim.hp==470)
 	b.stratagems.set_status(victim,6);b.visibility.update(b.units,b.player_owner)
-	assert(is_same(b.world.combat._nearest_enemy(member,1000),victim),"ambush must remain targetable")
+	assert(is_same(b.world.combat._nearest_enemy(member,int(b.visibility.effective_vision(member))),victim),"ambush must remain targetable")
 	caster.hp=400;member.hp=50;cast(caster,7,member)
 	assert(caster.hp==450 and member.hp==50,"healing only affects the team's commander")
 	b.stratagems.set_status(member,2);assert(b.world.abilities._spd_mult(member)==2 and member.slow_t==0)

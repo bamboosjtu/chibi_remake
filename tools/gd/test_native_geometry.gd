@@ -16,14 +16,14 @@ func run():
 		b.is_building=int(b.unit)<27;a.is_building=kind<27
 		if case%4==0:b.ax=a.ax+rng.randf_range(-80,80);b.ay=a.ay+rng.randf_range(-30,30)
 		install([a,b]);var native_actor:=a.duplicate(true)
-		var flags:=A.prepare_attack_script(a,b,1,44,false);var reached: bool=(flags&2)!=0
-		if not reached:
-			var ac: Vector2i=sim.world.spatial_index._unit_cell(a);var bc: Vector2i=sim.world.spatial_index._unit_cell(b)
-			reached=maxi(absi(ac.x-bc.x),absi(ac.y-bc.y))<=2
-		reached=reached and sim.world.combat._melee_line_clear(a,b)
-		var expected: int=(flags&1)|(2 if reached else 0)
-		var actual: int=kernel.prepare_combat(native_actor,b,1,44,false,sim.nav.native_query_context())
-		assert(actual==expected and a==native_actor,"native contact "+str(case))
+		for reach in [1, 6]:
+			K.force_script = true
+			var strike := A.step_facing_attack(a,b,false)
+			var reached: bool = sim.world.combat._attack_in_reach(a,b,reach)
+			K.force_script = false
+			var expected: int = (1 if strike else 0) | (2 if reached else 0)
+			var actual: int = kernel.prepare_combat(native_actor,b,reach,44,false,sim.nav.native_query_context())
+			assert(actual == expected and a == native_actor, "native contact case %d range %d" % [case,reach])
 		assert(kernel.overlaps(a,sim.state._cell_index,sim.nav.native_query_context())==sim.world.spatial_index._unit_overlaps_other_script(a),"native overlap "+str(case))
 		if case<100:
 			var cell: Vector2i=sim.world.spatial_index._unit_cell(a)

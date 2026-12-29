@@ -79,7 +79,7 @@ SIMTEST: 15.0s tick=450 digest=<FNV-1a>
 | 移动质量 | `test_movement_quality`：完整步长、避墙/避资源的直线路径、显示插值、动画节拍、队伍独立落点 |
 | AI | `test_ai_planning`、`test_ai_policy`、`test_ai_slots`、`test_l1_assault`、`test_ai_research` |
 | 水战与载员 | `test_transports`（核心交互）、`test_transport_worlds`（11 图）、`test_unload_state`、`test_naval_casualty_save` |
-| 战斗与弹体 | `test_projectiles`、`test_action_clock`、`test_action_lifecycle`、`test_duel`、`test_visibility_rules` |
+| 战斗与弹体 | `test_projectiles`、`test_action_clock`、`test_action_lifecycle`、`test_duel`、`test_visibility_rules`、`test_attack_contact`、`test_local_target_scan` |
 | 导航与占格 | `test_spatial_rules`、`test_unit_footprint`、`test_unit_collision`、`test_unit_index`、`test_nav_invalidation`、`test_automatic_gates` |
 | 任务与胜负 | `test_scenario_end`、`test_architecture` |
 | 应用生命周期 | `test_pause_ownership`、`test_app_boundaries`、`test_portable_startup.mjs`：暂停所有权、退出清理、世界回滚、索引缓存、场景切换失败、只读快照与便携配置拒绝 |

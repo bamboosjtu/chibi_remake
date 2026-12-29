@@ -2,6 +2,8 @@ extends RefCounted
 ## Value caches for stateful services. Keys contain identities and displayed
 ## values only; cached records never retain a world, service or source array.
 const Frozen = preload("res://simulation/definitions/frozen_data.gd")
+## Two samples per logical row put its anchor at the middle of the strip.
+const MASK_STEP := Vector2(22, 5.5)
 var _cache := {}
 var metrics := {"visibilityBuilds":0,"clockBuilds":0,"optionBuilds":0,"effectBuilds":0}
 
@@ -18,13 +20,16 @@ func visibility(data: Object) -> Dictionary:
 	var key := [data.world.get_instance_id(),service.get_instance_id(),service.revision,service.width,service.height]
 	if _same("visibility",key): return _cache.visibility.value
 	metrics.visibilityBuilds += 1
-	return _store("visibility",key,{"key":key,"size":Vector2i(service.width,service.height),"cell":Vector2(service.CELL)})
+	var mask_size := Vector2i((Vector2(service.world_size) / MASK_STEP).ceil())
+	return _store("visibility",key,{"key":key,"size":Vector2i(service.width,service.height),
+		"mask_size":mask_size,"cell":MASK_STEP})
 
 func visibility_planes(data: Object, key: Array) -> Dictionary:
 	var meta := visibility(data)
 	if meta.key != key: return {}
 	# Per-consumer copies are needed only when a new texture revision is uploaded.
-	return {"width":meta.size.x, "height":meta.size.y,
+	return {"width":meta.size.x, "height":meta.size.y, "mask_size":meta.mask_size,
+		"full_reveal":data.visibility.full_reveal,
 		"current":data.visibility.current.duplicate(), "explored":data.visibility.explored.duplicate()}
 
 func clock(data: Object) -> Dictionary:

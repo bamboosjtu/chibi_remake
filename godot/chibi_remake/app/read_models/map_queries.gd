@@ -34,7 +34,8 @@ func visibility_planes(key: Array) -> Dictionary:
 func visibility_geometry() -> Vector2:
 	var data: Object = _read_live.call()
 	if data == null: return Vector2.ZERO
-	return Vector2(data.visibility.width,data.visibility.height)*data.visibility.CELL
+	var meta := _context_projection.visibility(data)
+	return Vector2(meta.mask_size) * Vector2(meta.cell)
 
 func point_visible(point: Vector2) -> bool:
 	var data: Object = _read_live.call()

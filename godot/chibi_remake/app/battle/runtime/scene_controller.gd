@@ -90,7 +90,7 @@ func _demo() -> void:
 	var n := 0
 	for u in battle.units:
 		if u.owner == battle.player_owner and not u.is_building and u.alive:
-			var e = _dep_combat._nearest_enemy(u, 99999.0)
+			var e = _dep_combat._nearest_visible_enemy(u, 99999.0)
 			if not e.is_empty():
 				n += int(_dep_world_orders._attack_units([u], e, battle.player_owner))
 	print("DEMO: ordered %d units to attack" % n)

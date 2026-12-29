@@ -111,7 +111,7 @@ func _fill(battle: Node2D) -> int:
 		# Spawned reinforcements are land officers. Commanders already on
 		# the map can also be flagships and must take active orders too.
 		if Roles.is_hero(int(unit.get("unit", 0))) and str(unit.get("state", "")) in ["idle", ""]:
-			var enemy: Dictionary = battle.world.combat._nearest_enemy(unit, 100000.0)
+			var enemy: Dictionary = battle.world.combat._nearest_visible_enemy(unit, 100000.0)
 			if not enemy.is_empty():
 				unit.target = enemy
 				unit.state = "attack"

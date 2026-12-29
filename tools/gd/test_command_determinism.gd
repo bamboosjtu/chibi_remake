@@ -13,7 +13,7 @@ func run() -> void:
 	var game: Node = root.get_node("Game")
 	var config: Dictionary = preload("res://simulation/definitions/rule_catalog.gd").get_catalog("balance.json")
 	assert(config.is_read_only() and Balance.harvest().is_read_only() and Contract.balance(config))
-	assert(Identity.current() == "7dbb51154d27864aafc69cf724a00dee3361911b6e555906b3a36e43644ff407")
+	assert(Identity.current() == "76a9bbee7f498de7fd1752ff278f5fbccb8f06600617948b61144adb3004ae1a")
 	var altered := config.duplicate(true)
 	altered.harvest.periodTicks = int(altered.harvest.periodTicks) + 1
 	assert(Contract.balance(altered) and Identity.rule_projection("balance.json", altered).has("harvest"))

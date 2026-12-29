@@ -84,7 +84,12 @@ func run() -> void:
 	for owner in fleets: assert(not Rules.can_attack(fleets[owner][47]))
 	# Actual unit simulation consumes AI1's weapon research against an unresearched player.
 	var hp: float = human.hp
-	a.ax = human.ax; a.ay = human.ay; a.state = "attack"; a.target = human; a.cool = 0
+	# The actual strike requires adjacent cells even for a scripted fixture.
+	var cell: Vector2i = battle.nav.cell_of_px(human.ax, human.ay) + Vector2i.RIGHT
+	var anchor: Vector2 = battle.nav.anchor_of(cell.x, cell.y)
+	a.ax = anchor.x; a.ay = anchor.y; a.A = cell.x; a.B = cell.y
+	battle.world.battle_simulation._place_unit(a)
+	a.state = "attack"; a.target = human; a.cool = 0
 	var damage := maxi(1,int(a.attack + 9 - human.defence))
 	assert(battle.world.combat._damage(a,human) == damage)
 	for tick in range(300):

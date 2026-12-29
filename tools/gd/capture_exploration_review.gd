@@ -42,24 +42,26 @@ func run() -> void:
 	await process_frame;await process_frame;await RenderingServer.frame_post_draw
 	var image:=root.get_texture().get_image()
 	assert(image.save_png(output.path_join("saved-exploration.png"))==OK)
+	# Preserve the real screenshot above. Sample a second frame with just the
+	# marker and camera overlays hidden so narrow fog bands remain measurable.
+	mini.overlay.hide()
+	await process_frame;await RenderingServer.frame_post_draw
+	image=root.get_texture().get_image()
+	mini.overlay.show()
 	var base:Image=mini.map_texture.get_image()
 	var observed:={"visible":[],"explored":[],"unknown":[]}
 	var world_size:=Vector2(battle.map_data.terrainW,battle.map_data.terrainH)
 	var rect:Rect2=mini.terrain.get_global_rect()
-	for py in range(4,base.get_height()-4,3):
-		for px in range(4,base.get_width()-4,3):
-			var color:=base.get_pixel(px,py)
+	# Sample display pixels, then invert the exact viewport transform at
+	# pixel centres. Rounding from the source image can cross a row boundary.
+	for py in range(ceili(rect.position.y)+2,floori(rect.end.y)-2):
+		for px in range(ceili(rect.position.x)+2,floori(rect.end.x)-2):
+			var uv:=(Vector2(px+0.5,py+0.5)-rect.position)/rect.size
+			var color:=base.get_pixelv(Vector2i(uv*Vector2(base.get_size())))
 			if color.get_luminance()<0.12:continue
-			var uv:=Vector2((float(px)+0.5)/base.get_width(),(float(py)+0.5)/base.get_height())
 			var world:=uv*world_size
-			var index:int=floori(world.y/11)*battle.visibility.width+floori(world.x/22)
-			var kind:="visible" if battle.visibility.current[index] else ("explored" if battle.visibility.explored[index] else "unknown")
-			var point:=rect.position+uv*rect.size
-			var on_marker:=false
-			for unit in battle.units:
-				if point.distance_to(rect.position+Vector2(unit.ax,unit.ay)/world_size*rect.size)<12:on_marker=true;break
-			if on_marker:continue
-			var actual:=image.get_pixel(clampi(roundi(point.x),0,image.get_width()-1),clampi(roundi(point.y),0,image.get_height()-1)).get_luminance()
+			var kind:="visible" if battle.visibility.is_visible(world) else ("explored" if battle.visibility.is_explored(world) else "unknown")
+			var actual:=image.get_pixel(px,py).get_luminance()
 			observed[kind].append(actual)
 	var report:={}
 	for key in observed:

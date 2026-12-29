@@ -1,6 +1,8 @@
 extends RefCounted
-## Rules are fixed for a process. Incompatible changes bump SaveFormat.VERSION.
+## The save generation stays at v1. A different grid encoding changes the
+## simulation fingerprint so old raster masks cannot become map cells.
 const ABI := preload("res://app/saves/save_format.gd").RULES_ABI
+const GRID_MODEL := "senser/occupied-neighbors/med-exploration"
 ## Code behavior changes require an ABI review; source/export integrity stays in rules_manifest.
 const CATALOG_FIELDS := {
 	"unit_definitions.json": ["units"],
@@ -45,7 +47,7 @@ static func fingerprint(records: Dictionary) -> String:
 	var ordered := {}
 	for key in keys:
 		if CATALOG_FIELDS.has(key): ordered[str(key)] = records[key]
-	return (ABI+JSON.stringify(ordered)).sha256_text()
+	return (ABI+GRID_MODEL+JSON.stringify(ordered)).sha256_text()
 
 static func rule_projection(name: String, data: Dictionary) -> Dictionary:
 	var result := {}

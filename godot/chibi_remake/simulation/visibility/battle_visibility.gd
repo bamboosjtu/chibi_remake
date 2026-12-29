@@ -1,10 +1,10 @@
 extends RefCounted
-## 探索状态不依赖渲染节点；读档、无视图模拟与小地图共用。
-## 44×22 世界像素是一格等距地面，遮罩用半格采样，保持原版阶梯轮廓。
-const CELL := Vector2(22, 11)
+## Logical planes use MED coordinates (A, B), independent of the terrain bitmap.
+const Grid = preload("res://simulation/navigation/range_grid.gd")
 const Catalog = preload("res://simulation/definitions/rule_catalog.gd")
 var width := 0
 var height := 0
+var world_size := Vector2.ZERO
 var explored := PackedByteArray()
 var current := PackedByteArray()
 var revision := 0
@@ -15,11 +15,14 @@ var full_reveal := false
 func set_full_reveal(enabled: bool) -> void:
 	if full_reveal == enabled: return
 	full_reveal = enabled
-	for i in range(current.size()): current[i] = 1 if full_reveal or reveals[i] > 0 else 0
+	for i in range(current.size()): _refresh(i)
 	revision += 1
 
-func setup(size: Vector2) -> void:
-	width = ceili(size.x / CELL.x); height = ceili(size.y / CELL.y)
+func setup(size: Vector2, dimensions := Vector2i.ZERO) -> void:
+	world_size = size
+	# Unpadded synthetic worlds may only supply their pixel extent.
+	width = dimensions.x if dimensions.x > 0 else ceili(size.x / (2 * Grid.HALF_TILE.x))
+	height = dimensions.y if dimensions.y > 0 else ceili(size.y / Grid.HALF_TILE.y)
 	explored.resize(width * height); explored.fill(0)
 	current.resize(width * height); current.fill(1 if full_reveal else 0)
 	reveals.resize(width * height); reveals.fill(0)
@@ -31,97 +34,119 @@ static func _farsight_cells() -> float:
 static func effective_vision(unit: Dictionary) -> float:
 	return _farsight_cells() if int(unit.get("farsight_t", 0)) > 0 else maxf(0.0, float(unit.get("vision", 0)))
 
-func _cells(position: Vector2, vision: float) -> PackedInt32Array:
-	var cells := PackedInt32Array()
-	var radius := (vision + 0.5) * 2.0
-	var centre := position / CELL
-	for y in range(maxi(0, floori(centre.y - radius)), mini(height, ceili(centre.y + radius) + 1)):
-		for x in range(maxi(0, floori(centre.x - radius)), mini(width, ceili(centre.x + radius) + 1)):
-			if absf(x + 0.5 - centre.x) + absf(y + 0.5 - centre.y) <= radius:
-				cells.append(y * width + x)
-	return cells
-
-func _reveal(cells: PackedInt32Array, change: int) -> bool:
+## 4591C0 explores the full diamond. 457E60 counts only its interior plus
+## the origin. Clip after calculating the two edge cells of each scanline.
+func _footprint(center: Vector2i, radius: int, discover: bool, cells: PackedInt32Array) -> bool:
 	var changed := false
-	for index in cells:
-		reveals[index] += change
-		var visible := 1 if reveals[index] > 0 else 0
-		if current[index] != visible: changed = true
-		current[index] = 1 if full_reveal else visible
-		if visible == 1 and explored[index] == 0:
-			explored[index] = 1; changed = true
+	var half_x := 2 * center.x + (center.y & 1)
+	for y in range(maxi(0, center.y - 2 * radius), mini(height, center.y + 2 * radius + 1)):
+		var span := 2 * radius - absi(y - center.y)
+		var left := (half_x - (y & 1) - span) >> 1
+		var right := left + span
+		for x in range(maxi(0, left), mini(width, right + 1)):
+			var index := y * width + x
+			if discover and not explored[index]:
+				explored[index] = 1
+				_refresh(index)
+				changed = true
+			if radius == 0 or (x > left and x < right): cells.append(index)
 	return changed
 
-## Both footprints are sorted by row-major index. Shared cells keep their
-## reveal count, avoiding a full remove/add and transient fog invalidations.
+func _refresh(index: int) -> bool:
+	var visible := int(full_reveal or (reveals[index] > 0 and explored[index] != 0))
+	if current[index] == visible: return false
+	current[index] = visible
+	return true
+
+## Both footprints are sorted by logical index. Keep shared cells unchanged.
 func _replace(previous: PackedInt32Array, next: PackedInt32Array) -> bool:
-	var removed:=PackedInt32Array();var added:=PackedInt32Array();var a:=0;var b:=0
-	while a<previous.size() and b<next.size():
-		if previous[a]==next[b]:a+=1;b+=1
-		elif previous[a]<next[b]:removed.append(previous[a]);a+=1
-		else:added.append(next[b]);b+=1
-	while a<previous.size():removed.append(previous[a]);a+=1
-	while b<next.size():added.append(next[b]);b+=1
-	var changed:=_reveal(removed,-1)
-	return _reveal(added,1) or changed
+	var changed := false
+	var a := 0
+	var b := 0
+	while a < previous.size() or b < next.size():
+		if b == next.size() or (a < previous.size() and previous[a] < next[b]):
+			reveals[previous[a]] -= 1
+			changed = _refresh(previous[a]) or changed
+			a += 1
+		elif a == previous.size() or previous[a] > next[b]:
+			reveals[next[b]] += 1
+			changed = _refresh(next[b]) or changed
+			b += 1
+		else:
+			a += 1; b += 1
+	return changed
 
 func update(units: Array, player: int) -> void:
 	var kernel:=preload("res://simulation/native/math_kernel.gd").get_kernel()
 	if kernel==null:
 		update_script(units,player);return
-	var result: Array=kernel.update_visibility(units,player,width,height,CELL,current,explored,reveals,_sources,full_reveal,_farsight_cells())
+	var result: Array=kernel.update_visibility(units,player,width,height,Grid.HALF_TILE,current,explored,reveals,_sources,full_reveal,_farsight_cells())
 	current=result[1];explored=result[2];reveals=result[3]
 	if result[0]:revision+=1
 
-func update_script(units: Array, player: int) -> void:
+func update_script(units: Array, player: int, restoring := false) -> void:
 	var active := {}
 	var changed := false
 	for i in range(units.size()):
 		var unit: Dictionary = units[i]
 		if not unit.alive or float(unit.get("die_t", -1)) >= 0 or int(unit.owner) != player or unit.get("attached", false) or int(unit.get("site_inside_uid", -1)) >= 0: continue
-		# 已建成建筑也提供视野（箭楼/城门/民居/基地）；工地不提供。
 		if unit.is_building and bool(unit.get("site", false)): continue
 		var key := "u%d" % int(unit.uid) if unit.has("uid") else "i%d" % i
 		active[key] = true
-		var position := Vector2(floorf(float(unit.ax) / 11) * 11, floorf(float(unit.ay) / 5.5) * 5.5)
-		var vision := effective_vision(unit)
+		var position := Grid.cell(Vector2(unit.ax, unit.ay))
+		var vision := int(effective_vision(unit))
 		var old: Dictionary = _sources.get(key, {})
-		if not old.is_empty() and old.position == position and old.vision == vision: continue
-		var cells := _cells(position, vision)
+		var moved: bool = old.is_empty() or old.position != position
+		if not moved and old.vision == vision: continue
+		var cells := PackedInt32Array()
+		# Changing the sight flag in place does not explore new ground (45FC13).
+		changed = _footprint(position, vision, moved and not restoring, cells) or changed
 		changed = _replace(old.get("cells",PackedInt32Array()),cells) or changed
 		_sources[key] = {"position":position,"vision":vision,"cells":cells}
 	for key in _sources.keys():
 		if active.has(key): continue
-		changed = _reveal(_sources[key].cells, -1) or changed
+		changed = _replace(_sources[key].cells, PackedInt32Array()) or changed
 		_sources.erase(key)
 	if changed: revision += 1
 
+func _index(point: Vector2) -> int:
+	var c := Grid.cell(point)
+	if c.x < 0 or c.y < 0 or c.x >= width or c.y >= height: return -1
+	return c.y * width + c.x
+
 func is_visible(pos: Vector2) -> bool:
-	var x := floori(pos.x / CELL.x); var y := floori(pos.y / CELL.y)
-	return x >= 0 and y >= 0 and x < width and y < height and current[y * width + x] != 0
+	var index := _index(pos)
+	return index >= 0 and current[index] != 0
 
 func is_explored(pos: Vector2) -> bool:
-	var x := floori(pos.x / CELL.x); var y := floori(pos.y / CELL.y)
-	return x >= 0 and y >= 0 and x < width and y < height and explored[y * width + x] != 0
+	var index := _index(pos)
+	return index >= 0 and explored[index] != 0
 
 func snapshot() -> String:
 	return Marshalls.raw_to_base64(explored)
 
 func valid_snapshot(encoded: Variant) -> bool:
-	if not encoded is String: return false
-	if encoded == "": return true # 旧 v4 快照没有探索字段。
-	if encoded.length() != 4 * ceili(float(width * height) / 3.0): return false
+	return valid_encoding(encoded, width * height)
+
+## The slot catalog can check the encoding without opening a map. A candidate
+## world additionally checks the exact logical cell count before restore.
+static func valid_encoding(encoded: Variant, count := -1) -> bool:
+	if not encoded is String or encoded.is_empty(): return false
+	if encoded.length() % 4 != 0: return false
+	if count >= 0 and encoded.length() != 4 * ceili(float(count) / 3.0): return false
 	var syntax := RegEx.new()
 	syntax.compile("^[A-Za-z0-9+/]*={0,2}$")
 	if syntax.search(encoded) == null: return false
 	var bytes := Marshalls.base64_to_raw(encoded)
-	if bytes.size() != width * height: return false
+	if count >= 0 and bytes.size() != count: return false
+	if Marshalls.raw_to_base64(bytes) != encoded: return false
 	for b in bytes:
 		if b > 1: return false
 	return true
 
 func restore(encoded: String, units: Array, player: int) -> void:
-	explored.fill(0)
-	if encoded != "": explored = Marshalls.base64_to_raw(encoded)
+	explored = Marshalls.base64_to_raw(encoded)
 	current.fill(1 if full_reveal else 0); reveals.fill(0); _sources.clear()
-	revision += 1; update(units, player)
+	# Rebuild overlap counters, including covered cells still hidden after
+	# a stationary far-sight cast. Loading is not a new exploration event.
+	revision += 1; update_script(units, player, true)

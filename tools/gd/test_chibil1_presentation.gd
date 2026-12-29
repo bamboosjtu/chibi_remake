@@ -98,7 +98,7 @@ func _run() -> void:
 	scout.ax = 2000.0
 	state.update([scout], 2)
 	assert(not state.is_visible(Vector2(500, 500)) and state.is_visible(Vector2(2000, 500)))
-	assert(state.snapshot() != previous and state.explored[floori(500 / 11.0) * state.width + floori(500 / 22.0)] == 1)
+	assert(state.snapshot() != previous and state.is_explored(Vector2(500,500)))
 	var after_move: String = state.snapshot()
 	state.restore(after_move, [scout], 2)
 	assert(state.snapshot() == after_move)

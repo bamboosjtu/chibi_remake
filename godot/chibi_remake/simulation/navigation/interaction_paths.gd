@@ -4,6 +4,8 @@ var _nav: NavRuntime
 ## interaction paths: composed battle behavior.
 const State = preload("res://simulation/state/battle_state.gd")
 const Config = preload("res://simulation/definitions/battle_config.gd")
+const RangeGrid = preload("res://simulation/navigation/range_grid.gd")
+const Footprint = preload("res://simulation/navigation/unit_footprint.gd")
 var battle: State
 var _dep_command_groups: Object
 var _dep_movement: Object
@@ -103,21 +105,63 @@ func _edge_neighbors(o: Dictionary, exclude_uid := -1, require_free := false, ow
 				out.append(n)
 	return out
 
-# 城门转角和船坞的外沿格可能被墙隔开，或离攻击锚点太远。
-# 近战重试时按战斗的距离和射线规则筛选落脚点，保留双方自身占格。
-func _building_contact(u: Dictionary, building: Dictionary, cell: Vector2i, point: Vector2, reach: float) -> bool:
-	var anchor: Vector2i = _dep_spatial_index._unit_cell(building)
-	var target := Vector2(building.ax, building.ay)
-	if maxi(absi(cell.x - anchor.x), absi(cell.y - anchor.y)) > 2 and point.distance_squared_to(target) > reach * reach:
-		return false
+## CB 424E02: compare each source cell to the first ring of occupied
+## target cells. Keep the wall check on this contact, not the anchor ray.
+func _melee_contact(sources: Array, targets: Array, layer: int) -> bool:
+	var rows := int(battle.map_data.rows)
+	var cols := int(battle.map_data.cols)
 	var ignore := {}
-	for occupied in _footprint_cells(building): ignore[occupied] = true
-	for occupied in preload("res://simulation/navigation/unit_footprint.gd").shape(int(u.unit), cell): ignore[occupied] = true
-	return _nav.contact_clear(point, target, ignore, _dep_command_groups._nav_layer(u))
+	for source: Vector2i in sources:
+		if not RangeGrid.in_bounds(source,rows,cols): continue
+		for target: Vector2i in targets:
+			if RangeGrid.distance(source,target) != 1 or not RangeGrid.in_bounds(target,rows,cols): continue
+			if ignore.is_empty():
+				for cell in sources: ignore[cell] = true
+				for cell in targets: ignore[cell] = true
+			if _nav.contact_clear(_nav.anchor_of(source.x,source.y),_nav.anchor_of(target.x,target.y),ignore,layer):
+				return true
+	return false
 
-func _edge_interaction_path(u: Dictionary, o: Dictionary, reserved := {}, max_body := -1.0, melee_reach := -1.0) -> Array:
+## Invert the attacker's footprint: any body cell can be the one adjacent
+## to the target. Offsets share y across both tables; x uses anchor parity.
+func _melee_anchors(targets: Array, cls: int) -> Array:
+	var rows := int(battle.map_data.rows)
+	var cols := int(battle.map_data.cols)
+	var even := Footprint.offsets(cls,0)
+	var odd := Footprint.offsets(cls,1)
+	var anchors := {}
+	for target: Vector2i in targets:
+		if not RangeGrid.in_bounds(target,rows,cols): continue
+		for cell: Vector2i in RangeGrid.ring(target,1):
+			if cell in targets or not RangeGrid.in_bounds(cell,rows,cols): continue
+			for i in even.size():
+				var offset: Vector2i = odd[i] if (cell.y-even[i].y)&1 else even[i]
+				anchors[cell-offset] = true
+	return anchors.keys()
+
+func _melee_attack_path(u: Dictionary, target: Dictionary) -> Array:
+	var targets := _footprint_cells(target)
+	var kind := int(u.unit)
+	var layer: int = _dep_command_groups._nav_layer(u)
+	var origin := Vector2(u.ax,u.ay)
+	var candidates := _melee_anchors(targets,Footprint.class_of(kind))
+	candidates.sort_custom(func(a: Vector2i,b: Vector2i):
+		var d1 := origin.distance_squared_to(_nav.anchor_of(a.x,a.y))
+		var d2 := origin.distance_squared_to(_nav.anchor_of(b.x,b.y))
+		return a < b if d1 == d2 else d1 < d2)
+	for cell: Vector2i in candidates:
+		if not _dep_spatial_index._unit_placement_free(cell,kind,layer,int(u.uid)): continue
+		var body := Footprint.shape(kind,cell)
+		if body.any(func(c): return c in targets) or not _melee_contact(body,targets,layer): continue
+		var point := _nav.anchor_of(cell.x,cell.y)
+		if origin.is_equal_approx(point): continue
+		var path: Array = _dep_movement._path_to(u,point,true)
+		if not path.is_empty() and _nav.cell_of_px(path.back().x,path.back().y) == cell: return path
+	return []
+
+func _edge_interaction_path(u: Dictionary, o: Dictionary, reserved := {}, max_body := -1.0) -> Array:
 	var ucell: Vector2i = _dep_spatial_index._unit_cell(u)
-	if melee_reach < 0.0 and _edge_cell_distance(u, o) == Config.EDGE_DISTANCE and not reserved.has(ucell) \
+	if _edge_cell_distance(u, o) == Config.EDGE_DISTANCE and not reserved.has(ucell) \
 			and (max_body < 0.0 or _dist_to_obj(u, o) <= max_body):
 		return [Vector2(u.ax, u.ay)]
 	var origin := Vector2(float(u.ax), float(u.ay))
@@ -127,7 +171,6 @@ func _edge_interaction_path(u: Dictionary, o: Dictionary, reserved := {}, max_bo
 		if reserved.has(c): continue
 		var point := _nav.anchor_of(c.x, c.y)
 		if max_body >= 0.0 and _dist_to_obj({"ax": point.x, "ay": point.y}, o) > max_body: continue
-		if melee_reach >= 0.0 and not _building_contact(u, o, c, point, melee_reach): continue
 		var path: Array = _dep_movement._path_to(u, point, true)
 
 		if not path.is_empty() and _nav.cell_of_px(path.back().x, path.back().y) == c: return path

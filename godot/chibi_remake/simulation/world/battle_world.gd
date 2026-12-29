@@ -127,7 +127,8 @@ func set_ai_enabled(enabled: bool) -> void:
 
 func prepare_map() -> void:
 	nav.setup(state.map_data)
-	visibility.setup(Vector2(float(state.map_data.terrainW), float(state.map_data.terrainH)))
+	visibility.setup(Vector2(state.map_data.terrainW, state.map_data.terrainH),
+		Vector2i(state.map_data.rows, state.map_data.cols))
 
 func seed_map_units() -> bool:
 	if not state.units.is_empty(): return false

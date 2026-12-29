@@ -2,6 +2,18 @@
   "description": "On-demand architecture, gameplay, media, rendering and performance regressions.",
   "tests": [
     {
+      "script": "test_attack_contact",
+      "markers": ["ATTACK RINGS PASS", "ATTACK FOOTPRINT PASS", "ATTACK APPROACH PASS"],
+      "args": ["--noview"],
+      "timeout": 120
+    },
+    {
+      "script": "test_local_target_scan",
+      "markers": ["LOCAL TARGET SCAN PASS"],
+      "args": ["--noview"],
+      "timeout": 120
+    },
+    {
       "script": "test_harvest_commands",
       "markers": ["HARVEST COMMANDS PASS", "HARVEST SAVES PASS"],
       "args": ["--noview"],
@@ -102,6 +114,7 @@
     {
       "script": "test_visibility_rules",
       "markers": [
+        "VISIBILITY DIFFERENCE PASS",
         "VISIBILITY OVERLAP PASS overlapping sources / remove one / no passenger reveal / incremental movement",
         "VISIBILITY FARSIGHT PASS fixed10 / expiry memory / snapshot cache rebuilt / larger base radius replaced",
         "VISIBILITY EXECUTION PASS passenger timers / hold preserves idle / explicit attack / towers both sides / no AI-versus-AI / stationary"

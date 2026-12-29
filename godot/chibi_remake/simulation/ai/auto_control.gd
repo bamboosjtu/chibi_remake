@@ -28,7 +28,7 @@ func _step_auto_control() -> void:
 		if str(unit.get("team_kind", "")) == "worker": continue
 		if not CombatRules.can_attack(unit) or Roles.is_worker(int(unit.unit)): continue
 		if _dep_stratagems.active(unit) or not unit.get("effect_tasks", []).is_empty(): continue
-		var target: Dictionary = _dep_combat._nearest_enemy(unit, extent)
+		var target: Dictionary = _dep_combat._nearest_visible_enemy(unit, extent)
 		if not target.is_empty():
 			_dep_player_commands.apply_autonomous("attack", battle.player_owner, int(unit.uid), int(target.uid))
 

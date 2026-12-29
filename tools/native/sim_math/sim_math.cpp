@@ -221,15 +221,38 @@ class ChibiSimulationMath : public RefCounted {
         }
         return result;
     }
-    bool line_contact(const Dictionary &u, const Dictionary &t, const Geometry &g) {
-        auto ignore = foot(u, g);
-        auto other = foot(t, g);
-        ignore.insert(ignore.end(), other.begin(), other.end());
-        return ray(Vector2(double(u[k.ax]), double(u[k.ay])),
-                   Vector2(double(t[k.ax]), double(t[k.ay])), g, [&](Vector2i c) {
-                       return std::find(ignore.begin(), ignore.end(), c) != ignore.end() ||
-                              !g.solid(c);
-                   });
+    // Mirror RangeGrid on the staggered map. Odd rows start half a tile east.
+    static int ring_distance(Vector2i a, Vector2i b) {
+        int dx = 2 * (b.x - a.x) + (b.y & 1) - (a.y & 1);
+        return (std::abs(dx) + std::abs(b.y - a.y)) / 2;
+    }
+    static bool combat_cell(Vector2i c, const Geometry &g) {
+        return c.x > 1 && c.x < g.rows - 1 && c.y > 3 && c.y < g.cols - 3;
+    }
+    bool attack_in_reach(const Dictionary &u, const Dictionary &t, double range, const Geometry &g) {
+        auto targets = foot(t, g);
+        if (range > 1) {
+            const auto origin = g.cell(double(u[k.ax]), double(u[k.ay]));
+            for (auto dst : targets) {
+                if (!combat_cell(dst, g)) continue;
+                int r = ring_distance(origin, dst);
+                if (r > 0 && r <= range) return true;
+            }
+            return false;
+        }
+        auto sources = foot(u, g);
+        auto clear = [&](Vector2i c) {
+            return std::find(sources.begin(), sources.end(), c) != sources.end() ||
+                   std::find(targets.begin(), targets.end(), c) != targets.end() || !g.solid(c);
+        };
+        for (auto src : sources) {
+            if (!combat_cell(src, g)) continue;
+            for (auto dst : targets) {
+                if (combat_cell(dst, g) && ring_distance(src, dst) == 1 &&
+                    ray(g.anchor(src), g.anchor(dst), g, clear)) return true;
+            }
+        }
+        return false;
     }
     bool body_clear(Vector2 a, Vector2 b, const Geometry &g, int cls) {
         if (b.x < 0 || b.y < 0 || b.x >= g.tw || b.y >= g.th)
@@ -426,18 +449,18 @@ class ChibiSimulationMath : public RefCounted {
         bool changed = false;
         uint8_t *now = current.ptrw(), *memory = explored.ptrw();
         int32_t *counts = reveals.ptrw();
+        auto refresh = [&](int64_t index) {
+            uint8_t visible = full_reveal || (counts[index] > 0 && memory[index] != 0);
+            if (now[index] != visible) {
+                now[index] = visible;
+                changed = true;
+            }
+        };
         auto reveal = [&](const PackedInt32Array &cells, int change) {
             for (int64_t i = 0; i < cells.size(); ++i) {
                 auto index = cells[i];
                 counts[index] += change;
-                uint8_t visible = counts[index] > 0 ? 1 : 0;
-                if (now[index] != visible)
-                    changed = true;
-                now[index] = full_reveal ? 1 : visible;
-                if (visible == 1 && memory[index] == 0) {
-                    memory[index] = 1;
-                    changed = true;
-                }
+                refresh(index);
             }
         };
         for (int64_t i = 0; i < units.size(); ++i) {
@@ -449,26 +472,39 @@ class ChibiSimulationMath : public RefCounted {
             String key = u.has(k.uid) ? String("u") + String::num_int64(integer(u, k.uid))
                                       : String("i") + String::num_int64(i);
             active[key] = true;
-            Vector2 position(std::floor(double(u[k.ax]) / 11) * 11,
-                             std::floor(double(u[k.ay]) / 5.5) * 5.5);
-            double vision = integer(u, "farsight_t") > 0
-                                ? farsight_cells
-                                : std::max(0.0, double(u.get(k.vision, 0.0)));
+            // The logical grid uses the anchor row's parity (RangeGrid.cell).
+            Vector2 point{real_t(double(u[k.ax])), real_t(double(u[k.ay]))};
+            int row = int(std::round((point.y - cell.x) / cell.y));
+            int column = int(std::round((point.x - cell.x * (1 + (row & 1))) / (2.0 * cell.x)));
+            Vector2i position(column, row);
+            int vision = integer(u, "farsight_t") > 0 ? int(farsight_cells)
+                                                       : std::max(0, int(double(u.get(k.vision, 0.0))));
             Variant raw_old = sources.get(key, Variant());
             Dictionary old =
                 raw_old.get_type() == Variant::DICTIONARY ? Dictionary(raw_old) : Dictionary();
-            if (!old.is_empty() && Vector2(old[k.position]) == position &&
-                double(old[k.vision]) == vision)
+            bool moved = old.is_empty() || Vector2i(old[k.position]) != position;
+            if (!moved && int64_t(old[k.vision]) == vision)
                 continue;
             PackedInt32Array cells;
-            double radius = (vision + 0.5) * 2;
-            Vector2 centre = position / cell;
-            for (int y = std::max(0, int(std::floor(centre.y - radius)));
-                 y < std::min(int(height), int(std::ceil(centre.y + radius)) + 1); ++y)
-                for (int x = std::max(0, int(std::floor(centre.x - radius)));
-                     x < std::min(int(width), int(std::ceil(centre.x + radius)) + 1); ++x)
-                    if (std::abs(x + 0.5 - centre.x) + std::abs(y + 0.5 - centre.y) <= radius)
-                        cells.push_back(y * width + x);
+            // SENSER rings have 8r cells. The outermost ring only explores.
+            // A stationary change of vision adjusts coverage, never exploration.
+            int half_x = 2 * column + (row & 1);
+            for (int y = std::max(0, row - 2 * vision);
+                 y <= std::min(int(height) - 1, row + 2 * vision); ++y) {
+                int span = 2 * vision - std::abs(y - row);
+                int left = (half_x - (y & 1) - span) / 2;
+                int right = left + span;
+                for (int x = std::max(0, left); x <= std::min(int(width) - 1, right); ++x) {
+                    int64_t index = y * width + x;
+                    if (moved && !memory[index]) {
+                        memory[index] = 1;
+                        changed = true;
+                        refresh(index);
+                    }
+                    if (vision == 0 || (x > left && x < right))
+                        cells.push_back(int32_t(index));
+                }
+            }
             PackedInt32Array before = old.get(k.source_cells, PackedInt32Array()), removed, added;
             int64_t a = 0, b = 0;
             while (a < before.size() && b < cells.size()) {
@@ -574,49 +610,51 @@ class ChibiSimulationMath : public RefCounted {
         u[k.wait] = int64_t(0);
         return true;
     }
-    int64_t prepare_attack(Dictionary u, const Dictionary &t, double range, double width,
-                           bool tower) {
+    bool step_facing_attack(Dictionary &u, const Dictionary &t, bool tower) {
         Vector2 offset(double(t[k.ax]) - double(u[k.ax]), double(t[k.ay]) - double(u[k.ay]));
         u[k.dir] = int64_t(std::round(double(offset.angle()) /
                                       (3.1415926535897932384626433832795 / 4.0))) &
                    7;
-        bool strike = step_clock(u, attack_state, integer(t, k.uid), tower);
-        double reach = range * width;
-        return (strike ? 1 : 0) | (double(offset.length_squared()) <= reach * reach ? 2 : 0);
+        return step_clock(u, attack_state, integer(t, k.uid), tower);
     }
-    int64_t prepare_combat(Dictionary u, const Dictionary &t, double range, double width,
+    int64_t prepare_attack(Dictionary u, const Dictionary &t, double range, double width,
+                           bool tower) {
+        // Standalone anchor probe. World simulation always uses prepare_combat.
+        bool strike = step_facing_attack(u, t, tower);
+        auto cell = [&](const Dictionary &unit) {
+            Vector2 p{real_t(double(unit[k.ax])), real_t(double(unit[k.ay]))};
+            int row = int(std::round((p.y - width * .5) / (width * .25)));
+            return Vector2i(int(std::round((p.x - width * .5 * (1 + (row & 1))) / width)), row);
+        };
+        int r = ring_distance(cell(u), cell(t));
+        return (strike ? 1 : 0) | (r > 0 && r <= range ? 2 : 0);
+    }
+    int64_t prepare_combat(Dictionary u, const Dictionary &t, double range, double /*width*/,
                            bool tower, const Dictionary &context) {
-        int64_t flags = prepare_attack(u, t, range, width, tower);
-        bool reach = (flags & 2) != 0;
-        if (range <= 1) {
-            auto q = query(context, k.native_query);
-            auto uid = integer(u, k.uid, -1);
-            double ax = double(u[k.ax]), ay = double(u[k.ay]), bx = double(t[k.ax]),
-                   by = double(t[k.ay]);
-            auto target = integer(t, k.uid), atype = integer(u, k.unit), btype = integer(t, k.unit);
-            if (q) {
-                auto found = q->contacts.find(uid);
-                if (found != q->contacts.end()) {
-                    const auto &row = found->second;
-                    if (row.ax == ax && row.ay == ay && row.bx == bx && row.by == by &&
-                        row.target == target && row.attacker_type == atype &&
-                        row.target_type == btype && row.range == range)
-                        return (flags & 1) | (row.clear ? 2 : 0);
-                }
-            }
-            Geometry g(context, water_layer(u, context), k, q);
-            if (!reach) {
-                auto a = g.cell(ax, ay), b = g.cell(bx, by);
-                reach = std::max(std::abs(a.x - b.x), std::abs(a.y - b.y)) <= 2;
-            }
-            reach = reach && line_contact(u, t, g);
-            if (q) {
-                if (q->contacts.size() >= 4096)
-                    q->contacts.clear();
-                q->contacts[uid] = {ax, ay, bx, by, range, target, atype, btype, reach};
+        int64_t flags = step_facing_attack(u, t, tower) ? 1 : 0;
+        auto q = query(context, k.native_query);
+        auto uid = integer(u, k.uid, -1);
+        double ax = double(u[k.ax]), ay = double(u[k.ay]), bx = double(t[k.ax]),
+               by = double(t[k.ay]);
+        auto target = integer(t, k.uid), atype = integer(u, k.unit), btype = integer(t, k.unit);
+        if (q) {
+            auto found = q->contacts.find(uid);
+            if (found != q->contacts.end()) {
+                const auto &row = found->second;
+                if (row.ax == ax && row.ay == ay && row.bx == bx && row.by == by &&
+                    row.target == target && row.attacker_type == atype &&
+                    row.target_type == btype && row.range == range)
+                    return flags | (row.clear ? 2 : 0);
             }
         }
-        return (flags & 1) | (reach ? 2 : 0);
+        Geometry g(context, water_layer(u, context), k, q);
+        bool reach = attack_in_reach(u, t, range, g);
+        if (q) {
+            if (q->contacts.size() >= 4096)
+                q->contacts.clear();
+            q->contacts[uid] = {ax, ay, bx, by, range, target, atype, btype, reach};
+        }
+        return flags | (reach ? 2 : 0);
     }
     bool overlap_at(const Dictionary &table, Vector2i cell, int64_t uid) {
         Variant raw = table.get(cell, Variant());
@@ -695,6 +733,11 @@ class ChibiSimulationMath : public RefCounted {
             (double(u.get(k.attack, 0.0)) <= 0 && double(u.get(k.attack_b, 0.0)) <= 0))
             return -1;
         if (units.size() != indexed_size || !UtilityFunctions::is_same(units, indexed))
+            return -1;
+        // Complete an in-progress approach using the movement service. Falling
+        // back before status/clock updates prevents two advances on this tick.
+        Variant route = u.get(k.path, Variant());
+        if (route.get_type() == Variant::ARRAY && integer(u, k.pi) < Array(route).size())
             return -1;
         Variant raw = u.get(k.target_record, Variant());
         if (raw.get_type() != Variant::DICTIONARY)

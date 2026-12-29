@@ -36,6 +36,7 @@ static func valid(data: Dictionary) -> bool:
 	if not valid_header(data) or data.get("kind")!="save": return false
 	if not data.get("map") is String or data.map.is_empty() or not data.get("units") is Array: return false
 	if not valid_collections(data) or not data.get("simulation") is Dictionary: return false
+	if not preload("res://simulation/visibility/battle_visibility.gd").valid_encoding(data.simulation.get("explored")): return false
 	# A pre-release save can have the same numeric version. Reject it before
 	# the slot catalog or backup rotation treats it as a usable record.
 	if data.simulation.get("rulesRevision") != preload("res://app/saves/rules_identity.gd").current(): return false

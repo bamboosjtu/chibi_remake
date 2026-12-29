@@ -122,7 +122,8 @@ func _prepare_action(u: Dictionary, delta: float) -> bool:
 	# 箭楼独立守卫，AI之间不互相射击。
 	var tower := _is_tower(u)
 	if tower and u.state == "idle" and not bool(u.get("site", false)) and int(u.get("confused_t", 0)) <= 0:
-		var enemy: Dictionary = _dep_combat._nearest_enemy(u, float(u.atk_range) * battle.tile_w)
+		var sight := preload("res://simulation/visibility/battle_visibility.gd").effective_vision(u)
+		var enemy: Dictionary = _dep_combat._nearest_enemy(u, int(sight))
 		if not enemy.is_empty():
 			CombatState.set_target(u, enemy); u.state = "attack"
 	if u.state == "idle" and not bool(u.get("hold", false)) and not (u.get("officer", {}) as Dictionary).is_empty():

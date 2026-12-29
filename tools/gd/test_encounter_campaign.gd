@@ -59,6 +59,7 @@ func run() -> void:
 	var enemy: Dictionary = b.units.filter(func(u): return int(u.owner)!=int(hero.owner) and int(u.owner)!=0 and not bool(u.is_building))[0]
 	var origin := Vector2(hero.ax, hero.ay)
 	enemy.ax=origin.x+100; enemy.ay=origin.y; enemy.vision=8
+	b.world.battle_simulation._place_unit(enemy)
 	for u in [hero, enemy]+workers: b.world.command_groups._cancel_unit_command(u)
 	b.visibility.update(b.units,b.player_owner)
 	_encounters(hero,workers,enemy)

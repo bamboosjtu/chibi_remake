@@ -1,0 +1,166 @@
+extends "test_contact_and_occupancy.gd"
+## CB 424C70 and 45D6BC. Freeze pursuit to distinguish an immediate strike
+## from a later hit after walking. The assertions exercise the real clock.
+const Kernel = preload("res://simulation/native/math_kernel.gd")
+
+func run() -> void:
+	root.get_node("Game").current_map = "chibil1"
+	var scene = load("res://main.tscn").instantiate()
+	root.add_child(scene)
+	scene.set_process(false)
+	template = scene.units.filter(func(u): return int(u.unit)==32)[0].duplicate(true)
+	metadata = scene.map_data.units.duplicate(true)
+	scene.scene.ready_to_save = false
+	scene.free()
+	var previous: bool = Kernel.force_script
+	for scripted in [true,false]:
+		if not scripted and (previous or Kernel.get_kernel(true)==null): continue
+		Kernel.force_script = scripted
+		check_rings()
+		check_footprints()
+		check_turn_and_interrupt()
+		check_approach()
+	Kernel.force_script = previous
+	sim.free()
+	done = true
+	quit()
+
+func pair(source: Vector2i, destination: Vector2i, attacker := 32, target := 32) -> Array:
+	var a := make(1,3,attacker,source)
+	var b := make(2,2,target,destination)
+	b.is_building = target < 27
+	a.clips = {"walk":[[0,1,2,3]]}
+	install([a,b])
+	a.state = "attack"
+	a.target = b
+	return [a,b]
+
+func stationary(units: Array, should_hit: bool, label: String) -> void:
+	var a: Dictionary = units[0]
+	var b: Dictionary = units[1]
+	var start := Vector2(a.ax,a.ay)
+	a.repath = 10000.0
+	for tick in 4:
+		sim.world.combat.step_attack(a,sim.SIM_DT,false)
+	assert(Vector2(a.ax,a.ay)==start)
+	assert((b.hp < 1000.0) == should_hit, label+" hit="+str(b.hp < 1000.0))
+
+func check_rings() -> void:
+	blank()
+	# Independent first-ring offsets from the two SENSER tables.
+	for parity in 2:
+		var origin := Vector2i(16,16+parity)
+		var left := parity-1
+		var right := parity
+		for dx in range(-2,3):
+			for dy in range(-4,5):
+				if dx==0 and dy==0: continue
+				var adjacent := (absi(dx)==1 and dy==0) or (dx==0 and absi(dy)==2) or (dx in [left,right] and absi(dy)==1)
+				var target := origin + Vector2i(dx,dy)
+				stationary(pair(origin,target),adjacent,"ring "+str([origin,target]))
+	for example in [[2,10,1,10,false],[1,10,2,10,false],[2,10,3,10,true],[38,10,39,10,false],[10,4,10,3,false],[10,36,10,37,false]]:
+		stationary(pair(Vector2i(example[0],example[1]),Vector2i(example[2],example[3])),example[4],"boundary "+str(example))
+	# A moving target leaves the first ring between windup and strike.
+	var units := pair(Vector2i(16,16),Vector2i(17,16))
+	var a: Dictionary = units[0]
+	var b: Dictionary = units[1]
+	a.repath = 1000.0
+	for tick in 2: sim.world.combat.step_attack(a,sim.SIM_DT,false)
+	assert(b.hp == 1000.0)
+	var away: Vector2 = sim.nav.anchor_of(18,16)
+	b.ax=away.x; b.ay=away.y; b.A=18; b.B=16
+	sim.world.battle_simulation._place_unit(b)
+	sim.world.combat.step_attack(a,sim.SIM_DT,false)
+	assert(b.hp==1000.0 and a.state=="attack")
+	print("ATTACK RINGS PASS even / odd / strict bounds / strike recheck")
+
+func check_footprints() -> void:
+	blank()
+	var origin := Vector2i(16,16)
+	for example in [[32,32,0,4,false],[32,24,0,4,true],[32,0,0,6,true],[32,0,0,7,false],
+			[32,32,2,2,false],[32,0,2,2,true],[41,32,0,-4,true],[43,32,0,-5,false],[41,0,0,-4,true]]:
+		var units := pair(origin, origin+Vector2i(example[2],example[3]), example[0],example[1])
+		stationary(units,example[4],"footprint "+str(example))
+	for example in [[0,12,32,true],[0,13,32,false],[6,0,32,true],[7,0,32,false],[3,6,32,true],[3,7,32,false],[0,16,0,true]]:
+		var units := pair(origin,origin+Vector2i(example[0],example[1]),45,example[2])
+		units[0].atk_range=6
+		units[0].repath=1000.0
+		for tick in 4: sim.world.combat.step_attack(units[0],sim.SIM_DT,false)
+		assert((not sim.projectiles.active.is_empty())==example[3],"ranged "+str(example))
+		sim.projectiles.active.clear()
+	print("ATTACK FOOTPRINT PASS both bodies / buildings / ranged rings")
+
+func check_turn_and_interrupt() -> void:
+	blank()
+	var units := pair(Vector2i(12,16),Vector2i(13,16))
+	var a: Dictionary = units[0]
+	var b: Dictionary = units[1]
+	# The target changes sides immediately before the strike. An old facing
+	# must not veto a valid new first-ring contact or defer it another period.
+	for tick in 2: sim.world.combat.step_attack(a,sim.SIM_DT,false)
+	assert(a.dir==0 and b.hp==1000.0)
+	var west: Vector2 = sim.nav.anchor_of(11,16)
+	b.ax=west.x; b.ay=west.y; b.A=11; b.B=16
+	sim.world.battle_simulation._place_unit(b)
+	sim.world.combat.step_attack(a,sim.SIM_DT,false)
+	assert(a.dir==4 and b.hp<1000.0)
+	# Stopping during approach cancels both the finishing step and any strike.
+	var position := Vector2(a.ax,a.ay)
+	a.ax -= 12
+	a.path=[position]; a.pi=0
+	sim.world.battle_simulation._place_unit(a)
+	sim.world.combat.step_attack(a,sim.SIM_DT,false)
+	assert(not a.path.is_empty() and not a.action_started)
+	assert(sim.world.command_groups.stop_selected([a]))
+	var stopped := Vector2(a.ax,a.ay)
+	var hp: float = b.hp
+	for tick in 8: sim.world.unit_actions._step_unit(a,sim.SIM_DT)
+	assert(a.path.is_empty() and a.target==null and Vector2(a.ax,a.ay)==stopped and b.hp==hp)
+
+func check_approach() -> void:
+	blank()
+	var moving := pair(Vector2i(12,16),Vector2i(13,16))
+	var walker: Dictionary = moving[0]
+	var center: Vector2 = sim.nav.anchor_of(12,16)
+	walker.ax = center.x - 12.0
+	walker.path = [center]
+	walker.pi = 0
+	walker.repath = 1.0
+	sim.world.battle_simulation._place_unit(walker)
+	for tick in 30:
+		var before := Vector2(walker.ax,walker.ay)
+		sim.world.unit_actions._step_unit(walker,sim.SIM_DT)
+		var point := Vector2(walker.ax,walker.ay)
+		assert(point.distance_to(before) <= sim.SPEED*sim.SIM_DT+0.01)
+		if moving[1].hp < 1000.0:
+			assert(point.is_equal_approx(center),"Pursuit cannot end and hit partway into a cell")
+			break
+	assert(moving[1].hp < 1000.0)
+	# An ally already occupies the first contact. Walk through that cell to
+	# the next legal waypoint without hitting while overlapping the ally.
+	blank()
+	moving = pair(Vector2i(12,16),Vector2i(13,16))
+	walker = moving[0]
+	var ally := make(3,3,32,Vector2i(12,16))
+	install([walker,moving[1],ally])
+	var landing: Vector2 = sim.nav.anchor_of(12,15)
+	walker.path=[landing]; walker.pi=0
+	for tick in 40:
+		sim.world.combat.step_attack(walker,sim.SIM_DT,false)
+		if moving[1].hp<1000.0: break
+	assert(Vector2(walker.ax,walker.ay).is_equal_approx(landing) and moving[1].hp<1000.0)
+	for example in [[32,32],[41,32],[41,0],[43,24]]:
+		blank()
+		var units := pair(Vector2i(10,10),Vector2i(20,18),example[0],example[1])
+		var a: Dictionary = units[0]
+		var b: Dictionary = units[1]
+		if b.is_building: sim.nav.rebuild_buildings(sim.units)
+		for tick in 480:
+			sim.world.combat.step_attack(a,sim.SIM_DT,false)
+			if b.hp<1000.0: break
+		assert(b.hp<1000.0,"approach "+str(example))
+		var anchor: Vector2i = sim.world.spatial_index._unit_cell(a)
+		assert(Vector2(a.ax,a.ay).is_equal_approx(sim.nav.anchor_of(anchor.x,anchor.y)))
+		for cell in sim.world.interaction_paths._footprint_cells(a):
+			assert(cell not in sim.world.interaction_paths._footprint_cells(b),"attacker must not occupy target")
+	print("ATTACK APPROACH PASS single / four-cell / mobile / building")

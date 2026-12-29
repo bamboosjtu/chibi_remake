@@ -25,7 +25,8 @@ func run() -> void:
 		assert(battle.state.get_instance_id()==identity and game.save_checksum(battle.saver.continuation_snapshot(game))==before)
 	# Changing only the envelope version of an old save must not admit it.
 	var stale := current.duplicate(true)
-	stale.simulation.rulesRevision = "1f953907845eaa15dd97312cb57eb66dd19d90e75d4c66a39228fdf743b583f5"
+	# c690094 used the same v1 header but its explored plane was a display raster.
+	stale.simulation.rulesRevision = "7dbb51154d27864aafc69cf724a00dee3361911b6e555906b3a36e43644ff407"
 	stale.erase("checksum"); stale.checksum = game.save_checksum(stale)
 	assert(game.verify_save_checksum(stale) and not game.is_valid_save(stale) and not game.can_rotate_save(stale))
 	assert(not battle.saver.apply_snapshot(stale) and battle.state.get_instance_id() == identity)

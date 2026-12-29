@@ -89,7 +89,7 @@
 | `hp` | 基础生命 |
 | `attack` / `attackB` | 攻击 A / B |
 | `defence` / `defenceB` | 防御 A / B |
-| `vision` | 视野（运行期缩放系数 1；揭雾按半格坐标 `(视野+0.5)×2` 换算半径） |
+| `vision` | 交错格视野圈数。新位置探索到最外圈，当前明区至其内一圈。 |
 | `range` | 射程（格） |
 | `mitig` / `mitig2` | 保留字段 |
 | `building` | 是否建筑 |

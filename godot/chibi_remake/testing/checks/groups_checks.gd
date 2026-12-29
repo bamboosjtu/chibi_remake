@@ -113,7 +113,7 @@ func _selftest_group() -> void:
 
 	# 警戒（原版 16132 → **模式 3**）：**取消当前命令 + 原地待命**，不是开关。
 	var h: Dictionary = mob[0]
-	var near = host.world.combat._nearest_enemy(h, float(h.vision) * host.tile_w)
+	var near = host.world.combat._nearest_enemy(h, int(h.vision))
 	h["state"] = "move"
 	h["path"] = [Vector2(float(h.ax) + 240.0, float(h.ay))]
 	h["pi"] = 0

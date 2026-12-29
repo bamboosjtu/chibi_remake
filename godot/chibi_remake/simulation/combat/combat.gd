@@ -75,8 +75,44 @@ func _hostile_owners(a: int, b: int) -> bool:
 	if a <= 0 or b <= 0 or a == b: return false
 	return a == battle.player_owner or b == battle.player_owner
 
-## R09：只与玩家方敌对；参数已精简，调用方不再需要区分“仅人类战场”。
-func _nearest_enemy(u: Dictionary, max_d: float) -> Dictionary:
+## 4247A0 scans occupied cells, excluding the center. 451C90 consumes only
+## the first slot of its 16-entry buffer; 46B1C9 also takes the first for a tower.
+func _nearest_enemy(u: Dictionary, radius: int) -> Dictionary:
+	const Grid = preload("res://simulation/navigation/range_grid.gd")
+	var owner := int(u.owner)
+	if owner <= 0 or radius < 1: return {}
+	var center := Grid.cell(Vector2(u.ax,u.ay))
+	var rows := int(battle.map_data.rows)
+	var cols := int(battle.map_data.cols)
+	var layers: Array = _dep_spatial_index.target_layers()
+	var extent := Vector2i(radius, radius * 2)
+	var inside := Grid.in_bounds(center - extent,rows,cols) and Grid.in_bounds(center + extent,rows,cols)
+	for r in range(1,radius+1):
+		for offset: Vector2i in Grid.offsets(center.y,r):
+			var cell := center + offset
+			if not inside and not Grid.in_bounds(cell,rows,cols): continue
+			var first = null
+			for layer: Dictionary in layers:
+				var bucket = layer.get(cell)
+				if bucket == null: continue
+				for uid in bucket:
+					var unit: Dictionary = bucket[uid]
+					if int(unit.owner) <= 0 or int(unit.owner) == owner: continue
+					if not unit.alive or unit.die_t >= 0 or unit.get("attached",false) or int(unit.get("site_inside_uid",-1)) >= 0: continue
+					# Temporary overlaps in the remake have no single native cell
+					# handle. Resolve them by stable UID, independent of insertion.
+					if first == null or int(uid) < int(first.uid): first = unit
+			if first == null: continue
+			if not _hostile_owners(owner,int(first.owner)): return {}
+			if u.is_building: return first
+			# Classes 2/4/8/11 in the first slot suppress this scan. The
+			# original does not try the next candidate after this check.
+			if int(first.unit) in [21,22,24,25,50,51] or Roles.is_civilian(int(first.unit)): return {}
+			return first
+	return {}
+
+## F2, debug and benchmark orders use a separate, map-wide pixel query.
+func _nearest_visible_enemy(u: Dictionary, max_d: float) -> Dictionary:
 	var best: Dictionary = {}
 	var bd := max_d * max_d
 	var ux: float = u.ax
@@ -105,8 +141,19 @@ func _nearest_enemy(u: Dictionary, max_d: float) -> Dictionary:
 				best = e
 	return best
 
+func _attack_in_reach(a: Dictionary, b: Dictionary, attack_range: float) -> bool:
+	if attack_range <= 1: return _melee_line_clear(a,b)
+	const Grid = preload("res://simulation/navigation/range_grid.gd")
+	# CB 424D48: a ranged unit fires from its anchor, including a large
+	# catapult. The target is found by its handle on any occupied cell.
+	var source: Vector2i = _dep_spatial_index._unit_cell(a)
+	for target: Vector2i in _dep_interaction_paths._footprint_cells(b):
+		if not Grid.in_bounds(target, battle.map_data.rows, battle.map_data.cols): continue
+		var distance := Grid.distance(source,target)
+		if distance > 0 and distance <= attack_range: return true
+	return false
+
 func _melee_line_clear(a: Dictionary, b: Dictionary) -> bool:
-	var from:=Vector2(float(a.ax),float(a.ay));var to:=Vector2(float(b.ax),float(b.ay))
 	var positions:=PackedFloat64Array([float(a.ax),float(a.ay),float(b.ax),float(b.ay)])
 	var identity:=Vector3i(int(b.uid),int(a.unit),int(b.unit))
 	var version: int=_nav.version;var uid:=int(a.uid)
@@ -114,10 +161,9 @@ func _melee_line_clear(a: Dictionary, b: Dictionary) -> bool:
 	# Layer is a function of type and this navigation revision. Resolve the
 	# port and endpoint footprints only on a cache miss, never on a stable hit.
 	if previous!=null and previous.version==version and previous.identity==identity and previous.positions==positions:return bool(previous.clear)
-	var ignore: Dictionary={}
-	for cell in _dep_interaction_paths._footprint_cells(a):ignore[cell]=true
-	for cell in _dep_interaction_paths._footprint_cells(b):ignore[cell]=true
-	var clear: bool=_nav.contact_clear(from,to,ignore,_dep_command_groups._nav_layer(a))
+	var clear: bool = _dep_interaction_paths._melee_contact(
+		_dep_interaction_paths._footprint_cells(a), _dep_interaction_paths._footprint_cells(b),
+		_dep_command_groups._nav_layer(a))
 	_contact_cache[uid]={"positions":positions,"identity":identity,"version":version,"clear":clear}
 	return clear
 
@@ -223,23 +269,20 @@ func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 		var t: Dictionary=raw_target
 		var attack_range: float=preload("res://simulation/definitions/combat_rules.gd").effective_range(u)
 		var kernel:=preload("res://simulation/native/math_kernel.gd").get_kernel()
-		var prepared: int
-		if kernel!=null:prepared=kernel.prepare_combat(u,t,attack_range,battle.tile_w,tower,_nav.native_query_context())
-		else:prepared=preload("res://simulation/movement/action_clock.gd").prepare_attack_script(u,t,attack_range,battle.tile_w,tower)
-		var strike: bool=(prepared&1)!=0
+		var strike: bool
+		var in_reach: bool
+		if kernel!=null:
+			var prepared: int = kernel.prepare_combat(u,t,attack_range,battle.tile_w,tower,_nav.native_query_context())
+			strike = (prepared & 1) != 0
+			in_reach = (prepared & 2) != 0
+		else:
+			strike = preload("res://simulation/movement/action_clock.gd").step_facing_attack(u,t,tower)
 		if profile_enabled:phase=_profile_time("clock",phase)
-		var in_reach: bool=(prepared&2)!=0
-		# 近战按**近距离格**判定：不叠格后，等距邻格/斜邻格的脚点距离可到 66px，
-		# 仍应视为贴脸可攻击（否则会被前面的单位卡在 66px 外）。
-		# R06：放宽到两格时必须同时确认中间没有墙/不可通行地形/封闭建筑，
-		# 否则会“隔墙扣血”。远程越墙仍走独立规则（不在此补偿内）。
-		if attack_range <= 1 and kernel==null:
-			if not in_reach:
-				var uc: Vector2i = _dep_spatial_index._unit_cell(u);var tc: Vector2i = _dep_spatial_index._unit_cell(t)
-				in_reach=maxi(absi(uc.x-tc.x),absi(uc.y-tc.y))<=2
-			in_reach=in_reach and _melee_line_clear(u,t)
+		if kernel==null: in_reach = _attack_in_reach(u,t,attack_range)
 		if profile_enabled:phase=_profile_time("contact",phase)
-		if in_reach:
+		if in_reach and not tower and not u.path.is_empty():
+			_finish_attack_step(u,delta)
+		elif in_reach:
 			UnitMotion.set_route_failures(u, 0)
 			UnitPath.set_points(u, []); UnitPath.reset_cursor(u)
 			if strike:
@@ -255,23 +298,28 @@ func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 
 	if profile_enabled:phase=_profile_time("hitOrFollow",phase)
 
+## 45BA0D waits for a whole step before ending pursuit. A rounded cell can
+## already be in range while the actor is still travelling through it.
+func _finish_attack_step(u: Dictionary, delta: float) -> void:
+	preload("res://simulation/movement/action_clock.gd").reset(u)
+	var cell: Vector2i = _dep_spatial_index._unit_cell(u)
+	var layer: int = _dep_command_groups._nav_layer(u)
+	# If another body blocks this cell, continue toward the existing waypoint.
+	# _follow validates every remaining segment and spends only this tick's travel.
+	if _dep_spatial_index._unit_placement_free(cell,int(u.unit),layer,int(u.uid)):
+		var point := _nav.anchor_of(cell.x,cell.y)
+		if u.path.size()!=1 or u.path[0]!=point:
+			UnitPath.set_points(u,[point])
+			UnitPath.reset_cursor(u)
+	_dep_movement._follow(u,delta)
+
 func repath_attack(u: Dictionary,t: Dictionary,attack_range: float) -> void:
-	# 近战不能把“敌方占格”当终点（不叠格会停在两格外），
-	# 改寻到目标占格旁的落脚格；远程仍寻到目标本身。
-	var fixed_target := bool(t.get("is_building", false))
-	var retry_contact := attack_range <= 1 and fixed_target and int(u.get("route_failures", 0)) > 0
 	if attack_range <= 1:
-		var reach: float = attack_range * battle.tile_w if retry_contact else -1.0
-		var path: Array = _dep_interaction_paths._edge_interaction_path(u, t, {}, -1.0, reach)
-		# 进入重寻路前已确认打不到目标。原地停留无法靠近固定建筑。
-		if fixed_target and path.size() == 1 and Vector2(u.ax, u.ay).is_equal_approx(path.front()):
-			path = []
-		UnitPath.set_points(u, path)
+		UnitPath.set_points(u, _dep_interaction_paths._melee_attack_path(u,t))
 	else:
 		UnitPath.set_points(u, _dep_movement._path_to(u,Vector2(t.ax,t.ay),false))
 	UnitPath.reset_cursor(u)
-	# 绕行期间沿用可攻击的落点。进入攻击范围或接受新命令时清零。
-	var failures := mini(3, int(u.get("route_failures", 0)) + 1) if u.path.is_empty() else int(retry_contact)
+	var failures := mini(3, int(u.get("route_failures", 0)) + 1) if u.path.is_empty() else 0
 	UnitMotion.set_route_failures(u, failures)
 	# Stable UID phases spread synchronized retry bursts without using
 	# wall time or RNG; the remaining delay is saved with the order.

@@ -30,9 +30,15 @@ func run() -> void:
 	var scene=load("res://main.tscn").instantiate();root.add_child(scene);scene.set_process(false)
 	template=scene.units.filter(func(u):return int(u.unit)==30)[0].duplicate(true)
 	leader_template=scene.world.command_groups.control_group_leader(1).duplicate(true);metadata=scene.map_data.units.duplicate(true);scene.scene.ready_to_save=false;scene.free()
-	for delta in [Vector2i(0,-2),Vector2i(0,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(0,2),Vector2i(-1,1),Vector2i(-1,0),Vector2i(-1,-1),Vector2i(2,0),Vector2i(-2,0),Vector2i(1,2),Vector2i(1,-2),Vector2i(-1,2),Vector2i(-1,-2)]:
+	for delta in [Vector2i(0,-2),Vector2i(0,-1),Vector2i(1,0),Vector2i(0,1),Vector2i(0,2),Vector2i(-1,1),Vector2i(-1,0),Vector2i(-1,-1)]:
 		blank();var a:=make(1,3,32,Vector2i(10,10));var b:=make(2,2,32,Vector2i(10,10)+delta);install([a,b]);fight(a,b)
 		assert(b.hp<1000.,"Open melee direction "+str(delta))
+	for delta in [Vector2i(2,0),Vector2i(-2,0),Vector2i(1,2),Vector2i(1,-2),Vector2i(-1,2),Vector2i(-1,-2)]:
+		blank();var a:=make(1,3,32,Vector2i(10,10));var b:=make(2,2,32,Vector2i(10,10)+delta);install([a,b])
+		a.repath=1000.0;fight(a,b)
+		assert(b.hp==1000.,"Second-ring target hit before approach "+str(delta))
+		a.repath=0.0;fight(a,b,90)
+		assert(b.hp<1000. and sim.world.combat._melee_line_clear(a,b),"Approach must reach the first ring "+str(delta))
 	for dy in [-2,2]:
 		blank();var a:=make(1,3,32,Vector2i(10,10));var b:=make(2,2,32,Vector2i(10,10+dy))
 		for x in range(40):sim.nav.block(Vector2i(x,10+dy/2))
@@ -46,11 +52,11 @@ func run() -> void:
 		var blocked: bool=not sim.world.combat._melee_line_clear(a,b);var hp: float=b.hp
 		fight(a,b,1)
 		if blocked:assert(b.hp==hp,"A melee strike cannot cross the building; walking around it remains legal")
-	sim.nav.occupy(cells,-1);fight(a,b,16);assert(b.hp<1000.)
+	sim.nav.occupy(cells,-1);fight(a,b,90);assert(b.hp<1000.)
 	blank();a=make(1,3,45,Vector2i(10,10));b=make(2,2,32,Vector2i(10,14));a.atk_range=6
 	for x in range(40):sim.nav.block(Vector2i(x,12))
 	install([a,b]);fight(a,b,60);assert(b.hp<1000.,"Ranged projectiles keep their over-wall rule")
-	print("CONTACT PASS eight normal directions / reachable compensation / normal-range walls / opening / closed building / ranged over wall")
+	print("CONTACT PASS eight directions / second ring requires pursuit / walls / opening / closed building / ranged over wall")
 	occupancy();sim.free();done=true;quit()
 func occupancy() -> void:
 	blank();var leader:=leader_template.duplicate(true);leader.uid=1;leader.owner=3
