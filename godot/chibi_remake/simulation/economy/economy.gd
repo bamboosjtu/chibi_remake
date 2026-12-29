@@ -61,7 +61,7 @@ func deposit(worker: Dictionary) -> bool:
 	# CB 421BB9..421D1C: only the non-worker branch awards experience.
 	if officer_return:
 		worker.carry_kind = ""
-		_dep_officer_teams._grant_officer_exp(worker, 1)
+		_dep_officer_teams._grant_officer_exp(worker, 1, &"delivery")
 		return true
 	var owner := int(worker.owner)
 	var res := balance(owner)
@@ -75,7 +75,7 @@ func deposit(worker: Dictionary) -> bool:
 	# Class 10 unloads without granting experience. Keep the existing
 	# non-worker handling for campaign civilians.
 	if int(worker.unit) != 30:
-		_dep_officer_teams._grant_officer_exp(worker,1)
+		_dep_officer_teams._grant_officer_exp(worker, 1, &"delivery")
 	return true
 
 func player_resources() -> Dictionary:

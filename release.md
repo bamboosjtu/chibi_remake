@@ -172,14 +172,14 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode prev
 powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode preview -SkipBuild
 
 # 在准备发布的提交上创建标签并推送到 origin（仅在标签尚未创建时执行）
-git tag -a v0.1.6 -m 'Release v0.1.6'
-git push origin refs/tags/v0.1.6
+git tag -a v0.1.7 -m 'Release v0.1.7'
+git push origin refs/tags/v0.1.7
 
 # 构建并分卷，要求远程标签匹配构建提交
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode release -Tag v0.1.6
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode release -Tag v0.1.7
 
 # 已有干净版本只重新分卷
-powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode release -SkipBuild -Tag v0.1.6
+powershell -NoProfile -ExecutionPolicy Bypass -File tools/release.ps1 -Mode release -SkipBuild -Tag v0.1.7
 ```
 
 - `preview` 允许 `dirty=true`，构建完成后写入 `release/versions/<时间>_<提交>_<ID>` 并切换 `release/current.json`；双击 `release\ChibiRTS.exe` 即可试玩本次构建。

@@ -4,12 +4,12 @@ extends RefCounted
 const Frozen = preload("res://simulation/definitions/frozen_data.gd")
 const FIELDS := ["uid","unit","owner","name","alive","die_t","is_building","ax","ay","A","B",
 	"hp","maxhp","w","h","k","grid","count","build_frame","state","dir","moved","walk_tick",
-	"move_facing","move_started","move_turning","action_phase","attached","site_inside_uid","site_follow_uid",
+	"move_facing","move_started","move_turning","action_phase","action_kind","attached","site_inside_uid","site_follow_uid",
 	"site","gate_open","carry","carry_kind","carry_n","carry_hp","group_officer","officer_might",
 	"officer_intellect","mou","status_173","attack","defence","atk_range","vision","stock"]
 const OFFICER_FIELDS := ["index","name","tier","level","exp","hasExp","might","intellect","heroType"]
 const ROSTER_FIELDS := ["uid","unit","owner","name","alive","die_t","is_building","ax","ay","A","B","hp","maxhp","w","h","attached","site_inside_uid","group_officer","site"]
-const VISUAL_FIELDS := ["uid","unit","owner","alive","die_t","is_building","ax","ay","hp","maxhp","w","h","k","grid","count","build_frame","state","dir","moved","walk_tick","move_facing","action_phase","attached","site_inside_uid","site","gate_open","carry","carry_kind"]
+const VISUAL_FIELDS := ["uid","unit","owner","alive","die_t","is_building","ax","ay","hp","maxhp","w","h","k","grid","count","build_frame","state","dir","moved","walk_tick","move_facing","action_phase","action_kind","attached","site_inside_uid","site","gate_open","carry","carry_kind"]
 var _world := -1
 var _revision := 0
 var _units_key: Array = []

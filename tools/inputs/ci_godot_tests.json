@@ -2,14 +2,20 @@
   "description": "Lightweight GitHub gate: no LFS assets, no export templates, first-map simulation and runtime script compilation.",
   "tests": [
     {
+      "script": "test_mining_feedback",
+      "markers": ["MINING FEEDBACK PASS"],
+      "args": ["--noview"],
+      "timeout": 120
+    },
+    {
       "script": "test_visibility_rules",
-      "markers": ["VISIBILITY DIFFERENCE PASS", "VISIBILITY OVERLAP PASS", "VISIBILITY FARSIGHT PASS", "VISIBILITY EXECUTION PASS"],
+      "markers": ["VISIBILITY DIFFERENCE PASS", "VISIBILITY OVERLAP PASS", "VISIBILITY FARSIGHT PASS", "VISIBILITY EXECUTION PASS", "DISC FOG PASS", "SITE SIGHT PASS"],
       "args": ["--noview"],
       "timeout": 120
     },
     {
       "script": "test_attack_contact",
-      "markers": ["ATTACK RINGS PASS", "ATTACK FOOTPRINT PASS", "ATTACK APPROACH PASS"],
+      "markers": ["ATTACK RINGS PASS", "ATTACK FOOTPRINT PASS", "ATTACK APPROACH PASS", "ATTACK DETOUR PASS"],
       "args": ["--noview"],
       "timeout": 120
     },

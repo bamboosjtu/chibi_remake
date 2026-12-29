@@ -69,7 +69,7 @@ SIMTEST: 15.0s tick=450 digest=<FNV-1a>
 
 | 系统 | 主要回归 |
 |---|---|
-| 资源与采集 | `test_first_battle_orders`、`test_economy_rules`、`test_economy_boundaries`、`test_harvest_retarget`、`test_grain_patch`、`test_hq_delivery`、`test_edge_interaction` |
+| 资源与采集 | `test_first_battle_orders`、`test_mining_feedback`、`test_economy_rules`、`test_economy_boundaries`、`test_harvest_retarget`、`test_grain_patch`、`test_hq_delivery`、`test_edge_interaction` |
 | 建筑与施工 | `test_first_battle_orders`、`test_construction`、`test_build_feedback`、`test_building_square`、`test_resource_input` |
 | 生产与科技 | `test_research_jobs`、`test_army_technology`、`test_special_units`、`test_combat_rules` |
 | 编组与指令 | `test_worker_groups`、`test_team_lifecycle`、`test_command_replace`、`test_cmd_paging`、`test_battle_interaction` |
@@ -166,9 +166,11 @@ powershell -NoProfile -File tools/ci_windows.ps1 -FullRegression
 
 带视图的测试在缺少正式地形、图集或缩略图时失败，即使日志里同时有通过标记。无视图模拟使用 `--noview`。纹理负例要求指定的错误日志和恢复标记同时出现，独立的缺失资源测试在隔离工程中检查具体回退路径。
 
-`test_building_research` 覆盖读档后木栅栏与四座城门的遮挡排序（C11 同柱分段、透明间隙、1×/2×/4×）、640/1280/1920 窗口、工人/步兵/车兵/骑兵/弓兵/水兵的实际精灵尺寸与脚底、民居点选及真实攻击伤害、费用与研究/出售入口、四段施工、大本营生产等级（不依赖 `init[0]`）、车兵/舰船清单和岸边检查。它验证骑兵坐骑后部、车兵第 20–23 帧车轮、战船第 28 帧船帆顶部不被截取相邻姿态，并断言运行时 `region_filter_clip_enabled`。美术证据由 `capture_building_review` 在原生渲染下输出。
+`test_building_research` 覆盖读档后木栅栏与四座城门的遮挡排序（C11 同柱分段、透明间隙、1×/2×/4×）、640/1280/1920 窗口、工人/步兵/车兵/骑兵/弓兵/水兵的实际精灵尺寸与脚底、民居点选及真实攻击伤害、费用与研究/出售入口、四段施工、大本营生产等级（不依赖 `init[0]`）、车兵/舰船清单和岸边检查。它验证骑兵坐骑后部、车兵第 20–23 帧车轮、战船第 28 帧船帆顶部不被截取相邻姿态，并断言运行时 `region_filter_clip_enabled`。`GATE SURROUND PASS` 另核对城门石墙、门洞石框与门扇的对齐和开口常驻；美术证据由 `capture_building_review` 在原生渲染下输出。
 
-`test_first_battle_orders` 是双线首关的实机顺序回归：曹操线覆盖逐屋采集、主将空手回仓经验 1/3/3/4 与最后 200 金的等待、施工队穿过落点及途中存读；刘备线覆盖 0 金空屋保留、下方民居开工等待和主将回仓经验。它由 `ci_godot_tests.json` 与 `development_tests.json` 作为首个套件条目运行。
+`test_first_battle_orders` 是双线首关的实机顺序回归：曹操线覆盖逐屋采集、主将空手回仓经验 1/3/3/4 与最后 200 金的等待、施工队穿过落点及途中存读；刘备线覆盖 0 金空屋保留、下方民居开工等待和主将回仓经验。该脚本登记在 `ci_godot_tests.json` 与 `development_tests.json` 中，运行器按清单核验全部 PASS 子标记。
+
+`test_mining_feedback` 验证铁矿尚有存量时保持完整外观，暂停读档会纠正旧残迹帧，最后一趟由普通工人采空后矿床进入销毁；同时覆盖主将取得最后 1 点资源并回仓晋升的经验、普通工人入库不加主将经验、不同来源的晋升提示文本，以及音效 `victory.wav` 的合并编号 118。
 
 ### 资源推进与探索显示
 
@@ -179,6 +181,10 @@ powershell -NoProfile -File tools/ci_windows.ps1 -FullRegression
 ### 遭遇接战、章节推进与单挑
 
 `test_encounter_campaign`、`test_campaign_growth`、`test_duel` 验证双方自动接战、工人队伍及工作/行军/警戒优先、隐蔽和中立过滤、34 关次序与终章边界、L6/L14/C13 分支、失败画面与 4 秒重试计时、倒计时切换新世界、单挑合法性/接受公式/平局及胜负一次结算、自然播放和跳过。`test_campaign_growth` 另验证失败重试回到进关经验快照、战内经验不保留，而正常胜利转场会携带战内经验。`capture_duel_review` 完整播放 28 秒影片，截取交锋/尾段/下一章界面并检查影片期间已提交的伤害和结束时的兵力。
+
+`test_attack_contact` 按交错格占格检查近战第一圈、远程射程圈与建筑实际占地；射程外保持追击但不预蓄攻击，进入射程后先走到可站立锚点再攻击，墙体阻断时会绕向目标边沿。`ATTACK DETOUR PASS` 专门覆盖墙体阻挡、侧翼可达和不新建命令的约束。
+
+`test_automatic_gates` 验证本方占格或下一步触发的开门、敌军不触发、开门 100 次更新及占用续期、计时持久化、门洞重建和视觉/碰撞一致。`GATE CLOCK PASS` 覆盖计时器、存读、占用门洞续期和非法计时拒绝。
 
 ### 移动
 
@@ -260,7 +266,7 @@ CI 的续跑矩阵分别检查 chibic1、chibil1、chibic10、chibic17：保留�
 
 新增诊断包括 `pathCallsPerTick`、`pathMsPerTick`、搜索/平滑分项、`updateVisualMsPerFrame` 和 `fogUpdateMsPerFrame`。后两者是 CPU 提交时间，实际帧时间仍包含 GPU 合成。渲染模式将视野的两张 R8 位图上传后在小型视口中合成 RGBA 雾层，大地图与小地图继续共享同一张三档透明度纹理；无渲染测试保留 CPU 参考路径。`test_restored_view` 另在实际窗口中读取合成纹理，验证暂停读档后的透明度。
 
-`test_realtime_queries` 覆盖网格边界归属、密集参考射线、失败重寻路冷却及恢复、五次追帧一次表现同步、旧对象排除、重试状态存读及不匹配规则身份拒绝。`test_visibility_rules` 以完整重建对照 40 轮随机移动、重叠、载员及视野半径变化，核对可见计数与探索记忆。
+`test_realtime_queries` 覆盖网格边界归属、密集参考射线、失败重寻路冷却及恢复、五次追帧一次表现同步、旧对象排除、重试状态存读及不匹配规则身份拒绝。`test_visibility_rules` 以完整重建对照 40 轮随机移动、重叠、载员及视野半径变化，核对可见计数与探索记忆。`DISC FOG PASS` 覆盖两种行奇偶、边界裁剪、当前视野与探索圈数，以及读档不新增探索；`SITE SIGHT PASS` 覆盖工地落地、隐藏工人不重复、读档、完工与移除。
 
 完整战场实测结果由 `bench_full_battle.ps1` 输出的 JSON 报告保存，报告路径可通过 `-Output` 指定。验收应核对全部轮次的 `qualityPassed` 与 `validationFailures`，不能只引用通过轮次。
 

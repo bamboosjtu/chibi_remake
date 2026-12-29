@@ -56,6 +56,14 @@ func verify(data: Dictionary, gate: Dictionary, passage: Dictionary, label: Stri
 	var entry := nav.anchor_of(p1.x/2,p1.y)
 	var exit := nav.anchor_of(p2.x/2,p2.y)
 	var doors := Doors.new()
+	# A point four diagonal steps before the axis is inside the former
+	# proximity ellipse. A later gate waypoint must not open it yet.
+	var approach := middle - axis*4
+	var before := nav.anchor_of(approach.x/2,approach.y)
+	var guard := {"unit":32,"owner":2,"is_building":false,"alive":true,"ax":before.x,"ay":before.y,
+		"path":[entry,nav.anchor_of(center.x,center.y),exit]}
+	doors.update(nav,[door,guard])
+	assert(not door.gate_open and nav.is_solid(center),label+" distant waypoint")
 	for endpoints in [[entry,exit],[exit,entry]]:
 		var point: Vector2 = endpoints[0]
 		var route := nav.find_path(point,endpoints[1],true,0,2,kind)
@@ -68,6 +76,8 @@ func verify(data: Dictionary, gate: Dictionary, passage: Dictionary, label: Stri
 		doors.update(nav,[door,soldier])
 		assert(door.gate_open and not nav.is_solid(center),label+" approach")
 		assert(nav.body_segment_clear_from(point,endpoints[1],0,1 if cavalry else 0),label+" occupied footprint")
+		for tick in Doors.OPEN_TICKS-1: doors.update(nav,[door])
+		assert(door.gate_open and door.gate_ticks == 1,label+" open interval")
 		doors.update(nav,[door])
 		assert(not door.gate_open and nav.is_solid(center),label+" close")
 	count += 1

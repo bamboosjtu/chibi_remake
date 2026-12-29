@@ -19,6 +19,30 @@ func gates() -> void:
 		count+=1
 	assert(count==4)
 
+func gate_surrounds(terrain: Node2D) -> void:
+	var portals := {}
+	for node in terrain.get_children():
+		if not node.has_meta("gate_footing"): continue
+		var cell: Vector2i = node.get_meta("gate_footing")
+		assert(not portals.has(cell))
+		assert(node.panel==null and node.frame!=null, "the terrain owns the stone surround only")
+		for face in node.frame.get_children():
+			# A shallow lintel must sample a shallow strip of the source atlas.
+			var across: float = face.polygon[1].distance_to(face.polygon[0])
+			var depth: float = face.polygon[3].distance_to(face.polygon[0])
+			var dx: float = face.uv[1].distance_to(face.uv[0])/across
+			var dy: float = face.uv[3].distance_to(face.uv[0])/depth
+			assert(is_equal_approx(dx,dy) and dx>0.0)
+		portals[cell]=node
+	assert(portals.size()==4 and int(terrain.gate_material.get_shader_parameter("gate_count"))==4)
+	for gate in battle.units:
+		if int(gate.unit) not in [16,17]: continue
+		var portal: Node2D = portals[Vector2i(gate.A,gate.B)]
+		var leaves: Node2D = battle.view.unit_nodes(gate).gate_module
+		assert(leaves.panel!=null and leaves.frame==null)
+		for i in 4:
+			assert(portal.to_global(portal.aperture[i]).is_equal_approx(leaves.to_global(leaves.aperture[i])))
+
 func wall_depth(terrain: Node2D) -> void:
 	var row: Array=[]
 	for spans in terrain._walls._columns.values():
@@ -103,6 +127,7 @@ func run() -> void:
 	for terrain in battle.view.get_children():
 		if terrain.has_method("_setup_gate_apertures"):
 			wall_depth(terrain)
+			gate_surrounds(terrain)
 			for face in terrain.get_children():
 				if face.has_meta("gate_occluder"):
 					assert(not face.z_as_relative and face.texture!=null and face.material==terrain.gate_material)
@@ -185,6 +210,18 @@ func run() -> void:
 	assert(battle.world.production.train_types_for(20).map(func(entry):return entry.unit)==[46,48,47],"Liu missions do not expose linked ships")
 	assert(not battle.world.ai_economy._dock_can_launch(Vector2(400,2200)),"inland waterless ground is not a dock site")
 	print("BUILDING RESEARCH PASS costs / bow / sales / construction stages / HQ tiers / catapult / four ships / shoreline")
+	# A destroyed gate leaves a permanent opening even when the live roster
+	# no longer contains a record for its door.
+	var destroyed: Dictionary = battle.units.filter(func(u):return int(u.unit)==16)[0]
+	var destroyed_uid: int = destroyed.uid
+	battle.world.combat._kill(destroyed,{})
+	battle.world.combat._die_step(destroyed,10.0)
+	battle.world.battle_simulation._prune_dead()
+	assert(not battle.units.any(func(u):return u.uid==destroyed_uid))
+	assert(battle.view.host.queries.map.gate_footings().size()==4)
+	for terrain in battle.view.get_children():
+		if terrain.has_method("_setup_gate_apertures"): gate_surrounds(terrain)
+	print("GATE SURROUND PASS wall and leaf alignment / undistorted stone / persistent opening")
 	battle.free()
 	# A real coastal map already has all production buildings, including a dock.
 	# Complete the newly exposed orders, rather than only checking menu labels.

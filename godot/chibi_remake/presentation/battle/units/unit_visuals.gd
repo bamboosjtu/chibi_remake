@@ -129,7 +129,7 @@ func attach_unit(u: Dictionary, sheet: String, w: int, h: int, k: float) -> void
 		var offset: Vector2 = _ui.host.remaster_art.gate_wall_offset(map_id, cell)
 		var foundation: float = _ui.host.remaster_art.gate_foundation_drop(map_id, cell)
 		var width: float = _ui.host.queries.map.gate_passage_width(cell, gate_art.WIDTH)
-		var module = gate_art.new(int(u.unit),unit_nodes(u).skin.texture,unit_nodes(u).skin.material,foundation,width)
+		var module = gate_art.new(int(u.unit),foundation,width)
 		module.scale = Vector2(k,k)
 		module.position = offset*k
 		spr.add_child(module)
@@ -378,7 +378,7 @@ func mobile_pose(u: Dictionary, gait_tick := -1.0) -> Dictionary:
 
 func _pose_components(u: Dictionary, gait_tick: float) -> Vector3i:
 	var moving := bool(u.get("moved",false))
-	var action := not moving and str(u.state) in ["attack","repair"]
+	var action: bool = not moving and (u.state == "repair" or (u.state == "attack" and u.get("action_kind","") == "attack"))
 	var carrying := int(u.unit)==30 and float(u.get("carry",0))>0 and not action
 	var direction := ViewMath.sprite_direction(int(u.get("move_facing",u.dir)))
 	# Historical clip labels are misleading: turn is the gait row; walk is the

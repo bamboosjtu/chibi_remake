@@ -126,7 +126,9 @@ func direction_poses() -> void:
 			unit.walk_tick=phase*2;battle.view.update_visual(unit)
 		await capture("directions-%d"%phase)
 	var unit: Dictionary=actors[8]
-	unit.moved=false;unit.action_phase=2
+	unit.moved=false;unit.action_phase=2;unit.action_kind=""
+	assert(battle.view.mobile_pose(unit).clip=="turn","waiting for a route must not swing across the wall")
+	unit.action_kind="attack"
 	assert(battle.view.mobile_pose(unit).clip=="walk","standing attacks retain the combat action row")
 	print("SPRITE DIRECTION PASS six types x8 screen headings / distinct regions / gait only while moving / standing attack retained")
 

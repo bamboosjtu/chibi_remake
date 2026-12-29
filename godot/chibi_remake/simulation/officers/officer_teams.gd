@@ -9,6 +9,10 @@ var _effects: EffectsRuntime
 const Balance = preload("res://simulation/definitions/balance_rules.gd")
 const Roles = preload("res://simulation/definitions/unit_roles.gd")
 const Config = preload("res://simulation/definitions/battle_config.gd")
+const Progression = preload("res://simulation/officers/officer_progression.gd")
+# 41B1A0 indexes the second WAVE.EXP table. Our catalog includes the 12
+# preceding music entries, so effect 0x6A is victory.wav (118), not died2.
+const PROMOTION_SOUND_ID := 12 + 0x6A
 const FLAGSHIP := 52
 ## officer teams: composed battle behavior.
 const State = preload("res://simulation/state/battle_state.gd")
@@ -28,18 +32,23 @@ var _dep_technology: Object
 func _init(data: State) -> void:
 	battle = data
 
-func _grant_officer_exp(u: Dictionary, amount: float) -> void:
+func _grant_officer_exp(u: Dictionary, amount: float, source: StringName = &"combat") -> void:
 	if amount < 0.0:
 		return
 	var commander: Dictionary = _dep_command_groups._commander_for(u)
 	var off: Dictionary = commander.get("officer", {})
 	if off.is_empty():
 		return
-	var promoted: bool=preload("res://simulation/officers/officer_progression.gd").award(off,int(amount))
+	var promoted := Progression.award(off, int(amount))
 	_dep_officer_pool._sync_officer_to_pool(off)
-	if promoted and int(commander.owner)==battle.player_owner:
-		_effects.feedback("%s：%s（%d级 · %s）" % [str(off.get("name","")),str(preload("res://simulation/officers/officer_progression.gd").data.levelUp.message),int(off.level),_dep_combat.officer_rank_name(off)])
-		if _effects != null:_effects.sound("play_id", [106])
+	if promoted and int(commander.owner) == battle.player_owner and _effects != null:
+		var message := str(Progression.data.levelUp.message)
+		match source:
+			&"delivery": message = "采集有功，晋升一级"
+			&"construction": message = "建造有功，晋升一级"
+			&"event": message = "晋升一级"
+		_effects.feedback("%s：%s（%d级 · %s）" % [str(off.get("name","")),message,int(off.level),_dep_combat.officer_rank_name(off)])
+		_effects.sound("play_id", [PROMOTION_SOUND_ID])
 	if _effects != null:_effects.visual("update_panel", [])
 
 # MED loading and order 14 both call 0045D810. 00442EB9 chooses the

@@ -12,8 +12,8 @@ const HEIGHT := 348.0*DRAW_HEIGHT/SOURCE_HEIGHT
 const FOOT_DEPTH := 10.0
 const PASSAGE_HEIGHT := 47.0
 const PIER_WIDTH := 7.0
-const WALL_DEPTH := 34.0
-const LINTEL := 4.0
+const WALL_DEPTH := 44.0
+const LINTEL := 5.0
 # Visible masonry spans the 55 px face and two rows of 22 px cap tiles.
 # Occlusion must include the back edge of the cap, beyond the inner lintel.
 const WALL_PROFILE_HEIGHT := 55.0 + 2.0 * 22.0
@@ -41,87 +41,136 @@ static func passage_height(_foundation: float) -> float:
 static func depth_vector(unit_id: int) -> Vector2:
 	return Vector2(WALL_DEPTH,-WALL_DEPTH*0.5) if unit_id == 16 else Vector2(-WALL_DEPTH,-WALL_DEPTH*0.5)
 
-func _init(unit_id: int, _old_texture: Texture2D, _tint: Material, foundation := 0.0, width := WIDTH) -> void:
+func _init(unit_id: int, foundation := 0.0, width := WIDTH, platform_tiles := 0) -> void:
 	foundation_drop = foundation
 	if material_texture == null:
 		var image := Textures.load_texture(MATERIALS,ResourceLoader.CACHE_MODE_REUSE,"formal").get_image()
 		image.generate_mipmaps()
 		material_texture = ImageTexture.create_from_image(image)
-	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	var p := origin(unit_id,foundation,width)
 	var along := Vector2(1,slope(unit_id))
 	var edge := along*width
 	var down := Vector2(0,PASSAGE_HEIGHT)
 	var depth := depth_vector(unit_id)
 	aperture = PackedVector2Array([p,p+edge,p+edge+down,p+down])
-	frame = Node2D.new()
-	add_child(frame)
-	# Rear coping rests on the existing walkway, with no second plinth.
-	var crown := p-Vector2(0,LINTEL)
-	var outer_left := crown-along*PIER_WIDTH
-	var outer_right := crown+along*(width+PIER_WIDTH)
-	# A small headstone only: the existing curtain-wall walkway is left visible.
-	var head_depth := depth.normalized()*5
-	_surface(frame,PackedVector2Array([outer_left,outer_right,outer_right+head_depth,outer_left+head_depth]),2,Color(0.88,0.88,0.89))
-	var returns := Node2D.new()
-	# The far wall is behind any unit traversing the tunnel. Derive its
-	# depth from the rear sill, independent of the MED object anchor.
-	var rear_depth := floori(minf(p.y,p.y+edge.y)+PASSAGE_HEIGHT+depth.y-88.0)
-	returns.z_index=rear_depth
-	add_child(returns)
-	_surface(returns,PackedVector2Array([p,p+depth,p+down+depth,p+down]),3,Color(0.62,0.62,0.64))
-	_surface(returns,PackedVector2Array([p+edge,p+edge+depth,p+edge+down+depth,p+edge+down]),3,Color(0.76,0.76,0.78))
-	_surface(returns,PackedVector2Array([p,p+edge,p+edge+depth,p+depth]),3,Color(0.42,0.42,0.44))
-	recess = Node2D.new()
-	recess.z_as_relative=false
-	recess.z_index=-8
-	add_child(recess)
-	var shadow := Polygon2D.new()
-	shadow.polygon = PackedVector2Array([p+down,p+edge+down,p+edge+down+depth,p+down+depth])
-	shadow.color = Color(0.08,0.06,0.09,0.20)
-	recess.add_child(shadow)
-	# Both leaves are set back into the wall; their bottom is on the road plane.
-	var door_recess := depth*0.12
-	panel = _surface(self,PackedVector2Array([p+door_recess,p+edge+door_recess,p+edge+down+door_recess,p+down+door_recess]),1,Color.WHITE)
-	panel.z_index=roundi(minf(p.y,p.y+edge.y)+PASSAGE_HEIGHT-88.0)
+	if platform_tiles>0:
+		_build_surround(p,along,width,depth,platform_tiles)
+		return
+	# Only the timber and its brass fittings belong to the destructible unit.
+	# Set the leaves back just far enough to reveal the inside of the jamb.
+	var inset := depth * 0.055
+	panel = _surface(self,PackedVector2Array([p+inset,p+edge+inset,p+edge+down+inset,p+down+inset]),1,Color.WHITE)
+	panel.z_index=roundi(p.y+edge.y*0.5+PASSAGE_HEIGHT-88.0)
 	var door_material := ShaderMaterial.new()
 	door_material.shader = preload("res://art/full/gate_wood.gdshader")
 	panel.material = door_material
 	var seam := Line2D.new()
-	seam.points = PackedVector2Array([p+edge*0.5+door_recess,p+edge*0.5+down+door_recess])
+	seam.points = PackedVector2Array([p+edge*0.5+inset,p+edge*0.5+down+inset])
 	seam.width = 0.65
 	seam.default_color = Color(0.10,0.025,0.08,0.9)
 	seam.antialiased = true
 	panel.add_child(seam)
-	var front := Node2D.new()
-	add_child(front)
-	# The lintel overlaps both piers. Each jamb, however, sorts against its
-	# own sill. A common depth clips units exiting on the uphill side.
-	var face_depth := ceili(maxf(outer_left.y,outer_right.y)+LINTEL+PASSAGE_HEIGHT-88.0)+1
-	front.z_index=face_depth
-	frame.z_index=face_depth
-	var bottom := PASSAGE_HEIGHT+LINTEL
+	# A short cast shadow beneath the header, independent of the camera zoom.
+	_shade(panel,p+inset,edge,Vector2(0,8),0.6,0.0)
+	recess = Node2D.new()
+	recess.z_as_relative=false
+	recess.z_index=-8
+	add_child(recess)
+	_shade(recess,p+down,edge,-depth*0.13,0.24,0.0)
+	update_open(false)
+
+func _build_surround(p: Vector2, along: Vector2, width: float, depth: Vector2, platform_tiles: int) -> void:
+	var edge := along*width
+	var down := Vector2(0,PASSAGE_HEIGHT)
+	var sill := p+down
+	# The tunnel is behind the wall layer. Only the actual aperture cut in the
+	# terrain reveals it. Its floor continues along the same two isometric axes.
+	var floor_layer := Node2D.new()
+	floor_layer.z_as_relative=false
+	floor_layer.z_index=-101
+	add_child(floor_layer)
+	# Cover the last sliver of ground beyond the rear wall too. The existing
+	# terrain masks everything outside the opening, including the side overrun.
+	var paving_depth := depth * (PASSAGE_HEIGHT / WALL_DEPTH)
+	_stone(floor_layer,sill,edge,paving_depth,2,Color(0.92,0.85,0.75),12.0)
+	_shade(floor_layer,sill,edge,depth*0.55,0.06,0.46)
+	_shade(floor_layer,sill+depth*0.55,edge,paving_depth-depth*0.55,0.46,0.05)
+	# The low (near) gates expose the former four-cell platform in front of
+	# the wall. Pave that footprint at native scale instead of enlarging the
+	# mirrored edges of the surrounding ground. Far gates need only a sill.
+	var apron := Node2D.new()
+	apron.z_as_relative=false
+	apron.z_index=-9
+	add_child(apron)
+	var span := width + 2.0*PIER_WIDTH
+	var lip := sill-along*PIER_WIDTH
+	if foundation_drop<0:
+		var normal_sign := signf(depth.x)
+		var center := sill+edge*0.5
+		var shift := 44.0-center.x
+		var start := center+along*(shift-48.0)-Vector2(0,1)
+		var across := along*96.0
+		# The clipped 14-tile platform leaves an extra half-tile on the
+		# approach side. Keep both layouts on the same 22 x 11 grid.
+		var forward := Vector2(-normal_sign,0.5)*(70.0 if platform_tiles==14 else 48.0)
+		_stone(apron,start,across,forward,2,Color(1.02,0.92,0.78),13.0)
+		_stone(apron,start+forward,across,forward*0.08,0,Color(0.86,0.80,0.72),14.0)
+		_shade(apron,start,across,forward*0.25,0.35,0.0)
+		_shade(apron,start+forward*1.08,across,forward*0.08,0.32,0.0)
+	_stone(apron,lip,along*span,-depth*0.10,0,Color(0.75,0.73,0.70),12.0)
+	# The inner side walls sit behind units traversing the passage.
+	var returns := Node2D.new()
+	returns.z_index=floori(minf(sill.y,sill.y+edge.y)+depth.y-88.0)
+	add_child(returns)
+	for side:Vector2 in [p,p+edge]:
+		_surface(returns,PackedVector2Array([side,side+depth,side+depth+down,side+down]),3,Color(0.74,0.74,0.76))
+	var crown := p-Vector2(0,LINTEL)
+	var outer_left := crown-along*PIER_WIDTH
+	frame = Node2D.new()
+	add_child(frame)
+	frame.z_index=ceili(maxf(lip.y,lip.y+along.y*span)-88.0)+1
+	# Both jambs must sort by their own ground contact along the diagonal.
 	for start:Vector2 in [outer_left,crown+edge]:
 		var pier:=Node2D.new()
 		add_child(pier)
-		pier.z_index=ceili(maxf(start.y,start.y+along.y*PIER_WIDTH)+bottom-88.0)+1
-		_masonry(pier,start,along*PIER_WIDTH,Vector2(0,bottom),Color(0.92,0.92,0.94))
-	_masonry(front,crown,edge,Vector2(0,LINTEL),Color(0.84,0.84,0.85))
+		pier.z_index=ceili(maxf(start.y,start.y+along.y*PIER_WIDTH)+LINTEL+PASSAGE_HEIGHT-88.0)+1
+		var course := along*PIER_WIDTH
+		_stone(pier,start+Vector2(0,LINTEL),course,down,0,Color(0.96,0.96,0.98),14.0)
+		_stone(pier,start+down,course,Vector2(0,LINTEL),2,Color(0.72,0.72,0.74),16.0)
+		_shade(pier,start+Vector2(0,LINTEL),course,Vector2(0,6),0.50,0.0)
+	# Header and coping are independent stone courses. Using a whole square
+	# atlas quadrant for this shallow face squeezes all the rows into a line.
+	var cap := outer_left-along
+	var lintel := along*(span+2.0)
+	_stone(frame,cap,lintel,Vector2(0,LINTEL),0,Color(0.90,0.90,0.92),13.0)
+	_stone(frame,cap,lintel,depth*0.1,2,Color(1.10,1.10,1.12),15.0)
 
-	_surface(front,PackedVector2Array([outer_left-Vector2(0,1.5),outer_right-Vector2(0,1.5),outer_right+Vector2(0,1),outer_left+Vector2(0,1)]),2,Color(0.78,0.78,0.79))
-	remove_child(frame); add_child(frame)
-	update_open(false)
+func _shade(parent: Node2D, p: Vector2, across: Vector2, down: Vector2, top: float, bottom: float) -> void:
+	var face := Polygon2D.new()
+	face.polygon=PackedVector2Array([p,p+across,p+across+down,p+down])
+	var a := Color(0.05,0.04,0.06,top)
+	var b := Color(0.05,0.04,0.06,bottom)
+	face.vertex_colors=PackedColorArray([a,a,b,b])
+	parent.add_child(face)
 
-func _masonry(parent: Node, p: Vector2, across: Vector2, down: Vector2, color: Color) -> void:
-	var rows := maxi(1,ceili(down.length()/27.0))
-	for row in range(rows):
-		var a := float(row)/rows
-		var b := float(row+1)/rows
-		var face := _surface(parent,PackedVector2Array([p+down*a,p+across+down*a,p+across+down*b,p+down*b]),0,color)
-		var half := material_texture.get_size()*0.5
-		var width := minf(half.x-4,across.length()*19)
-		var height := minf(half.y-4,down.length()/rows*19)
-		face.uv = PackedVector2Array([Vector2(2,2),Vector2(width,2),Vector2(width,height),Vector2(2,height)])
+func _stone(parent: Node2D, p: Vector2, across: Vector2, down: Vector2, tile: int, tint: Color, density: float) -> void:
+	# Tile a clipped portion of the supplied material at a fixed physical
+	# texel density. Keep a gutter on every side to isolate the mip chain.
+	var extent := material_texture.get_size()*0.5
+	var origin_uv := Vector2(0,extent.y if tile==2 else 0)+Vector2(7,7)
+	var length := Vector2(across.length(),down.length())*density
+	var cols := maxi(1,ceili(length.x/(extent.x-14)))
+	var rows := maxi(1,ceili(length.y/(extent.y-14)))
+	var h := across/cols
+	var v := down/rows
+	var end_uv := origin_uv + length/Vector2(cols,rows)
+	var uv := PackedVector2Array([origin_uv,Vector2(end_uv.x,origin_uv.y),end_uv,Vector2(origin_uv.x,end_uv.y)])
+	for y in rows:
+		for x in cols:
+			var a := p+h*x+v*y
+			var face := _surface(parent,PackedVector2Array([a,a+h,a+h+v,a+v]),tile,tint)
+			face.uv=uv
 
 func _surface(parent: Node, points: PackedVector2Array, tile: int, color: Color) -> Polygon2D:
 	var face := Polygon2D.new()

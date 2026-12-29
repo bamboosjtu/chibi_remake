@@ -73,14 +73,15 @@ static func interface_scale(vp: Vector2) -> float:
 	# expand the centre of the field on 16:9 and wider displays.
 	return maxf(0.5, minf(vp.y / WIDE_BASE.y * CD_SCALE, vp.x / 640.0))
 
-static func battlefield_zoom(vp: Vector2, output_scale: Vector2) -> float:
-	var ui := interface_scale(vp)
-	var physical := vp * output_scale
-	if physical.x < WIDE_BASE.x or physical.y <= WIDE_BASE.y: return ui
-	# Higher resolutions increase both the sprite detail and visible area.
-	# Include canvas stretch exactly once, even in a window moved between DPIs.
-	var factor := minf(physical.x / WIDE_BASE.x, physical.y / WIDE_BASE.y)
-	return ui / sqrt(minf(factor, 2.0))
+## The 640x480 CD battlefield spans columns 24 through 482, inclusive.
+## Camera2D uses canvas units. Godot applies the physical output scale once.
+const CD_FIELD_WIDTH := 459.0
+
+static func battlefield_zoom(field_size: Vector2) -> float:
+	# Above 16:9 let the extra width reveal terrain instead of cropping more
+	# of the vertical field. Never distort the aspect of a 44x22 map cell.
+	var wide_field := WIDE_BASE - Vector2(24.0 + SIDEBAR_WIDTH, 48.0 + 24.0) * CD_SCALE
+	return minf(field_size.x, field_size.y * wide_field.aspect()) / CD_FIELD_WIDTH
 
 func update(vp: Vector2, top: float, left: float, right: float, bottom: float) -> void:
 	top_inset = top

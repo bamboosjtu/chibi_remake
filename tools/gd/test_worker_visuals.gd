@@ -72,7 +72,7 @@ func gold_trip() -> void:
 func action_poses(worker: Dictionary) -> void:
 	worker.carry = 100.0; worker.carry_kind = "wood"
 	for state in ["attack", "repair"]:
-		worker.state = state; worker.moved = false
+		worker.state = state; worker.action_kind = state; worker.moved = false
 		for heading in range(8):
 			worker.dir = heading
 			for phase in range(5):
@@ -81,6 +81,9 @@ func action_poses(worker: Dictionary) -> void:
 				battle.view.update_visual(worker)
 				assert(int(battle.view.unit_nodes(worker).frame)==int(worker.clips.walk[(heading+2)%8][phase]))
 				single_pose(worker)
+	# An attack order that is still finding a reachable position keeps the gait row.
+	worker.state = "attack"; worker.action_kind = ""; worker.moved = false; worker.carry = 0
+	assert(battle.view.mobile_pose(worker).clip == "turn", "pursuit without a strike must not swing the hammer")
 	worker.moved = true; worker.carry = 0
 	assert(battle.view.mobile_pose(worker).clip == "turn", "moving to work does not swing the hammer")
 	print("WORKER VISUAL PASS eight headings x4 gait phases / empty-wood-stone-gold-food / attack-repair / sampled pixels and stature")

@@ -276,9 +276,9 @@ func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 			strike = (prepared & 1) != 0
 			in_reach = (prepared & 2) != 0
 		else:
-			strike = preload("res://simulation/movement/action_clock.gd").step_facing_attack(u,t,tower)
+			in_reach = _attack_in_reach(u,t,attack_range)
+			strike = preload("res://simulation/movement/action_clock.gd").attack_phase(u,t,tower,in_reach)
 		if profile_enabled:phase=_profile_time("clock",phase)
-		if kernel==null: in_reach = _attack_in_reach(u,t,attack_range)
 		if profile_enabled:phase=_profile_time("contact",phase)
 		if in_reach and not tower and not u.path.is_empty():
 			_finish_attack_step(u,delta)
@@ -290,7 +290,6 @@ func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 		elif tower:
 			_dep_command_groups._cancel_unit_command(u)
 		else:
-			if strike: preload("res://simulation/movement/action_clock.gd").reset(u) # 击发时射程失效，重发同一攻击重新等待。
 			UnitMotion.subtract_from_repath(u, delta)
 			if u.repath <= 0:
 				repath_attack(u,t,attack_range)

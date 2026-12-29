@@ -66,8 +66,15 @@ static func step_facing_attack(unit: Dictionary, target: Dictionary, tower: bool
 	unit.dir=int(round(offset.angle()/(PI/4.0)))&7
 	return step_script(unit,"attack",int(target.uid),tower)
 
+static func attack_phase(unit: Dictionary, target: Dictionary, tower: bool, in_reach: bool) -> bool:
+	if in_reach: return step_facing_attack(unit,target,tower)
+	# Keep the pursuit order, but never wind up while looking for an attack position.
+	if unit.get("action_kind","") == "attack": reset(unit)
+	return false
+
 static func prepare_attack_script(unit: Dictionary,target: Dictionary,attack_range: float,width: float,tower: bool) -> int:
 	const Grid = preload("res://simulation/navigation/range_grid.gd")
-	var strike:=step_facing_attack(unit,target,tower)
 	var distance := Grid.distance(Grid.cell(Vector2(unit.ax,unit.ay),width),Grid.cell(Vector2(target.ax,target.ay),width))
-	return (1 if strike else 0)|(2 if distance > 0 and distance <= attack_range else 0)
+	var in_reach := distance > 0 and distance <= attack_range
+	var strike := attack_phase(unit,target,tower,in_reach)
+	return (1 if strike else 0)|(2 if in_reach else 0)

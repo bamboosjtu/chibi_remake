@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "source": "godot/chibi_remake/simulation/units/unit_schema.gd",
- "fieldCount": 120,
+ "fieldCount": 121,
  "fields": {
   "gate_open": {
    "group": "derived",
@@ -15,6 +15,21 @@
    "derived_by": "navigation",
    "lifecycle": "unit_occupancy",
    "backing_store": "unit.gate_open"
+  },
+  "gate_ticks": {
+   "group": "scalar",
+   "owner": "navigation",
+   "current_writers": [
+    "simulation/navigation/automatic_gates.gd"
+   ],
+   "readers": [
+    "*"
+   ],
+   "persist": true,
+   "derived": false,
+   "derived_by": null,
+   "lifecycle": "unit_occupancy",
+   "backing_store": "unit.gate_ticks"
   },
   "occupied_cells": {
    "group": "derived",

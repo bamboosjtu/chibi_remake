@@ -93,6 +93,7 @@ static func valid_point(point, map: Dictionary) -> bool:
 static func valid_unit(record: Dictionary, map: Dictionary) -> bool:
 	if not valid_point([record.get("x"),record.get("y")],map): return false
 	var state: Dictionary = record.simulation
+	if state.has("gate_ticks") and (int(record.get("unit",-1)) not in [16,17] or state.get("site",false) == true): return false
 	var path = state.get("path")
 	var cursor = state.get("pi")
 	if not path is Array or not _natural(cursor) or path.size()>int(map.rows)*int(map.cols)+2: return false

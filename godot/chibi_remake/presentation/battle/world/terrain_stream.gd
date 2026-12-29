@@ -98,6 +98,7 @@ func _add_gate_patches(map_id: String) -> void:
 		var sprite := _wall_patch(entry)
 		sprite.material = gate_material
 		sprite.set_meta("wall_profile",entry.get("wallProfile",[]))
+		sprite.set_meta("platform_tiles",int(entry.platformTiles))
 		sprite.set_meta("cell",Vector2i(int(entry.cell[0]),int(entry.cell[1])))
 		gate_patches.append(sprite)
 
@@ -120,20 +121,28 @@ func _setup_gate_apertures(map_id: String) -> void:
 		gate_material.set_shader_parameter("painted_bounds", Vector4(tile.y, tile.z, field.x - tile.y, field.y - 1.5 * tile.z))
 	var apertures := PackedVector4Array()
 	var slopes := PackedFloat32Array()
-	for u in host.queries.unit.unit_views():
-		if int(u.unit) not in [16,17]: continue
+	for u in host.queries.map.gate_footings():
 		var id := int(u.unit)
 		var module = preload("res://presentation/battle/world/gate_module.gd")
-		var cell := Vector2i(int(u.A), int(u.B))
+		var cell: Vector2i = u.cell
 		var offset: Vector2 = host.remaster_art.gate_wall_offset(map_id, cell)
 		var foundation: float = host.remaster_art.gate_foundation_drop(map_id, cell)
 		var width: float = host.queries.map.gate_passage_width(cell, module.WIDTH)
-		var p := Vector2(float(u.ax)-44,float(u.ay)-88)+module.origin(id,foundation,width)+offset
+		var base: Vector2 = u.origin + offset
+		var p: Vector2 = base + module.origin(id,foundation,width)
 		apertures.append(Vector4(p.x,p.y,width,module.passage_height(foundation)))
 		slopes.append(module.slope(id))
+		var platform_tiles := 16
 		for patch_sprite in gate_patches:
-			if patch_sprite.get_meta("cell")==Vector2i(int(u.A),int(u.B)):
+			if patch_sprite.get_meta("cell")==cell:
+				platform_tiles = int(patch_sprite.get_meta("platform_tiles"))
 				preload("res://presentation/battle/world/gate_occlusion.gd").install(self,patch_sprite,p,module.slope(id),module.PASSAGE_HEIGHT,module.PASSAGE_HEIGHT-module.WALL_PROFILE_HEIGHT,gate_material)
+		var surround: Node2D = module.new(id,foundation,width,platform_tiles)
+		surround.position = base
+		surround.z_as_relative = false
+		surround.z_index = int(base.y) + 88
+		surround.set_meta("gate_footing",cell)
+		add_child(surround)
 
 	gate_material.set_shader_parameter("gate_count",mini(apertures.size(),32))
 	apertures.resize(32); slopes.resize(32)

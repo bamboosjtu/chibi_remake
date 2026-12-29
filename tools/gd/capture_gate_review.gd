@@ -16,6 +16,9 @@ func run() -> void:
 	var terrain: Node2D
 	for child in b.view.get_children():
 		if child.get_script() != null and child.get_script().resource_path.ends_with("terrain_stream.gd"): terrain = child
+	if "--bare-walls" in OS.get_cmdline_user_args():
+		for part in terrain.get_children():
+			if part.has_meta("gate_footing"): part.hide()
 	for i in range(gates.size()):
 		var gate: Dictionary = gates[i]
 		for opened in [false,true]:

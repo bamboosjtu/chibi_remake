@@ -2,8 +2,13 @@
   "description": "On-demand architecture, gameplay, media, rendering and performance regressions.",
   "tests": [
     {
+      "script": "test_mining_feedback",
+      "markers": ["MINING FEEDBACK PASS"],
+      "args": ["--noview"]
+    },
+    {
       "script": "test_attack_contact",
-      "markers": ["ATTACK RINGS PASS", "ATTACK FOOTPRINT PASS", "ATTACK APPROACH PASS"],
+      "markers": ["ATTACK RINGS PASS", "ATTACK FOOTPRINT PASS", "ATTACK APPROACH PASS", "ATTACK DETOUR PASS"],
       "args": ["--noview"],
       "timeout": 120
     },
@@ -115,6 +120,8 @@
       "script": "test_visibility_rules",
       "markers": [
         "VISIBILITY DIFFERENCE PASS",
+        "SITE SIGHT PASS",
+        "DISC FOG PASS",
         "VISIBILITY OVERLAP PASS overlapping sources / remove one / no passenger reveal / incremental movement",
         "VISIBILITY FARSIGHT PASS fixed10 / expiry memory / snapshot cache rebuilt / larger base radius replaced",
         "VISIBILITY EXECUTION PASS passenger timers / hold preserves idle / explicit attack / towers both sides / no AI-versus-AI / stationary"
@@ -277,6 +284,7 @@
         "BUILDING RESEARCH PASS",
         "RESEARCHED PRODUCTION PASS",
         "GATE OCCLUSION PASS",
+        "GATE SURROUND PASS",
         "WALL DEPTH PASS",
         "PALISADE DEPTH PASS"
       ]
@@ -339,7 +347,8 @@
         "LIU WORKER GATES PASS",
         "GATE PASS orientation=16",
         "GATE PASS orientation=17",
-        "GATE RESOURCE PASS"
+        "GATE RESOURCE PASS",
+        "GATE CLOCK PASS"
       ]
     },
     {

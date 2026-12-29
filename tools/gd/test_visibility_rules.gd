@@ -15,6 +15,7 @@ func source(uid: int, vision := 4) -> Dictionary:
 func run() -> void:
 	equivalence()
 	disc_masks()
+	site_sight()
 	var fog := Visibility.new()
 	fog.setup(Vector2(2200,1200))
 	var first := source(1)
@@ -196,6 +197,37 @@ func disc_masks() -> void:
 		soldier.farsight_t=0; fog.update([soldier],1)
 		assert(fog.current.count(1)==81 and fog.explored.count(1)==441)
 	print("DISC FOG PASS staggered rows / clipped edges / 81-121 / 361-441 / no discovery on restore")
+
+func site_sight() -> void:
+	for row in [100,101]:
+		for spec in [[11,5,81,121],[23,6,121,169]]:
+			var point := anchor(Vector2i(30,row))
+			var site := source(15,spec[1])
+			site.merge({"unit":spec[0],"is_building":true,"site":true,"hp":0,"ax":point.x,"ay":point.y},true)
+			var builder := source(9,8)
+			builder.site_inside_uid = 15
+			for scripted in [true,false]:
+				var fog := Visibility.new()
+				fog.setup(Vector2(4048,2910),Vector2i(90,250))
+				var update: Callable = fog.update_script if scripted else fog.update
+				site.site = true
+				site.alive = true
+				site.owner = 2
+				update.call([site,builder],1)
+				assert(fog.explored.count(1)==0)
+				site.owner = 1
+				update.call([site,builder],1)
+				assert(fog.current.count(1)==spec[2] and fog.explored.count(1)==spec[3])
+				var saved := fog.snapshot()
+				fog.restore(saved,[site,builder],1)
+				assert(fog.is_visible(point) and fog.current.count(1)==spec[2])
+				site.site = false
+				update.call([site],1)
+				assert(fog.current.count(1)==spec[2] and fog.reveals.count(1)==spec[2])
+				site.alive = false
+				update.call([site],1)
+				assert(fog.current.count(1)==0 and fog.snapshot()==saved)
+	print("SITE SIGHT PASS foundation / hidden workers / load / completion / removal")
 
 func equivalence() -> void:
 	var fog:=Visibility.new()

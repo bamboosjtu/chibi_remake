@@ -83,8 +83,8 @@ func _clear_control_group_for(uid: int) -> void:
 		if (battle.control_groups[n] as Array).has(uid):
 			CommandState.erase_from_control_groups(battle, n)
 
-func _update_gates() -> void:
-	_automatic_gates.update(_nav, battle.units)
+func _update_gates(advance_order := true) -> void:
+	_automatic_gates.update(_nav, battle.units, advance_order)
 
 func advance(dt: float) -> void:
 	_sim_step(dt)

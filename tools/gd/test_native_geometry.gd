@@ -18,8 +18,8 @@ func run():
 		install([a,b]);var native_actor:=a.duplicate(true)
 		for reach in [1, 6]:
 			K.force_script = true
-			var strike := A.step_facing_attack(a,b,false)
 			var reached: bool = sim.world.combat._attack_in_reach(a,b,reach)
+			var strike := A.attack_phase(a,b,false,reached)
 			K.force_script = false
 			var expected: int = (1 if strike else 0) | (2 if reached else 0)
 			var actual: int = kernel.prepare_combat(native_actor,b,reach,44,false,sim.nav.native_query_context())

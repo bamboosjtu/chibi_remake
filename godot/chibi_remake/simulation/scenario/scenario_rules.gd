@@ -129,7 +129,7 @@ func apply_effect(effect: Dictionary) -> void:
 			var amount=effect.get("amount",_state.map_data.get("scenario",{}).get(str(effect.get("experienceParameter","eventExperience"))))
 			if amount==null:return # Unresolved research parameters are never replaced by invented XP.
 			for u in candidates(str(effect.get("side","player"))):
-				if int(u.get("officer",{}).get("index",-1))+1==int(effect.get("officer",-1)):_dep_officer_teams._grant_officer_exp(u,float(amount))
+				if int(u.get("officer",{}).get("index",-1))+1==int(effect.get("officer",-1)):_dep_officer_teams._grant_officer_exp(u,float(amount), &"event")
 		"status_delta":
 			for u in candidates(str(effect.side)):
 				if u.get("officer", {}).is_empty(): continue

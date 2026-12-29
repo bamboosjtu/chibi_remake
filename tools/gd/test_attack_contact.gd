@@ -20,6 +20,7 @@ func run() -> void:
 		check_footprints()
 		check_turn_and_interrupt()
 		check_approach()
+		check_walled_approach()
 	Kernel.force_script = previous
 	sim.free()
 	done = true
@@ -164,3 +165,33 @@ func check_approach() -> void:
 		for cell in sim.world.interaction_paths._footprint_cells(a):
 			assert(cell not in sim.world.interaction_paths._footprint_cells(b),"attacker must not occupy target")
 	print("ATTACK APPROACH PASS single / four-cell / mobile / building")
+
+func check_walled_approach() -> void:
+	blank()
+	var units := pair(Vector2i(11,16),Vector2i(14,16))
+	var fighter: Dictionary = units[0]
+	var victim: Dictionary = units[1]
+	for row in 40: sim.nav.block(Vector2i(13,row))
+	for tick in 60:
+		sim.world.unit_actions._step_unit(fighter,sim.SIM_DT)
+		assert(not fighter.action_started and fighter.action_kind=="" and victim.hp==1000.0)
+		assert(fighter.state=="attack" and is_same(fighter.target,victim))
+	# The closest edge is blocked. Even after an opening appears, two allied
+	# bodies reserve the approach on this side. Walk around to a free contact.
+	for row in range(23,28): sim.nav.unblock(Vector2i(13,row))
+	var reserved := [Vector2i(14,18),Vector2i(14,17)]
+	install([fighter,victim,make(3,3,32,reserved[0]),make(4,3,32,reserved[1])])
+	var detoured := false
+	for tick in 500:
+		sim.world.unit_actions._step_unit(fighter,sim.SIM_DT)
+		var cell: Vector2i = sim.nav.cell_of_px(fighter.ax,fighter.ay)
+		if cell.x==13:
+			assert(cell.y>=23 and cell.y<28)
+			detoured=true
+		if victim.hp<1000.0:
+			assert(detoured and cell not in reserved)
+			assert(sim.world.combat._attack_in_reach(fighter,victim,1))
+			assert(Vector2(fighter.ax,fighter.ay).is_equal_approx(sim.nav.anchor_of(cell.x,cell.y)))
+			break
+	assert(victim.hp<1000.0,"melee must find a reachable attack position after a breach")
+	print("ATTACK DETOUR PASS no strike through walls / free flank reached / no new order")

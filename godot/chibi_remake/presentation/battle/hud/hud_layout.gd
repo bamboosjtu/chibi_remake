@@ -48,9 +48,9 @@ func _apply_metrics() -> void:
 	_output_scale = surface.get_viewport().get_final_transform().get_scale()
 	var s := preload("res://presentation/battle/hud/hud_metrics.gd").interface_scale(vp)
 	_ui.ui_scale = s
-	if _ui.cam != null: _dep_camera_controller.set_zoom()
 	if _ui._topbar_original:
 		_dep_legacy_layout._apply_metrics_original(vp, s)
+		if _ui.cam != null: _dep_camera_controller.set_zoom()
 		return
 	_dep_command_art._layout_cmd_art()
 	var bar_h := 40.0 * s
@@ -73,6 +73,7 @@ func _apply_metrics() -> void:
 
 	# REQ-006：布局权威在这里把战场矩形一并写回（顶栏 / 左热键条含边距 / 右面板 / 底栏）
 	_ui.hud_metrics.update(vp, bar_h, 28.0 * s, panel_right, 33.0 * s)
+	if _ui.cam != null: _dep_camera_controller.set_zoom()
 	_layout_status_labels(vp, s)
 	if _ui.minimap != null:
 		_ui.minimap.queue_redraw()

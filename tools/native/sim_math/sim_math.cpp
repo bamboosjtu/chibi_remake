@@ -466,9 +466,9 @@ class ChibiSimulationMath : public RefCounted {
         for (int64_t i = 0; i < units.size(); ++i) {
             Dictionary u = units[i];
             if (!boolean(u, k.alive) || double(u.get(k.die_t, -1.0)) >= 0 ||
-                integer(u, "owner") != player || boolean(u, k.attached) || integer(u, k.site, -1) >= 0 ||
-                (boolean(u, k.building) && boolean(u, "site")))
+                integer(u, "owner") != player || boolean(u, k.attached) || integer(u, k.site, -1) >= 0)
                 continue;
+            // A construction site is already a source. Only its hidden crew is excluded.
             String key = u.has(k.uid) ? String("u") + String::num_int64(integer(u, k.uid))
                                       : String("i") + String::num_int64(i);
             active[key] = true;
@@ -620,18 +620,26 @@ class ChibiSimulationMath : public RefCounted {
     int64_t prepare_attack(Dictionary u, const Dictionary &t, double range, double width,
                            bool tower) {
         // Standalone anchor probe. World simulation always uses prepare_combat.
-        bool strike = step_facing_attack(u, t, tower);
         auto cell = [&](const Dictionary &unit) {
             Vector2 p{real_t(double(unit[k.ax])), real_t(double(unit[k.ay]))};
             int row = int(std::round((p.y - width * .5) / (width * .25)));
             return Vector2i(int(std::round((p.x - width * .5 * (1 + (row & 1))) / width)), row);
         };
         int r = ring_distance(cell(u), cell(t));
-        return (strike ? 1 : 0) | (r > 0 && r <= range ? 2 : 0);
+        return attack_phase(u, t, tower, r > 0 && r <= range);
+    }
+    int64_t attack_phase(Dictionary &u, const Dictionary &t, bool tower, bool reach) {
+        // An attack order persists during pursuit, but a swing may only start
+        // (or continue) in reach. A failed route must never bank a strike.
+        if (!reach) {
+            if (String(u.get(k.kind, "")) == attack_state)
+                reset(u);
+            return 0;
+        }
+        return step_facing_attack(u, t, tower) ? 3 : 2;
     }
     int64_t prepare_combat(Dictionary u, const Dictionary &t, double range, double /*width*/,
                            bool tower, const Dictionary &context) {
-        int64_t flags = step_facing_attack(u, t, tower) ? 1 : 0;
         auto q = query(context, k.native_query);
         auto uid = integer(u, k.uid, -1);
         double ax = double(u[k.ax]), ay = double(u[k.ay]), bx = double(t[k.ax]),
@@ -644,7 +652,7 @@ class ChibiSimulationMath : public RefCounted {
                 if (row.ax == ax && row.ay == ay && row.bx == bx && row.by == by &&
                     row.target == target && row.attacker_type == atype &&
                     row.target_type == btype && row.range == range)
-                    return flags | (row.clear ? 2 : 0);
+                    return attack_phase(u, t, tower, row.clear);
             }
         }
         Geometry g(context, water_layer(u, context), k, q);
@@ -654,7 +662,7 @@ class ChibiSimulationMath : public RefCounted {
                 q->contacts.clear();
             q->contacts[uid] = {ax, ay, bx, by, range, target, atype, btype, reach};
         }
-        return flags | (reach ? 2 : 0);
+        return attack_phase(u, t, tower, reach);
     }
     bool overlap_at(const Dictionary &table, Vector2i cell, int64_t uid) {
         Variant raw = table.get(cell, Variant());
@@ -773,8 +781,6 @@ class ChibiSimulationMath : public RefCounted {
             u[k.pi] = int64_t(0);
             return prepared & 1;
         }
-        if (prepared & 1)
-            reset(u);
         double remaining = double(u.get(k.repath, 0.0)) - delta;
         u[k.repath] = remaining;
         return 4 | (remaining <= 0 ? 2 : 0);

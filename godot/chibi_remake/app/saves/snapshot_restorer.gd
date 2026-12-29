@@ -88,11 +88,13 @@ func restore(d: Dictionary, arr: Array, plan: Dictionary) -> bool:
 	# rebuild_buildings performs the terrain reset and preserves resource cells.
 	host.world.nav.set_resources(battle.decor_targets)
 	host.world.nav.rebuild_buildings(battle.units)
+	# Restore the live doorway before resolving overlaps. Otherwise a column
+	# saved inside an open arch is displaced as if the gate were closed.
+	host.world.battle_simulation._update_gates(false)
 	# R02：读档重建的占地必须与新建一致；旧档若把单位留在建筑占地里，这里按重建后的
 	# 真实阻挡把它们挪到最近可走格，避免“合法工人被包进帅帐”。
 	host.world.movement._resolve_navigation_overlaps()
 	host.world.transports.restore()
-	host.world.battle_simulation._update_gates()
 	host.world.visibility.restore(str(simulation.get("explored", "")), battle.units, battle.player_owner)
 	return true
 
@@ -100,6 +102,7 @@ func _restore_scalars(unit: Dictionary, record: Dictionary, state: Dictionary) -
 	unit.maxhp = float(state.maxhp)
 	_apply_unit_record.call(unit,record)
 	UnitSchema.restore_scalars(state,unit)
+	host.world.construction_orders.refresh_working_mine(unit)
 
 func _restore_clock(simulation: Dictionary, speed: int) -> void:
 	host.world.clock.set_speed(speed)

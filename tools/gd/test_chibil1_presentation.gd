@@ -7,8 +7,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	root.get_node("Game").current_map = "chibil1"
-	var last_width := 0.0
-	for dimensions in [Vector2i(640, 480), Vector2i(1560, 1440), Vector2i(1920, 1080), Vector2i(2560,1440), Vector2i(3840,2160)]:
+	for dimensions in [Vector2i(640,480), Vector2i(1080,720), Vector2i(1280,720), Vector2i(1560,1440), Vector2i(1920,1080), Vector2i(2560,1440)]:
 		var viewport := SubViewport.new()
 		viewport.size = dimensions
 		root.add_child(viewport)
@@ -18,17 +17,19 @@ func _run() -> void:
 		await process_frame; await process_frame
 		var view: Node2D = battle.view
 		var ui := minf(float(dimensions.x) / 640.0, float(dimensions.y) / 480.0)
-		var expected := ui / sqrt(maxf(1.0, minf(dimensions.x / 1920.0, dimensions.y / 1080.0)))
+		var expected := (float(dimensions.x) - 166.0 * ui) / 459.0
 		assert(is_equal_approx(battle.cam.zoom.x, expected))
 		var area: Rect2 = view.battle_rect()
+		assert(is_equal_approx(area.size.x / battle.cam.zoom.x, 459.0))
+		assert(is_equal_approx(battle.cam.zoom.x,battle.cam.zoom.y))
+		assert(is_equal_approx(44.0 * battle.cam.zoom.x / area.size.x, 44.0 / 459.0))
+		assert(is_equal_approx(176.0 * battle.cam.zoom.x / area.size.x, 176.0 / 459.0))
 		if dimensions.x >= 1920:
 			assert(area.position.is_equal_approx(Vector2(24,48)*ui))
 			# 24 left + 128 content + two 7-unit borders. The field gains
 			# the space reclaimed from the former 157-unit sidebar.
 			assert(area.size.is_equal_approx(Vector2(dimensions)-Vector2(24+128+2*7,48+24)*ui))
 			assert(is_equal_approx(dimensions.x-area.end.x,142.0*ui))
-			assert(area.size.x / expected > last_width)
-			last_width = area.size.x / expected
 		var building: Dictionary = {}
 		for u in battle.units:
 			if int(u.unit) == 0 and int(u.owner) == battle.player_owner: building = u

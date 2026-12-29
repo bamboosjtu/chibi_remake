@@ -275,7 +275,7 @@ func _complete_site(site: Dictionary) -> void:
 		if w.get("build_target") == site:
 			var commander: Dictionary = _dep_command_groups._commander_for(w)
 			if not commander.is_empty() and not awarded.has(commander.uid):
-				_dep_officer_teams._grant_officer_exp(w, float(preload("res://simulation/officers/officer_progression.gd").reward(int(site.unit)).killXp))
+				_dep_officer_teams._grant_officer_exp(w, float(preload("res://simulation/officers/officer_progression.gd").reward(int(site.unit)).killXp), &"construction")
 				awarded[commander.uid] = true
 			w["build_target"] = null
 			if str(w.get("state", "")) == "build":
@@ -297,6 +297,13 @@ func _cancel_site(site: Dictionary) -> bool:
 	_dep_combat._kill(site, {})
 	return true
 
+# CB 421AB3 keeps the working mine until the final load. The other atlas
+# frames depict destruction. Apply the same rule before a paused load draws.
+func refresh_working_mine(unit: Dictionary) -> bool:
+	if int(unit.unit) != 22 or float(unit.get("stock", 0.0)) <= 0.0: return false
+	unit.build_frame = 0
+	return true
+
 func _process_sites(_delta: float) -> void:
 	var plans := {}
 	var crews := {}
@@ -314,6 +321,7 @@ func _process_sites(_delta: float) -> void:
 			continue
 		var frames: int = maxi(1, int(u.get("count", 1)))
 		if u.has("stock"):
+			if refresh_working_mine(u): continue
 			# A house placed empty by the map is intact scenery. Only a
 			# previously stocked resource advances to depletion frames.
 			if int(u.unit) in [24,25] and u.get("stock_max", -1) == 0:

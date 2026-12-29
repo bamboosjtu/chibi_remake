@@ -12,7 +12,7 @@
 |---|---|---|
 | 00 秘籍与隐藏键 | `eternal` 输入、F2–F11、隐藏键与地址证据 | [00-meta/README.md](00-meta/README.md) |
 | 10 启动 | 关卡启动、菜单与开场衔接 | [10-startup/README.md](10-startup/README.md) |
-| 20 武将、编队与成长 | 武将数据与品级、等级经验、阵法偏移、移动动画、人口上限、兵种/武将/道具属性 | [20-units](20-units/README.md)、[20-exp-level](20-exp-level/README.md)、[20-formation](20-formation/README.md)、[20-movements](20-movements/README.md)、[20-population](20-population/README.md) |
+| 20 武将、编队与成长 | 武将数据与品级、等级经验、阵法偏移、移动动画、判距与追击、人口上限、兵种/武将/道具属性 | [20-units](20-units/README.md)、[判距与追击试验](20-units/attack-range.md)、[20-exp-level](20-exp-level/README.md)、[20-formation](20-formation/README.md)、[20-movements](20-movements/README.md)、[20-population](20-population/README.md) |
 | 30 战斗与计谋 | 遭遇/对战、九计谋与单挑 | [30-battle/README.md](30-battle/README.md)、[30-magics/README.md](30-magics/README.md) |
 | 40 建筑与经济 | 建筑/建造前置、费用、生产/研究/出售、首关光盘实测 | [40-buildings/README.md](40-buildings/README.md)、[40-buildings/first-level-parity.md](40-buildings/first-level-parity.md)、[40-tech/README.md](40-tech/README.md) |
 | 50 操作与界面 | 选择、命令、面板、光标、开局站位 | [50-commands/README.md](50-commands/README.md)、[50-cursor/README.md](50-cursor/README.md)、[50-ui/初始站位.md](50-ui/初始站位.md) |

@@ -9,6 +9,8 @@ var slot_catalog := Catalog.new(repository.read_slot, save_slot_path, SAVE_SLOTS
 var startup_valid := false
 var pauses: Node
 var _rule_errors: Array = []
+const MIN_WINDOW := Vector2i(1080, 720)
+const MAX_WINDOW := Vector2i(2560, 1440)
 
 var current_map: String:
 	get: return campaign.current_map
@@ -74,6 +76,13 @@ func _init() -> void:
 	if _rule_errors.is_empty(): _rule_errors = campaign.catalog.initialize()
 
 func _ready() -> void:
+	if DisplayServer.get_name() != "headless":
+		var window := get_window()
+		# Win32 can resize a decorated window as soon as its limits change.
+		var requested := window.size.clamp(MIN_WINDOW, MAX_WINDOW)
+		window.min_size = MIN_WINDOW
+		window.max_size = MAX_WINDOW
+		if window.size != requested: window.size = requested
 	var args := OS.get_cmdline_user_args()
 	if "--check-player-export" in args:
 		var isolated := not acceptance_enabled and not DirAccess.dir_exists_absolute("res://testing")

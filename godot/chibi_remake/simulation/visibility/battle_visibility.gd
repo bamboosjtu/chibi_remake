@@ -90,7 +90,8 @@ func update_script(units: Array, player: int, restoring := false) -> void:
 	for i in range(units.size()):
 		var unit: Dictionary = units[i]
 		if not unit.alive or float(unit.get("die_t", -1)) >= 0 or int(unit.owner) != player or unit.get("attached", false) or int(unit.get("site_inside_uid", -1)) >= 0: continue
-		if unit.is_building and bool(unit.get("site", false)): continue
+		# 45C645 creates the site via 442970. It registers sight immediately,
+		# even at zero HP. The workers inside contribute no additional coverage.
 		var key := "u%d" % int(unit.uid) if unit.has("uid") else "i%d" % i
 		active[key] = true
 		var position := Grid.cell(Vector2(unit.ax, unit.ay))

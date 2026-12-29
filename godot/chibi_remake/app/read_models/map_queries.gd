@@ -23,6 +23,17 @@ func gate_passage_width(cell: Vector2i, standard_width: float) -> float:
 	var passages: Dictionary = data.map_data.get("navigation", {}).get("gatePassages", {})
 	return float(passages.get("%d/%d" % [cell.x, cell.y], {}).get("width", standard_width))
 
+## The masonry and the cut through the baked wall outlive the door unit.
+## Read authored positions even when a save has already pruned the gate.
+func gate_footings() -> Array:
+	var data: Object = _read_live.call()
+	var result := []
+	if data == null: return result
+	for item in data.map_data.get("objects", []):
+		if int(item.unit) in [16, 17]:
+			result.append({"unit":int(item.unit), "cell":Vector2i(item.A,item.B), "origin":Vector2(item.px,item.py)})
+	return result
+
 func visibility_view() -> Dictionary:
 	var data: Object = _read_live.call()
 	return _context_projection.visibility(data) if data != null else {}

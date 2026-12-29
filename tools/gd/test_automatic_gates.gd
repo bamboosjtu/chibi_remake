@@ -14,6 +14,7 @@ func _run() -> void:
 	root.add_child(battle)
 	battle.set_process(false)
 	battle.cli_mode = true
+	check_gate_clock(battle)
 	var worker: Dictionary = battle.units.filter(func(u): return int(u.unit) == 30 and int(u.owner) == int(battle.player_owner))[0]
 	var actual_units: Array = battle.units
 	assert(_verify_four_gate_openings(battle, actual_units))
@@ -74,7 +75,7 @@ func _run() -> void:
 			if float(worker.ay) > center.y + 25: crossed = true
 			if worker.state == "idle": break
 		assert(opened and crossed and Vector2(worker.ax,worker.ay).distance_to(finish) < 8)
-		battle.world.battle_simulation._update_gates()
+		wait_for_closure(battle)
 		assert(not gate.gate_open, "close after the friendly column clears, even with an enemy nearby")
 		battle.world.battle_simulation._update_visual(gate)
 		if battle.view != null:
@@ -212,7 +213,7 @@ func _verify_east_gate_route(battle: Node2D) -> bool:
 				previous = point
 				if moving.state == "idle": break
 			assert(opened and crossings == 1 and previous.distance_to(route_end) < 8 and previous.distance_to(target) < 25, "unit %d failed at %s, commanded %s, route end %s, crossings %d, state %s" % [unit, previous, target, route_end, crossings, moving.state])
-			battle.world.battle_simulation._update_gates()
+			wait_for_closure(battle)
 			assert(not gate.gate_open, "the east gate closes once the passage has cleared")
 		battle.world.battle_simulation._free_unit_at(battle.units.size()-1)
 	battle.selected = []
@@ -272,8 +273,41 @@ func _verify_gate_resource(battle: Node2D, gate: Dictionary, worker: Dictionary)
 	worker.carry=0.0;worker.path=[];worker.state="idle"
 	# Nearby idle units outside the mouth must not leave a permanent tunnel.
 	worker.ax=float(gate.ax)+66;worker.ay=float(gate.ay)-33
-	battle.world.battle_simulation._update_gates()
+	wait_for_closure(battle)
 	assert(not gate.gate_open,"idle troops beside a gate leave its purple leaves closed")
 	battle.decor_cells=saved_cells
 	print("GATE RESOURCE PASS friendly edge / hostile blocked / actual cargo / idle closure")
 	return true
+
+func wait_for_closure(battle: Node2D) -> void:
+	for tick in preload("res://simulation/navigation/automatic_gates.gd").OPEN_TICKS:
+		battle.world.battle_simulation._update_gates()
+
+func check_gate_clock(battle: Node2D) -> void:
+	var game := root.get_node("Game")
+	var initial: Dictionary = game.snapshot(battle.units,battle.world.economy.player_resources(),battle.saver.save_extra())
+	var gate: Dictionary = battle.nav.gates.filter(func(g):return int(g.A)==32 and int(g.B)==175)[0]
+	var gate_uid := int(gate.uid)
+	var center: Vector2 = battle.nav.anchor_of(32,175)
+	assert(battle.world.entity_factory._spawn_unit(32,gate.owner,center.x,center.y,true))
+	var visitor: Dictionary = battle.units.back()
+	var visitor_uid := int(visitor.uid)
+	for tick in 18: battle.world.battle_simulation._update_gates()
+	assert(gate.gate_open and gate.gate_ticks==83)
+	var saved: Dictionary = game.snapshot(battle.units,battle.world.economy.player_resources(),battle.saver.save_extra())
+	for bad in [0,-1,101,9.5,"9"]:
+		var invalid := saved.duplicate(true)
+		invalid.units.filter(func(u):return int(u.uid)==gate_uid)[0].simulation.gate_ticks=bad
+		assert(not battle.saver.apply_snapshot(invalid))
+	var wrong := saved.duplicate(true)
+	wrong.units.filter(func(u):return int(u.uid)==visitor_uid)[0].simulation.gate_ticks=10
+	assert(not battle.saver.apply_snapshot(wrong))
+	assert(battle.saver.apply_snapshot(saved))
+	gate=battle.world.spatial_index.unit_by_uid(gate_uid)
+	visitor=battle.world.spatial_index.unit_by_uid(visitor_uid)
+	assert(gate.gate_open and gate.gate_ticks==83 and Vector2(visitor.ax,visitor.ay)==center)
+	visitor.owner=3 if int(gate.owner)==2 else 2
+	for tick in 83: battle.world.battle_simulation._update_gates()
+	assert(gate.gate_open and gate.gate_ticks==100,"do not close on an enemy already inside the arch")
+	assert(battle.saver.apply_snapshot(initial))
+	print("GATE CLOCK PASS timer / snapshot / occupied arch / invalid timer rejected")

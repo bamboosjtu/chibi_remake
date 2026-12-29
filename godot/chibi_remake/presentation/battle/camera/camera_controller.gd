@@ -37,7 +37,7 @@ func setup_camera() -> void:
 	clamp_camera()              # 初始机位也保证在地图内（不变量：相机永远不在地图外）
 
 func _default_zoom() -> float:
-	return HudMetrics.battlefield_zoom(surface.get_viewport_rect().size, surface.get_viewport().get_final_transform().get_scale())
+	return HudMetrics.battlefield_zoom(battle_rect().size)
 
 func set_zoom() -> void:
 	if _ui.cam == null:
