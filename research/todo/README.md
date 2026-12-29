@@ -5,7 +5,7 @@
 
 | 类别 | 文件 | 内容 |
 |---|---|---|
-| 机制 | [`mechanics.md`](mechanics.md) | 原版局部接敌状态资格与计数范围、编组动态更新、命令交错与追加边界 |
+| 机制 | [`mechanics.md`](mechanics.md) | 原版局部接敌其余状态字段、多人随机序列、编组动态更新与命令交错 |
 | 技术债 | [`tech-debt.md`](tech-debt.md) | 读档/恢复边界（地图范围与 pi、悬空 `targetUid`） |
 
 ## 非待办
