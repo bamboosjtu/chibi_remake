@@ -83,7 +83,7 @@ class ChibiSimulationMath : public RefCounted {
     struct Keys {
         Variant rate{"rate"}, haste{"haste_t"}, slow{"slow_t"}, wait{"action_wait"},
             phase{"action_phase"}, started{"action_started"}, kind{"action_kind"},
-            target{"action_target_uid"}, clips{"clips"}, dir{"dir"};
+            target{"action_target_uid"}, attack_gate{"attack_gate_uid"}, clips{"clips"}, dir{"dir"};
         Variant building{"is_building"}, walk{"walk_tick"}, facing{"move_facing"},
             turn{"turn_tick"}, moved_started{"move_started"}, turning{"move_turning"},
             attached{"attached"}, site{"site_inside_uid"}, task{"effect_task"}, moved{"moved"},
@@ -741,6 +741,10 @@ class ChibiSimulationMath : public RefCounted {
             (double(u.get(k.attack, 0.0)) <= 0 && double(u.get(k.attack_b, 0.0)) <= 0))
             return -1;
         if (units.size() != indexed_size || !UtilityFunctions::is_same(units, indexed))
+            return -1;
+        // The shared pursuit code resolves the temporary gate separately from
+        // the commanded target and still uses prepare_combat for its strike.
+        if (u.has(k.attack_gate))
             return -1;
         // Complete an in-progress approach using the movement service. Falling
         // back before status/clock updates prevents two advances on this tick.

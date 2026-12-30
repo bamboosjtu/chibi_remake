@@ -8,7 +8,7 @@
     },
     {
       "script": "test_attack_contact",
-      "markers": ["ATTACK RINGS PASS", "ATTACK FOOTPRINT PASS", "ATTACK APPROACH PASS", "ATTACK DETOUR PASS"],
+      "markers": ["ATTACK RINGS PASS", "ATTACK FOOTPRINT PASS", "ATTACK APPROACH PASS", "ATTACK DETOUR PASS", "GATE ASSAULT PASS"],
       "args": ["--noview"],
       "timeout": 120
     },

@@ -2,10 +2,13 @@ extends Control
 ## 装饰仅沿实际控件的边界排布；不把整张带分隔线的面板拉伸为布局。
 const Textures = preload("res://presentation/battle/resources/runtime_textures.gd")
 const Frame = preload("res://presentation/battle/hud/ornate_frame.gd")
+const HEADER := Rect2(0, 80, 1983, 286)
+const DRAGON_WIDTH := 733.0
 var texture: Texture2D
 var relief: Texture2D
 var bands: Texture2D
 var area := Rect2()
+var cartouche := Rect2()
 var ui_scale := 1.0
 
 func _ready() -> void:
@@ -14,8 +17,9 @@ func _ready() -> void:
 	relief = Textures.load_texture("res://art/full/ui/hud-ornate-frame-v3.png")
 	bands = Textures.load_texture("res://art/full/ui/hud-horizontal-bands-v4.png")
 
-func arrange(viewport_size: Vector2, battlefield: Rect2, s: float) -> void:
+func arrange(viewport_size: Vector2, battlefield: Rect2, s: float, plaque: Rect2) -> void:
 	size = viewport_size; area = battlefield; ui_scale = s
+	cartouche = Rect2(plaque.position.x, 0.0, plaque.size.x, area.position.y)
 	queue_redraw()
 
 func _frame(rect: Rect2, filled: bool = true) -> void:
@@ -28,8 +32,24 @@ func _frame(rect: Rect2, filled: bool = true) -> void:
 func _header() -> void:
 	var h := area.position.y
 	draw_rect(Rect2(0, 0, size.x, h), Color("261309"))
-	# 先铺满木雕再叠透明匾额，透明角落才能透出雕花，而不是底色矩形。
-	_band(Rect2(0, 0, size.x, h), Rect2(0, 80, 1983, 286))
+	if bands != null and h > 0.0:
+		var well := HEADER.grow_individual(-DRAGON_WIDTH, 0, -DRAGON_WIDTH, 0)
+		draw_texture_rect_region(bands, cartouche, well)
+		# Start at the two sides of the plaque. Keep the dragons at their
+		# native aspect ratio and clip only the outside ends of the band.
+		var scale_factor := h / HEADER.size.y
+		var width := DRAGON_WIDTH * scale_factor
+		var x := cartouche.position.x - width
+		var left := Rect2(HEADER.position, Vector2(DRAGON_WIDTH, HEADER.size.y))
+		var right := Rect2(well.end.x, HEADER.position.y, DRAGON_WIDTH, HEADER.size.y)
+		draw_texture_rect_region(bands, Rect2(x, 0, width, h), left)
+		draw_texture_rect_region(bands, Rect2(cartouche.end.x, 0, width, h), right)
+		# Continue the outer trim with full tiles so adjacent corners meet.
+		var repeat_width := HEADER.size.x * scale_factor
+		while x > 0.0:
+			draw_texture_rect_region(bands, Rect2(x - repeat_width, 0, repeat_width, h), HEADER)
+			draw_texture_rect_region(bands, Rect2(size.x - x, 0, repeat_width, h), HEADER)
+			x -= repeat_width
 	draw_line(Vector2(0, 3 * ui_scale), Vector2(size.x, 3 * ui_scale), Color("d6ab40"), 2 * ui_scale)
 	draw_line(Vector2(0, h - 2 * ui_scale), Vector2(size.x, h - 2 * ui_scale), Color("d6ab40"), 2 * ui_scale)
 

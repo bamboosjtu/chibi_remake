@@ -19,6 +19,26 @@ func gates() -> void:
 		count+=1
 	assert(count==4)
 
+func check_apron(portal: Node2D) -> void:
+	# Project the actual paving vertices onto the gate's along-wall axis.
+	# Screen X alone mixes the wall axis with the direction of travel.
+	var corners: PackedVector2Array = portal.aperture
+	var centre := (corners[2]+corners[3])*0.5
+	var edge := corners[2]-corners[3]
+	var slope := edge.y/edge.x
+	var lo := INF
+	var hi := -INF
+	for face in portal.get_node("GateApron").get_children():
+		for vertex: Vector2 in face.polygon:
+			var local := vertex-centre
+			var along := (local.x+local.y/slope)*0.5
+			lo=minf(lo,along)
+			hi=maxf(hi,along)
+	assert(absf(lo+hi)<0.001,"Pavement must have equal shoulders on both sides of the door")
+	assert(hi>=edge.x*0.5)
+	if portal.foundation_drop<0:
+		assert(hi>=48.0+absf(44.0-centre.x)-0.001,"Keep the original platform covered")
+
 func gate_surrounds(terrain: Node2D) -> void:
 	var portals := {}
 	for node in terrain.get_children():
@@ -26,6 +46,7 @@ func gate_surrounds(terrain: Node2D) -> void:
 		var cell: Vector2i = node.get_meta("gate_footing")
 		assert(not portals.has(cell))
 		assert(node.panel==null and node.frame!=null, "the terrain owns the stone surround only")
+		check_apron(node)
 		for face in node.frame.get_children():
 			# A shallow lintel must sample a shallow strip of the source atlas.
 			var across: float = face.polygon[1].distance_to(face.polygon[0])

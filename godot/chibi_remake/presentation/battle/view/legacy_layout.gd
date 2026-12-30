@@ -14,7 +14,7 @@ func _init(data: UIState, node: Node2D) -> void:
 	surface = node
 
 func _apply_metrics_original(vp: Vector2, s: float) -> void:
-	var bar_h := 48.0 * s
+	var bar_h := Metrics.HEADER_HEIGHT * s
 	var side := Metrics.SIDEBAR_WIDTH * s
 	var bottom := 24.0 * s
 	var left := 24.0 * s
@@ -28,17 +28,19 @@ func _apply_metrics_original(vp: Vector2, s: float) -> void:
 		_ui.ui_layer.add_child(_ui.chrome)
 		_ui.ui_layer.move_child(_ui.chrome, 0)
 	_ui.hud_metrics.update(vp, bar_h, left, side, bottom)
-	_ui.chrome.arrange(vp, _ui.hud_metrics.battle_rect, s)
+	var plate := Metrics.banner_rect(vp.x, s)
+	_ui.chrome.arrange(vp, _ui.hud_metrics.battle_rect, s, plate)
 	if _ui.banner_tex != null:
-		_dep_hud_layout._place_left(_ui.banner_tex, (vp.x - 180 * s) * 0.5, 3 * s, 180 * s, 33 * s)
+		_dep_hud_layout._place_left(_ui.banner_tex, plate.position.x, plate.position.y, plate.size.x, plate.size.y)
 	var slot_w := minf(104 * s, vp.x * 0.125)
+	var slot_y := (bar_h - 25.0 * s) * 0.5
 	var positions := [14.0 * s, 18.0 * s + slot_w, vp.x - 18.0 * s - 2 * slot_w, vp.x - 14.0 * s - slot_w]
 	for i in range(_ui.res_slots.size()):
-		_dep_hud_layout._place_left(_ui.res_slots[i].panel, positions[i], 9 * s, slot_w, 25 * s)
+		_dep_hud_layout._place_left(_ui.res_slots[i].panel, positions[i], slot_y, slot_w, 25 * s)
 		_ui.res_slots[i].icon.position = Vector2(4, 3) * s
 		_ui.res_slots[i].icon.size = Vector2(23, 19) * s
 		var amount:Label=_ui.res_value_labels[i]
-		_dep_hud_layout._place_left(amount,positions[i]+29*s,9*s,slot_w-33*s,25*s)
+		_dep_hud_layout._place_left(amount,positions[i]+29*s,slot_y,slot_w-33*s,25*s)
 		amount.add_theme_font_override("font",Typography.numerals())
 		amount.add_theme_color_override("font_color",Color("fff8df"))
 		amount.vertical_alignment=VERTICAL_ALIGNMENT_CENTER

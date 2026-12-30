@@ -41,6 +41,20 @@ func _officer_labels(view) -> void:
 		_fits(panel.values[i],"18888")
 	assert(panel.backdrop.size.y-panel.values[5].get_rect().end.y>=view.ui_scale*8.0,"Officer row needs air above the inner frame")
 
+func _header(view: Node2D) -> void:
+	var vp: Vector2 = view.get_viewport_rect().size
+	var centre := Vector2(vp.x, view.battle_rect().position.y) * 0.5
+	var plate: Rect2 = view.banner_tex.get_global_rect()
+	var well: Rect2 = view.chrome.cartouche
+	assert(plate.get_center().is_equal_approx(centre))
+	assert(well.get_center().is_equal_approx(centre) and is_equal_approx(well.size.x,plate.size.x))
+	assert(well.encloses(plate))
+	for i in 2:
+		var left: Rect2 = view.res_slots[i].panel.get_global_rect()
+		var right: Rect2 = view.res_slots[3-i].panel.get_global_rect()
+		assert(((left.get_center()+right.get_center())*0.5).is_equal_approx(centre))
+		assert(left.end.x<plate.position.x and right.position.x>plate.end.x)
+
 func _sidebar(battle: Node2D) -> void:
 	var view = battle.view
 	var layout = view.hud_metrics
@@ -179,13 +193,14 @@ func _run() -> void:
 	print("HUD-METRICS PASS: live battle_view writes and consumes the rect")
 	if view.briefing.is_open:view.briefing.close()
 	root.content_scale_mode=Window.CONTENT_SCALE_MODE_DISABLED
-	for dimensions in [Vector2i(640,480),Vector2i(1280,720),Vector2i(1560,1440),Vector2i(1920,1080),Vector2i(2560,1440),Vector2i(3840,2160)]:
+	for dimensions in [Vector2i(640,480),Vector2i(1080,720),Vector2i(1280,720),Vector2i(1560,1440),Vector2i(1561,1025),Vector2i(1920,1080),Vector2i(2560,1440),Vector2i(3840,2160)]:
 		root.size=dimensions
 		await process_frame
 		view.hud_layout._apply_metrics()
 		battle.selected=[battle.world.command_groups.control_group_leader(1)]
 		view.update_panel()
 		await process_frame
+		_header(view)
 		_sidebar(battle)
 		_officer_labels(view)
 		battle.feedback_text="上船：点击我方运输船（陆军靠近后自动装载）"
@@ -208,7 +223,8 @@ func _run() -> void:
 		battle.selected=[]
 		view.update_panel()
 		_sidebar(battle)
-	print("SIDEBAR PASS six viewports / three aligned frames / nine square controls / selection and construction")
+	print("HEADER PASS centred plaque, dragons and paired resource slots")
+	print("SIDEBAR PASS eight viewports / three aligned frames / nine square controls / selection and construction")
 	print("HUD TYPE PASS 117 names / 40 ranks / five-digit values / bottom padding")
 	print("FOOTER CAPTION PASS text width / lower rail / no idle shade")
 	battle.free()

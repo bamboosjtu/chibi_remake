@@ -1,7 +1,7 @@
 {
  "schemaVersion": 1,
  "source": "godot/chibi_remake/simulation/units/unit_schema.gd",
- "fieldCount": 121,
+ "fieldCount": 122,
  "fields": {
   "gate_open": {
    "group": "derived",
@@ -30,6 +30,21 @@
    "derived_by": null,
    "lifecycle": "unit_occupancy",
    "backing_store": "unit.gate_ticks"
+  },
+  "attack_gate_uid": {
+   "group": "scalar",
+   "owner": "combat",
+   "current_writers": [
+    "simulation/combat/combat.gd"
+   ],
+   "readers": [
+    "*"
+   ],
+   "persist": true,
+   "derived": false,
+   "derived_by": null,
+   "lifecycle": "unit_orders",
+   "backing_store": "unit.attack_gate_uid"
   },
   "occupied_cells": {
    "group": "derived",

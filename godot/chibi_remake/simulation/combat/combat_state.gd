@@ -2,6 +2,7 @@ extends RefCounted
 ## Target, morale and computed combat modifiers.
 
 static func set_target(unit: Dictionary, value: Variant) -> void:
+	unit.erase("attack_gate_uid")
 	unit.target = value
 
 static func set_status_173(unit: Dictionary, value: Variant) -> void:

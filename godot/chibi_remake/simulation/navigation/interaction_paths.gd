@@ -139,24 +139,83 @@ func _melee_anchors(targets: Array, cls: int) -> Array:
 				anchors[cell-offset] = true
 	return anchors.keys()
 
+## Derive claims from live paths, so a cancelled order, dead unit or restored
+## world never leaves a reservation behind. A horse needs its entire footprint.
+func _gate_claims(u: Dictionary, gate: Dictionary) -> Dictionary:
+	var claims := {}
+	for other: Dictionary in battle.units:
+		if other.is_building or other.owner != u.owner or other.uid == u.uid or other.state != "attack": continue
+		if not other.alive or other.die_t >= 0 or other.path.is_empty() or other.get("attached",false): continue
+		if not is_same(other.target,gate) and not is_same(other.target,u.target) and int(other.get("attack_gate_uid",-1)) != int(gate.uid): continue
+		var dest: Vector2 = other.path.back()
+		for cell in Footprint.shape(int(other.unit),_nav.cell_of_px(dest.x,dest.y)):
+			claims[cell] = true
+	return claims
+
+## Once the front is occupied, form short ranks behind reachable contact
+## cells. Never expand the attack footprint. A stationary unit already in
+## this rank has no reason to shuffle sideways while it waits.
+func _gate_queue_path(u: Dictionary, targets: Array, front: Array, claims: Dictionary) -> Array:
+	var kind := int(u.unit)
+	var cls := Footprint.class_of(kind)
+	var own: Vector2i = _dep_spatial_index._unit_cell(u)
+	var origin := Vector2(u.ax,u.ay)
+	var seen := {}
+	for cell in targets: seen[cell] = true
+	for cell in front: seen[cell] = true
+	for rank in 5:
+		var next := []
+		for cell: Vector2i in front:
+			for delta: Vector2i in RangeGrid.offsets(cell.y,1):
+				var point := cell + delta
+				if seen.has(point): continue
+				seen[point] = true
+				if point == own: return []
+				if not _nav._in_bounds(point) or _nav.is_solid(point): continue
+				next.append(point)
+		next.sort_custom(func(a: Vector2i,b: Vector2i):
+			var x := origin.distance_squared_to(_nav.anchor_of(a.x,a.y))
+			var y := origin.distance_squared_to(_nav.anchor_of(b.x,b.y))
+			return a < b if x == y else x < y)
+		for cell: Vector2i in next:
+			if claims.has(cell) or not _dep_spatial_index._unit_placement_free(cell,kind,0,int(u.uid)): continue
+			if Footprint.shape(kind,cell).any(func(p):return claims.has(p) or p in targets):continue
+			if _nav.paths.known_disconnected(own,cell,0,cls,int(u.owner)):continue
+			var point := _nav.anchor_of(cell.x,cell.y)
+			var path: Array = _dep_movement._path_to(u,point,true)
+			if not path.is_empty() and _nav.cell_of_px(path.back().x,path.back().y)==cell:return path
+		front = next
+	return []
+
 func _melee_attack_path(u: Dictionary, target: Dictionary) -> Array:
 	var targets := _footprint_cells(target)
 	var kind := int(u.unit)
 	var layer: int = _dep_command_groups._nav_layer(u)
 	var origin := Vector2(u.ax,u.ay)
-	var candidates := _melee_anchors(targets,Footprint.class_of(kind))
+	var own: Vector2i = _dep_spatial_index._unit_cell(u)
+	var cls := Footprint.class_of(kind)
+	var candidates := _melee_anchors(targets,cls)
+	var siege: bool = layer == 0 and int(target.unit) in Config.GATE_TYPES and not target.get("gate_open",false)
+	var claims := _gate_claims(u,target) if siege else {}
+	var front := []
 	candidates.sort_custom(func(a: Vector2i,b: Vector2i):
 		var d1 := origin.distance_squared_to(_nav.anchor_of(a.x,a.y))
 		var d2 := origin.distance_squared_to(_nav.anchor_of(b.x,b.y))
 		return a < b if d1 == d2 else d1 < d2)
 	for cell: Vector2i in candidates:
+		if siege:
+			if not _nav._anchor_fits(cell,layer,cls):continue
+			if not _melee_contact(Footprint.shape(kind,cell),targets,layer):continue
+			front.append(cell)
 		if not _dep_spatial_index._unit_placement_free(cell,kind,layer,int(u.uid)): continue
+		if _nav.paths.known_disconnected(own,cell,layer,cls,int(u.owner)):continue
 		var body := Footprint.shape(kind,cell)
-		if body.any(func(c): return c in targets) or not _melee_contact(body,targets,layer): continue
+		if body.any(func(c): return c in targets or claims.has(c)) or (not siege and not _melee_contact(body,targets,layer)): continue
 		var point := _nav.anchor_of(cell.x,cell.y)
 		if origin.is_equal_approx(point): continue
 		var path: Array = _dep_movement._path_to(u,point,true)
 		if not path.is_empty() and _nav.cell_of_px(path.back().x,path.back().y) == cell: return path
+	if siege and not front.is_empty(): return _gate_queue_path(u,targets,front,claims)
 	return []
 
 func _edge_interaction_path(u: Dictionary, o: Dictionary, reserved := {}, max_body := -1.0) -> Array:

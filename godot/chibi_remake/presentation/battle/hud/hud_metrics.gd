@@ -30,12 +30,20 @@ const RIM := 3.0
 ## inside it, and give the rest of the former side margins to the map.
 const SIDEBAR_PAD := 7.0
 const SIDEBAR_WIDTH := COLUMN_WIDTH + 2.0 * SIDEBAR_PAD
+const HEADER_HEIGHT := 48.0
+const BANNER_SIZE := Vector2(180, 33)
+
 var minimap_frame := Rect2()
 var details_frame := Rect2()
 var actions_frame := Rect2()
 var _cell_size := 0.0
 var _cell_step := 0.0
 var _first_cell := Vector2.ZERO
+
+## The button, red plaque and dragon cartouche must share the window axis.
+static func banner_rect(viewport_width: float, scale: float) -> Rect2:
+	var extent := BANNER_SIZE * scale
+	return Rect2((Vector2(viewport_width, HEADER_HEIGHT * scale) - extent) * 0.5, extent)
 
 ## One shared pair of edges for the map, selection and orders. Snap the
 ## whole grid before placing cells so rounding cannot shift the final row.

@@ -245,7 +245,7 @@ func _valid_unit_states(d: Dictionary, arr: Array, ids: Dictionary) -> bool:
 					var coordinate = gref.get(axis)
 					if not (coordinate is float or coordinate is int) or not is_finite(float(coordinate)): return false
 
-	return Semantics.valid_harvest(ids, int(d.nextUid))
+	return Semantics.valid_order_references(ids, int(d.nextUid))
 
 func _complete_plan(d: Dictionary, simulation: Dictionary, ids: Dictionary) -> Dictionary:
 	var decor_snapshot = simulation.get("decorResources", {})

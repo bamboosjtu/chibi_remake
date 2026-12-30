@@ -6,6 +6,7 @@ const CommandState = preload("res://simulation/commands/command_state.gd")
 const UnitPosition = preload("res://simulation/navigation/unit_position.gd")
 const UnitPath = preload("res://simulation/movement/unit_path.gd")
 const VisibilityRuntime = preload("res://simulation/visibility/battle_visibility.gd")
+const RangeGrid = preload("res://simulation/navigation/range_grid.gd")
 var _visibility: VisibilityRuntime
 var _transports: RefCounted
 var _projectiles: RefCounted
@@ -221,6 +222,7 @@ func _kill(u: Dictionary, by: Dictionary = {}) -> void:
 		UnitLifecycle.release_footprint(u, _nav)
 		_construction.release_site(u)
 	u.state = "dead"
+	u.erase("attack_gate_uid")
 	u.target = null
 	_dep_spatial_index._index_forget(u)               # R13：尸体不再阻挡落点/不再被索敌
 	_dep_spatial_index._target_forget(u)
@@ -259,6 +261,45 @@ func bind_dependencies(world: Object) -> void:
 func _profile_time(key: String, at: int) -> int:
 	var now:=ProfileClock.now(profile_enabled);profile[key]=int(profile.get(key,0))+now-at;return now
 
+## Only a closed gate between the unit and its local hostile target can
+## interrupt pursuit. The original target is retained across the detour.
+func _blocks_pursuit(u: Dictionary, target: Dictionary, gate: Dictionary) -> bool:
+	if gate.is_empty() or int(gate.unit) not in Config.GATE_TYPES or not gate.alive or gate.die_t>=0: return false
+	if gate.get("gate_open",false) or gate.get("site",false) or gate.owner!=target.owner or not _hostile_owners(u.owner,gate.owner): return false
+	var center := RangeGrid.cell(Vector2(gate.ax,gate.ay))
+	var victim := RangeGrid.cell(Vector2(target.ax,target.ay))
+	if RangeGrid.distance(center,victim)>5: return false
+	var origin := RangeGrid.cell(Vector2(u.ax,u.ay))
+	# MED gates 16 and 17 have opposite slopes. The anchor sits on the
+	# bottom lip, two half-rows below the centre of a map passage.
+	var slope := -1 if int(gate.unit)==16 else 1
+	var plane := center.x*2 + (center.y&1) + slope*(center.y-2)
+	var first := origin.x*2 + (origin.y&1) + slope*origin.y - plane
+	var last := victim.x*2 + (victim.y&1) + slope*victim.y - plane
+	return first*last<0
+
+func _pursuit_gate(u: Dictionary, target: Dictionary) -> Dictionary:
+	if _nav.gates.is_empty() or target.is_building or _dep_command_groups._nav_layer(u)!=0 or _dep_command_groups._nav_layer(target)!=0: return {}
+	var origin := Vector2(u.ax,u.ay)
+	var destination := Vector2(target.ax,target.ay)
+	for gate: Dictionary in _nav.gates:
+		if not _blocks_pursuit(u,target,gate): continue
+		var gate_pos := Vector2(gate.ax,gate.ay)
+		var sight := int(VisibilityRuntime.effective_vision(u))
+		var away := RangeGrid.distance(RangeGrid.cell(origin),RangeGrid.cell(gate_pos))
+		# A squad can approach the same breach from beyond the guard's own
+		# sight. Do not select remote fortifications on a map-wide order.
+		if away > 2*sight+3: continue
+		# Ignore temporary crowding. A reachable target on the ordinary graph
+		# never authorizes a detour. Use the defender's planning graph only
+		# to verify this gate is on the route, without opening the live door.
+		if not _nav.find_path(origin,destination,true,0,u.owner,u.unit).is_empty(): return {}
+		for point: Vector2 in _nav.find_path(origin,destination,true,0,gate.owner,u.unit):
+			var cell := _nav.cell_of_px(point.x,point.y)
+			for door: Dictionary in _nav.gate_cells.get(_nav._id(cell),[]):
+				if is_same(door,gate):return gate
+	return {}
+
 func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 	var phase:=ProfileClock.now(profile_enabled)
 	var raw_target = u.target
@@ -268,6 +309,14 @@ func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 		if profile_enabled:phase=_profile_time("validTarget",phase)
 		var t: Dictionary=raw_target
 		var attack_range: float=preload("res://simulation/definitions/combat_rules.gd").effective_range(u)
+		if u.has("attack_gate_uid"):
+			var gate: Dictionary=_dep_spatial_index.unit_by_uid(int(u.attack_gate_uid))
+			if attack_range<=1 and _blocks_pursuit(u,t,gate) and not _attack_in_reach(u,t,attack_range):
+				t=gate
+			else:
+				u.erase("attack_gate_uid")
+				UnitPath.set_points(u,[]);UnitPath.reset_cursor(u)
+				UnitMotion.set_repath(u,0.0)
 		var kernel:=preload("res://simulation/native/math_kernel.gd").get_kernel()
 		var strike: bool
 		var in_reach: bool
@@ -314,12 +363,30 @@ func _finish_attack_step(u: Dictionary, delta: float) -> void:
 
 func repath_attack(u: Dictionary,t: Dictionary,attack_range: float) -> void:
 	if attack_range <= 1:
-		UnitPath.set_points(u, _dep_interaction_paths._melee_attack_path(u,t))
+		var route: Array = _dep_interaction_paths._melee_attack_path(u,t)
+		if route.is_empty() and not t.is_building:
+			var gate := _pursuit_gate(u,t)
+			if not gate.is_empty():
+				# A rear unit may join the approach, but only attack once it
+				# sees the gate (or a player ally already provides vision).
+				var cell := RangeGrid.cell(Vector2(u.ax,u.ay))
+				var door := RangeGrid.cell(Vector2(gate.ax,gate.ay))
+				var sight := int(VisibilityRuntime.effective_vision(u))
+				if RangeGrid.distance(cell,door)<=sight or (u.owner==battle.player_owner and _visibility.is_visible(Vector2(gate.ax,gate.ay))):
+					u.attack_gate_uid=int(gate.uid)
+				t=gate
+				if not _attack_in_reach(u,gate,1):route=_dep_interaction_paths._melee_attack_path(u,gate)
+		UnitPath.set_points(u,route)
 	else:
 		UnitPath.set_points(u, _dep_movement._path_to(u,Vector2(t.ax,t.ay),false))
 	UnitPath.reset_cursor(u)
 	var failures := mini(3, int(u.get("route_failures", 0)) + 1) if u.path.is_empty() else 0
 	UnitMotion.set_route_failures(u, failures)
+	if attack_range<=1 and int(t.unit) in Config.GATE_TYPES:
+		# Renew occupied-front and invalidated-route requests at staggered
+		# intervals instead of exponential backoff for the whole line.
+		UnitMotion.set_repath(u,(0.45 if u.path.is_empty() else 0.8)+(int(u.uid)%11)*Config.SIM_DT)
+		return
 	# Stable UID phases spread synchronized retry bursts without using
 	# wall time or RNG; the remaining delay is saved with the order.
 	UnitMotion.set_repath(u, 0.8*pow(2.0,maxi(0,int(u.route_failures)-1))+(int(u.uid)%11)*Config.SIM_DT)

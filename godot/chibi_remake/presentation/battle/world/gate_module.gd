@@ -100,6 +100,7 @@ func _build_surround(p: Vector2, along: Vector2, width: float, depth: Vector2, p
 	# the wall. Pave that footprint at native scale instead of enlarging the
 	# mirrored edges of the surrounding ground. Far gates need only a sill.
 	var apron := Node2D.new()
+	apron.name = "GateApron"
 	apron.z_as_relative=false
 	apron.z_index=-9
 	add_child(apron)
@@ -108,13 +109,18 @@ func _build_surround(p: Vector2, along: Vector2, width: float, depth: Vector2, p
 	if foundation_drop<0:
 		var normal_sign := signf(depth.x)
 		var center := sill+edge*0.5
-		var shift := 44.0-center.x
-		var start := center+along*(shift-48.0)-Vector2(0,1)
-		var across := along*96.0
+		# The baked approach is centred on the MED sprite (x=44), but the
+		# opening is offset along the wall. Cover both shoulders equally.
+		var half_span := 48.0 + absf(44.0 - center.x)
+		var start := center-along*half_span + depth/WALL_DEPTH
+		var across := along*(2.0*half_span)
 		# The clipped 14-tile platform leaves an extra half-tile on the
 		# approach side. Keep both layouts on the same 22 x 11 grid.
 		var forward := Vector2(-normal_sign,0.5)*(70.0 if platform_tiles==14 else 48.0)
 		_stone(apron,start,across,forward,2,Color(1.02,0.92,0.78),13.0)
+		var border := along * PIER_WIDTH
+		_shade(apron,start,border,forward,0.15,0.15)
+		_shade(apron,start+across-border,border,forward,0.15,0.15)
 		_stone(apron,start+forward,across,forward*0.08,0,Color(0.86,0.80,0.72),14.0)
 		_shade(apron,start,across,forward*0.25,0.35,0.0)
 		_shade(apron,start+forward*1.08,across,forward*0.08,0.32,0.0)

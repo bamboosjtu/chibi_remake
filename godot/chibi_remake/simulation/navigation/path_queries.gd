@@ -262,6 +262,13 @@ func _escape_anchor(cell: Vector2i, start: Vector2, layer: int, cls: int) -> Vec
 				if _escape_clear_for(start, anchor, layer, cls): return c
 	return Vector2i(-1, -1)
 
+## Only skip an avoidance query if an earlier plain A* search proved these
+## valid anchors disconnected on the same owner's unchanged navigation graph.
+func known_disconnected(from: Vector2i, to: Vector2i, layer: int, cls: int, owner: int) -> bool:
+	if _component_version != _grid_state.version or not _anchor_fits(from,layer,cls): return false
+	var labels: PackedInt32Array = _components.get(Vector3i(layer,cls,owner),PackedInt32Array())
+	return not labels.is_empty() and labels[_dep_grid._id(from)] != labels[_dep_grid._id(to)]
+
 ## NavigationGrid connects all cells bidirectionally, with dense cell IDs.
 ## Label only a proven disconnected target's region (usually a closed fort).
 ## No search paths or transient unit positions are kept between requests.

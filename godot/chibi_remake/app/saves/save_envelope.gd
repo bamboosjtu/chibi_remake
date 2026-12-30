@@ -49,7 +49,7 @@ static func valid(data: Dictionary) -> bool:
 		seen[int(record.uid)] = record
 		if not Schema.valid_snapshot(record.simulation): return false
 		if not preload("res://simulation/movement/tick_timers.gd").valid_snapshot(record.simulation): return false
-	if not Semantics.valid_harvest(seen, int(data.nextUid)): return false
+	if not Semantics.valid_order_references(seen, int(data.nextUid)): return false
 	return preload("res://simulation/transport/transports.gd").valid_records(seen)
 
 ## A reserve or casualty belongs only to this battle. Its active counterpart

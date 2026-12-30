@@ -21,10 +21,78 @@ func run() -> void:
 		check_turn_and_interrupt()
 		check_approach()
 		check_walled_approach()
+		check_gate_line()
 	Kernel.force_script = previous
 	sim.free()
 	done = true
 	quit()
+
+func check_gate_line() -> void:
+	var game: Node = root.get_node("Game")
+	game.current_map = "chibil2"
+	var b: Node2D = load("res://main.tscn").instantiate()
+	root.add_child(b)
+	b.set_process(false); b.cli_mode = true
+	var gate: Dictionary = b.units.filter(func(u): return u.unit==16 and u.A==62)[0]
+	var attackers := []
+	for y in [82,84,86,88]:
+		for x in range(56,62):
+			var at: Vector2 = b.nav.anchor_of(x,y)
+			assert(b.world.entity_factory._spawn_unit(32,2,at.x,at.y,true))
+			attackers.append(b.units.back())
+	var inside: Vector2 = b.nav.anchor_of(63,69)
+	assert(b.world.entity_factory._spawn_unit(32,3,inside.x,inside.y,true))
+	var enemy: Dictionary = b.units.back()
+	var initial: float = enemy.hp
+	# The approach through this gate does not authorize opening it.
+	for target in [gate,enemy]:
+		assert(b.world.world_orders._attack_units(attackers,target,2)==24)
+		var claims := {}
+		for u in attackers:
+			b.world.unit_actions._step_unit(u,b.SIM_DT)
+			assert(not u.path.is_empty())
+			assert(not claims.has(u.path.back()),"duplicate assault destination")
+			claims[u.path.back()] = true
+		assert(claims.size()==24 and not gate.gate_open)
+	for tick in 360:
+		for u in attackers: b.world.unit_actions._step_unit(u,b.SIM_DT)
+	var front := attackers.filter(func(u): return u.action_kind=="attack")
+	assert(front.size()==3 and gate.hp<gate.maxhp and enemy.hp==initial and not gate.gate_open)
+	for u in front:
+		assert(u.attack_gate_uid==gate.uid and is_same(u.target,enemy))
+		assert(b.world.combat._attack_in_reach(u,gate,1))
+	var snapshot: Dictionary = game.snapshot(b.units,b.world.economy.player_resources(),b.saver.save_extra())
+	assert(game.is_valid_save(snapshot))
+	var corrupt := snapshot.duplicate(true)
+	var record: Dictionary = corrupt.units.filter(func(r):return r.uid==front.front().uid)[0]
+	record.simulation.attack_gate_uid=enemy.uid
+	assert(not b.saver.apply_snapshot(corrupt))
+	var ids := attackers.map(func(u):return int(u.uid))
+	assert(b.saver.apply_snapshot(snapshot))
+	gate=b.world.spatial_index.unit_by_uid(gate.uid)
+	enemy=b.world.spatial_index.unit_by_uid(enemy.uid)
+	attackers=ids.map(func(id):return b.world.spatial_index.unit_by_uid(id))
+	var rear := []
+	for u in attackers:
+		if u.action_kind=="attack":
+			assert(u.attack_gate_uid==gate.uid and is_same(u.target,enemy))
+			b.world.combat._kill(u,gate)
+		else: rear.append(u)
+	var hp: float = gate.hp
+	for tick in 90:
+		for u in rear: b.world.unit_actions._step_unit(u,b.SIM_DT)
+	assert(gate.hp<hp and enemy.hp==initial)
+	assert(rear.filter(func(u):return u.action_kind=="attack").size()==3)
+	b.nav.set_gate_open(gate,true)
+	hp=gate.hp
+	for tick in 90:
+		for u in rear: b.world.unit_actions._step_unit(u,b.SIM_DT)
+		if enemy.hp<initial:break
+	assert(gate.hp==hp and enemy.hp<initial)
+	assert(rear.all(func(u):return not u.has("attack_gate_uid")))
+	print("GATE ASSAULT PASS 24 claims / queued replacements / gate detour and save / resume original pursuit")
+	b.scene.ready_to_save=false
+	b.free()
 
 func pair(source: Vector2i, destination: Vector2i, attacker := 32, target := 32) -> Array:
 	var a := make(1,3,attacker,source)

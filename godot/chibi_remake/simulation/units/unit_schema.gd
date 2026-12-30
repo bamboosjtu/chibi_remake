@@ -5,6 +5,7 @@ const Status = preload("res://simulation/definitions/status_fields.gd")
 const FIELDS := {
 	"gate_open": {"type":"bool", "default":false, "persist":false, "derived":true, "group":"derived"},
 	"gate_ticks": {"type": "int", "default": 0, "persist": true, "derived": false, "group": "scalar", "optional": true, "min": 1, "max": 100},
+	"attack_gate_uid": {"type": "int", "default": -1, "persist": true, "derived": false, "group": "scalar", "optional": true, "min": 0, "max": 2147483647},
 	"occupied_cells": {"type":"Array", "default":[], "persist":false, "derived":true, "group":"derived"},
 	"route_failures": {"type": "int", "default": 0, "persist": true, "derived": false, "group": "scalar", "min": 0, "max": 3},
 	"blocked_n": {"type": "int", "default": 0, "persist": true, "derived": false, "group": "scalar", "min": 0, "max": 2147483647},

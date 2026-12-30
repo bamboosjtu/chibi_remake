@@ -65,9 +65,15 @@ static func bounds(map: Dictionary) -> Vector2:
 
 # Called after UnitSchema has checked every scalar and reference. A historical
 # cargo ID may belong to a depleted house no longer in the live unit list.
-static func valid_harvest(records: Dictionary, next_uid: int) -> bool:
+static func valid_order_references(records: Dictionary, next_uid: int) -> bool:
 	for record in records.values():
 		var state: Dictionary = record.simulation
+		# An earlier attacker may have destroyed this obstacle during the
+		# same update. Missing historical IDs are retired on the next step.
+		if state.has("attack_gate_uid"):
+			var gate := int(state.attack_gate_uid)
+			if gate < 0 or gate >= next_uid or record.building or record.state != "attack": return false
+			if records.has(gate) and (int(records[gate].unit) not in [16,17] or records[gate].owner == record.owner): return false
 		var origin := int(state.get("cargo_house_uid",-1))
 		if origin >= 0:
 			if origin >= next_uid or state.carry <= 0 or state.carry_kind != "gold": return false
