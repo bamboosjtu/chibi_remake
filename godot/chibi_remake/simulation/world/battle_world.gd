@@ -110,7 +110,7 @@ func _init() -> void:
 	player_commands = PlayerCommandsService.new(state, get_instance_id())
 	economy = preload("res://simulation/economy/economy.gd").new(self)
 	projectiles = preload("res://simulation/combat/projectiles.gd").new(self)
-	fire_fields = preload("res://simulation/combat/fire_fields.gd").new(self)
+	fire_fields = preload("res://simulation/combat/fire_fields.gd").new(self, harvest_orders._remove_decor)
 	transports = preload("res://simulation/transport/transports.gd").new(self)
 	harvesting = preload("res://simulation/economy/harvesting.gd").new(self)
 	construction = preload("res://simulation/construction/construction_interior.gd").new(self)

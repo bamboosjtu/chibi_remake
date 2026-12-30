@@ -221,6 +221,14 @@ func teams_and_formations() -> void:
 	b.selected=[unrelated]; b.world.abilities._set_formation(2); assert(unrelated.formation==-1)
 	b.selected=[leader]; b.game_end=1; b.world.abilities._set_formation(1); assert(leader.formation==0)
 	print("FORMATION TEAM PASS canonical commander-first15 / stable clicked-member order / foreign-stale-dead-aboard-interior rejected / immediate leader offset / bounds / no stats / no arbitrary selection")
+	for row in [[Vector2i(2,5),Vector2i(2,1),Vector2i(3,3)], [Vector2i(58,118),Vector2i(58,114),Vector2i(56,114)]]:
+		fixture()
+		var edge := hero(row[0])
+		b.selected=[edge]
+		assert(b.world.abilities._set_formation(0))
+		assert(not edge.path.is_empty() and b.nav.cell_of_px(edge.path.back().x,edge.path.back().y)==row[1])
+		assert(b.world.abilities._formation_target_cell(edge,row[0])==row[2])
+	print("FORMATION BORDER PASS immediate offsets / distinct march clamps")
 
 func farsight_refresh() -> void:
 	fixture()

@@ -125,6 +125,12 @@ func run() -> void:
 	b.world.battle_simulation._place_unit(enemy)
 	var tower_pos := Vector2(tower.ax,tower.ay)
 	b.world.unit_actions._step_unit(tower,b.SIM_DT)
+	assert(tower.state=="attack" and tower.action_kind=="attack_lost")
+	var pending: int = b.projectiles.active.size()
+	for tick in range(100):
+		if tower.state=="idle":break
+		b.world.unit_actions._step_unit(tower,b.SIM_DT)
+	assert(b.projectiles.active.size()==pending,"Tower cannot fire through a missed release")
 	assert(tower.state == "idle" and Vector2(tower.ax,tower.ay) == tower_pos)
 	tower.owner = enemy.owner; enemy.ax = tower.ax+44; enemy.owner = 4
 	hero.attached = true

@@ -30,11 +30,40 @@ func _encounters(hero: Dictionary, workers: Array, enemy: Dictionary) -> void:
 	for state in ["move","gather","deliver","build","repair","rest","board"]:
 		b.world.command_groups._cancel_unit_command(fighter); fighter.state=state
 		scan.counter=15; scan.step(b.state,fighter,nearest)
-		assert(fighter.state==state and fighter.target==null and scan.counter==15)
+		assert(fighter.state==state and fighter.target==null)
+		assert(scan.counter==(0 if state in ["move","gather","deliver"] else 15))
 	b.world.command_groups._cancel_unit_command(fighter)
 	fighter.hold=true; scan.step(b.state,fighter,nearest); assert(fighter.state=="idle")
 	fighter.hold=false; fighter.carry=200; scan.step(b.state,fighter,nearest); assert(fighter.state=="idle")
 	fighter.carry=0
+	# A threshold is drawn even when a busy unit cannot issue a new order.
+	var prior_rng:int=b.simulation_rng.state
+	for state in ["move","gather","deliver"]:
+		fighter.state=state;scan.counter=0
+		var sample_rng:int=b.simulation_rng.state
+		b.simulation_rng.randi()
+		var next_rng:int=b.simulation_rng.state
+		b.simulation_rng.state=sample_rng
+		scan.step(b.state,fighter,nearest)
+		assert(scan.counter==1 and b.simulation_rng.state==next_rng and fighter.state==state)
+	fighter.state="attack";fighter.action_started=true
+	scan.counter=0;scan.step(b.state,fighter,nearest)
+	assert(scan.counter==0)
+	fighter.action_started=false;scan.step(b.state,fighter,nearest)
+	assert(scan.counter==1)
+	var general:=fighter.duplicate(true)
+	general.unit=31;general.officer={"index":10};general.team_kind="combat";general.action_started=true
+	scan.step(b.state,general,nearest)
+	assert(scan.counter==2)
+	general.team_kind="worker";scan.step(b.state,general,nearest)
+	general.team_kind="combat";general.unit=52;scan.step(b.state,general,nearest)
+	assert(scan.counter==2)
+	for type in [47,50,51]:
+		fighter.unit=type;fighter.state="move";scan.step(b.state,fighter,nearest)
+		assert(scan.counter==2)
+	fighter.unit=32;fighter.state="idle"
+	b.simulation_rng.state=prior_rng
+	print("ENCOUNTER CLOCK PASS moving / working / pursuit / land officer / class filters")
 	for u in b.units:
 		if int(u.owner)!=b.player_owner and int(u.owner)!=0:u.ambush_t=10
 	scan.counter=15; scan.step(b.state,fighter,nearest)

@@ -79,7 +79,7 @@ func apply_tick(tick: int) -> int:
 
 func apply_autonomous(kind: String, owner: int, actor_uid: int, target_uid := -1, parameter := -1, cell := "", position := Vector2.ZERO) -> bool:
 	var battle: State = _state.get_ref() if _state != null else null
-	if battle == null or kind not in ["move", "attack", "gather", "train", "research", "build"]: return false
+	if battle == null or kind not in ["move", "attack", "gather", "train", "research", "build", "repair"]: return false
 	var source := "auto_control" if owner == battle.player_owner else "ai"
 	var command := _make_command(kind, source, owner, [actor_uid], position, target_uid, parameter, cell, battle.sim_tick)
 	return _apply(command) == "applied"
@@ -127,7 +127,7 @@ func _apply_order(command: Dictionary, battle: State, actors: Array, target: Dic
 			return _dep_world_orders._attack_selected(target, actors) > 0
 		"gather": return _dep_harvest_orders._order_gather(target, actors, owner) > 0
 		"continue_build": return _dep_construction_orders._order_build(target, actors) > 0
-		"repair": return _dep_construction_orders._order_repair(target, actors) > 0
+		"repair": return _dep_construction_orders._order_repair(target, actors, owner) > 0
 		"build":
 			if command.source != "player": return _dep_construction_orders.ai_place_building(owner, parameter, actors[0])
 			for option in battle.build_types:

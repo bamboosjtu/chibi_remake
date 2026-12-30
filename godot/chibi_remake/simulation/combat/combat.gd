@@ -320,6 +320,7 @@ func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 		var kernel:=preload("res://simulation/native/math_kernel.gd").get_kernel()
 		var strike: bool
 		var in_reach: bool
+		var winding := bool(u.get("action_started",false))
 		if kernel!=null:
 			var prepared: int = kernel.prepare_combat(u,t,attack_range,battle.tile_w,tower,_nav.native_query_context())
 			strike = (prepared & 1) != 0
@@ -336,10 +337,14 @@ func step_attack(u: Dictionary,delta: float,tower: bool) -> void:
 			UnitPath.set_points(u, []); UnitPath.reset_cursor(u)
 			if strike:
 				_fire_attack(u,t)
+		elif winding and u.action_started:
+			# Out of contact, but the release tick has not yet arrived.
+			pass
 		elif tower:
 			_dep_command_groups._cancel_unit_command(u)
 		else:
-			UnitMotion.subtract_from_repath(u, delta)
+			if winding: UnitMotion.set_repath(u,0.0)
+			else: UnitMotion.subtract_from_repath(u, delta)
 			if u.repath <= 0:
 				repath_attack(u,t,attack_range)
 			_dep_movement._follow(u,delta)

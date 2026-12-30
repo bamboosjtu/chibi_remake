@@ -54,6 +54,60 @@ func officer(unit: Dictionary, index: int) -> Dictionary:
 	unit.officer = {"index": index, "level": 3, "tier": 2, "might": 90.0, "intellect": 90.0, "name": "测试将%d" % index}
 	return unit
 
+func repair_checks() -> void:
+	blank()
+	var leader := officer(make(1,1,29,Vector2i(8,10)),4)
+	leader.team_kind="worker"
+	var worker := make(2,1,30,Vector2i(11,10))
+	worker.group_officer=4
+	var gate := make(3,1,16,Vector2i(12,10))
+	gate.is_building=true; gate.hp=968
+	var flag := make(4,1,26,Vector2i(16,10))
+	flag.is_building=true; flag.hp=100; flag.last_attacker_uid=5
+	var player := make(5,3,32,Vector2i(18,10))
+	var other := make(6,2,12,Vector2i(20,10))
+	other.is_building=true; other.hp=100; other.last_attacker_uid=5
+	install([player,flag,other,leader,worker,gate])
+	sim.selected=[player]
+	sim.ai_res={1:{"gold":48.0,"wood":48.0,"food":48.0,"stone":48.0}}
+	var player_cash: Dictionary=sim.world.economy.balance(3)
+	for i in 41: brain.decisions._repair_step(1)
+	assert(brain.snapshot().repairClock[1]==41 and worker.state=="idle")
+	var pending: Dictionary=brain.snapshot()
+	brain.decisions._repair_step(1)
+	assert(brain.snapshot().repairClock[1]==1 and worker.state=="idle","Damage without an attacker is not sufficient")
+	gate.last_attacker_uid=5
+	for i in 40: brain.decisions._repair_step(1)
+	assert(brain.snapshot().repairClock[1]==41 and worker.state=="idle")
+	brain.decisions._repair_step(1)
+	assert(brain.snapshot().repairClock[1]==0 and worker.state=="repair" and is_same(worker.repair_target,gate))
+	assert(sim.selected==[player] and not brain.snapshot().repairClock.has(2))
+	for i in 200:
+		sim.world.construction_orders.step_repair(worker,sim.SIM_DT)
+		if worker.state=="idle":break
+	assert(worker.state=="idle" and gate.hp==gate.maxhp and other.hp==100 and flag.hp==100)
+	assert(sim.world.economy.balance(3)==player_cash and sim.world.economy.balance(1).values().all(func(n):return n==16))
+	brain.restore(pending)
+	gate.hp-=16;worker.state="gather"
+	brain.decisions._repair_step(1)
+	assert(worker.state=="gather" and brain.snapshot().repairClock[1]==1)
+	worker.state="idle"
+	brain.restore(pending)
+	brain.decisions._repair_step(1)
+	assert(worker.state=="repair" and is_same(worker.repair_target,gate))
+	sim.ai_res[1].food=15
+	sim.world.construction_orders.step_repair(worker,sim.SIM_DT)
+	assert(worker.state=="idle" and gate.hp==984 and sim.ai_res[1].gold==16)
+	assert(brain.valid_snapshot(pending,{},[],100))
+	for value in [42,-1,0.5,"1"]:
+		var invalid: Dictionary=pending.duplicate(true)
+		invalid.repairClock[1]=value
+		assert(not brain.valid_snapshot(invalid,{},[],100))
+	pending.erase("repairClock");pending.retreatClock[1]=17
+	brain.restore(pending)
+	assert(brain.snapshot().repairClock[1]==17)
+	print("AI REPAIR PASS thoughts 42 and 83 / repair snapshot / four-resource AI payment / ownership / busy team")
+
 func run() -> void:
 	root.get_node("Game").current_map = "chibic1"
 	var scene: Node2D = load("res://main.tscn").instantiate()
@@ -61,6 +115,7 @@ func run() -> void:
 	scene.set_process(false); scene.cli_mode = true
 	template = scene.units.filter(func(u): return int(u.unit) == 30 and int(u.owner) == scene.player_owner)[0].duplicate(true)
 	scene.free()
+	repair_checks()
 
 	# ---- R09：AI 只把玩家方当威胁 ----
 	blank()

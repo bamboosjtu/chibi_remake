@@ -58,22 +58,26 @@ func building_block_reason(bid: int, owner: int = -1) -> String:
 	if not missing.is_empty(): return "需先建成"+"、".join(missing)
 	return ""
 
-func _order_repair(target: Dictionary, actors = null) -> int:
+func _order_repair(target: Dictionary, actors = null, owner := -1) -> int:
+	if owner < 0: owner = battle.player_owner
+	var human := owner == battle.player_owner
 	if bool(target.get("site", false)):
-		return _order_build(target, actors)
-	if target.is_empty() or not bool(target.get("alive", false)) or float(target.get("die_t", -1)) >= 0 or bool(target.get("attached", false)) or int(target.get("owner", -1)) != battle.player_owner:
-		_effects.feedback("修理对象必须是我方单位或建筑")
+		return _order_build(target, actors) if human else 0
+	if target.is_empty() or not bool(target.get("alive", false)) or float(target.get("die_t", -1)) >= 0 or bool(target.get("attached", false)) or int(target.get("owner", -1)) != owner:
+		if human: _effects.feedback("修理对象必须是我方单位或建筑")
 		return 0
 	var n := 0
-	for w in _dep_harvest_orders._selected_workers(actors):
+	for w in _dep_harvest_orders._selected_workers(actors,owner):
 		if not w.alive or w.die_t >= 0.0 or not _dep_technology._is_harvester_unit(w):
 			continue
+		if not human and (w.state != "idle" or w.get("carry",0)>0 or int(w.get("site_inside_uid",-1))>=0): continue
 		_dep_command_groups._cancel_unit_command(w)
 		w["repair_target"] = target
 		w["state"] = "repair"
 		UnitPath.set_points(w, _dep_interaction_paths._interaction_path(w, target, Config.GATHER_REACH))
 		w["pi"] = 0
 		n += 1
+	if not human: return n
 	if n > 0:
 		_effects.feedback("%d 名工人前往修理「%s」" % [n, str(target.get("name", "?"))])
 	else:
@@ -86,13 +90,14 @@ func _do_repair(w: Dictionary, t: Dictionary) -> bool:
 	if not bool(t.get("alive", false)) or float(t.get("die_t", -1)) >= 0 or bool(t.get("attached", false)) or bool(t.get("site", false)) or int(t.get("owner", -1)) != int(w.owner): return false
 	if float(t.hp) >= float(t.maxhp): return false
 	if not _economy.pay(int(w.owner), Balance.work().repairCost):
-		_effects.feedback("修理：资源不足")
+		if w.owner == battle.player_owner: _effects.feedback("修理：资源不足")
 		return false
 	var before := float(t.get("hp", 0.0))
 	var cap := float(t.get("maxhp", before))
 	t["hp"] = minf(cap, before + float(Balance.work().repairHp))
-	_effects.feedback("修理「%s」：+%d 兵力（%.0f/%.0f）" % [
-		str(t.get("name", "?")), int(float(t["hp"]) - before), float(t["hp"]), cap])
+	if w.owner == battle.player_owner:
+		_effects.feedback("修理「%s」：+%d 兵力（%.0f/%.0f）" % [
+			str(t.get("name", "?")), int(float(t["hp"]) - before), float(t["hp"]), cap])
 
 	return true
 
@@ -457,11 +462,14 @@ func step_repair(u: Dictionary, delta: float) -> void:
 	elif float(rt.hp) >= float(rt.maxhp):
 		_dep_command_groups._cancel_unit_command(u)
 	elif not _economy.can_pay(int(u.owner),Balance.work().repairCost):
-		_dep_command_groups._cancel_unit_command(u); _effects.feedback("修理：四种资源都须多于15")
+		_dep_command_groups._cancel_unit_command(u)
+		if u.owner == battle.player_owner: _effects.feedback("修理：四种资源都须多于15")
 	elif _dep_interaction_paths._dist_to_obj(u,rt) > Config.GATHER_REACH:
 		preload("res://simulation/movement/action_clock.gd").reset(u)
 		if u.path.is_empty(): UnitPath.set_points(u, _dep_interaction_paths._interaction_path(u,rt,Config.GATHER_REACH)); UnitPath.reset_cursor(u)
-		if u.path.is_empty(): _dep_command_groups._cancel_unit_command(u); _effects.feedback("工人无法到达该修理目标")
+		if u.path.is_empty():
+			_dep_command_groups._cancel_unit_command(u)
+			if u.owner == battle.player_owner: _effects.feedback("工人无法到达该修理目标")
 		else: _dep_movement._follow(u,delta)
 	else:
 		UnitPath.set_points(u, [])

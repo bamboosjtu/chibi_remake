@@ -2,6 +2,11 @@
   "description": "On-demand architecture, gameplay, media, rendering and performance regressions.",
   "tests": [
     {
+      "script": "test_fire_spread",
+      "markers": ["FIRE SPREAD PASS"],
+      "args": ["--noview"]
+    },
+    {
       "script": "test_mining_feedback",
       "markers": ["MINING FEEDBACK PASS"],
       "args": ["--noview"]
@@ -77,7 +82,7 @@
         "PROJECTILE SAVE PASS midflight64 / arrival160 / invalid atomic / current flight restored",
         "PROJECTILE STONE PASS speed8 / fixed landing cell / moving target escapes / friendly occupant / B defence / minimum1",
         "PROJECTILE LIMIT PASS stale target UID / dead shooter / 100 slots / full drops shot and damage / no retry",
-        "PROJECTILE SPEED PASS four speeds x30-144fps / first34 launch / tick40 travel96 / one arrival by50"
+        "PROJECTILE SPEED PASS four speeds x30-144fps / first35 launch / tick40 travel80 / one arrival by50"
       ],
       "args": []
     },
@@ -182,6 +187,7 @@
     {
       "script": "test_ai_policy",
       "markers": [
+        "AI REPAIR PASS",
         "AI RETREAT PASS 42-thought clock / explicit point / targeted units / no invented retreat / current snapshot shape",
         "AI WORKERS PASS replenishment enters construction group / gather-repair preserved / recover after wipe"
       ]
@@ -198,6 +204,7 @@
     {
       "script": "test_meta_abilities",
       "markers": [
+        "FORMATION BORDER PASS",
         "RESEARCH CATALOG PASS",
         "META INPUT PASS",
         "META RULES PASS",

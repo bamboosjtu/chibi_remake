@@ -93,6 +93,7 @@ class ChibiSimulationMath : public RefCounted {
             farsight_t{"farsight_t"}, site_flag{"site"}, position{"position"},
             source_cells{"cells"};
         Variant alive{"alive"};
+        Variant officer{"officer"};
 
         Variant site_follow_uid{"site_follow_uid"};
         Variant ambush_t{"ambush_t"};
@@ -284,7 +285,7 @@ class ChibiSimulationMath : public RefCounted {
         }
         return true;
     }
-    const String attack_state{"attack"}, idle_state{"idle"}, repair_state{"repair"};
+    const String attack_state{"attack"}, lost_contact{"attack_lost"}, idle_state{"idle"}, repair_state{"repair"};
     std::vector<Variant> statuses;
     Variant clip;
     int64_t frame_ticks = 2, confusion = 27, rolling = 28;
@@ -567,10 +568,14 @@ class ChibiSimulationMath : public RefCounted {
             naval.push_back(int64_t(naval_types[i]));
     }
     bool step_clock(Dictionary u, const String &kind, int64_t target, bool building) {
-        if (String(u.get(k.kind, "")) != kind || integer(u, k.target, -1) != target) {
+        const String previous = u.get(k.kind, "");
+        if ((previous != kind && !(kind == attack_state && previous == lost_contact)) ||
+            integer(u, k.target, -1) != target) {
             reset(u);
             u[k.kind] = kind;
             u[k.target] = target;
+        } else if (previous == lost_contact) {
+            u[k.kind] = kind;
         }
         if (!boolean(u, k.started)) {
             u[k.started] = true;
@@ -583,9 +588,12 @@ class ChibiSimulationMath : public RefCounted {
         else if (integer(u, k.slow) > 0)
             rate = std::max<int64_t>(1, rate / 2);
         int64_t period = std::max<int64_t>(1, 1000 / rate);
-        auto wait = std::min(period, integer(u, k.wait) + 1);
+        // 45D583 compares the counter before increment. The repair task
+        // uses a different handler and retains its own timing.
+        const auto old_wait = integer(u, k.wait);
+        auto wait = std::min(period, old_wait + 1);
         u[k.wait] = wait;
-        if (wait < period)
+        if ((kind == attack_state ? old_wait : wait) < period)
             return false;
         if (!building) {
             Variant raw = u.get(k.clips, Variant());
@@ -629,14 +637,19 @@ class ChibiSimulationMath : public RefCounted {
         return attack_phase(u, t, tower, r > 0 && r <= range);
     }
     int64_t attack_phase(Dictionary &u, const Dictionary &t, bool tower, bool reach) {
-        // An attack order persists during pursuit, but a swing may only start
-        // (or continue) in reach. A failed route must never bank a strike.
-        if (!reach) {
-            if (String(u.get(k.kind, "")) == attack_state)
-                reset(u);
+        if (reach)
+            return step_facing_attack(u, t, tower) ? 3 : 2;
+        const String previous = u.get(k.kind, "");
+        if (previous != attack_state && previous != lost_contact)
             return 0;
-        }
-        return step_facing_attack(u, t, tower) ? 3 : 2;
+        // A swing already in progress may finish its wind-up. Fire is
+        // suppressed while out of reach, and the missed release ends it.
+        if (!boolean(u, k.started) || integer(u, k.target, -1) != integer(t, k.uid) ||
+            step_clock(u, attack_state, integer(t, k.uid), tower))
+            reset(u);
+        else
+            u[k.kind] = lost_contact;
+        return 0;
     }
     int64_t prepare_combat(Dictionary u, const Dictionary &t, double range, double /*width*/,
                            bool tower, const Dictionary &context) {
@@ -746,6 +759,10 @@ class ChibiSimulationMath : public RefCounted {
         // the commanded target and still uses prepare_combat for its strike.
         if (u.has(k.attack_gate))
             return -1;
+        // Land officers also participate in the shared encounter counter
+        // during their attack. Let the coordinator classify officer teams.
+        if (u.has(k.officer) && !Dictionary(u[k.officer]).is_empty())
+            return -1;
         // Complete an in-progress approach using the movement service. Falling
         // back before status/clock updates prevents two advances on this tick.
         Variant route = u.get(k.path, Variant());
@@ -774,6 +791,7 @@ class ChibiSimulationMath : public RefCounted {
             return -1;
         begin_status(u);
         u[k.moved] = false;
+        const bool winding = boolean(u, k.started);
         auto prepared =
             prepare_combat(u, t, double(u[k.atk_range]), double(context[k.w]), false, context);
         if (prepared & 2) {
@@ -785,7 +803,9 @@ class ChibiSimulationMath : public RefCounted {
             u[k.pi] = int64_t(0);
             return prepared & 1;
         }
-        double remaining = double(u.get(k.repath, 0.0)) - delta;
+        if (winding && boolean(u, k.started))
+            return 0;
+        double remaining = winding ? 0.0 : double(u.get(k.repath, 0.0)) - delta;
         u[k.repath] = remaining;
         return 4 | (remaining <= 0 ? 2 : 0);
     }

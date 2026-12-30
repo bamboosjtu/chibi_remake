@@ -17,6 +17,7 @@ func run() -> void:
 		if not scripted and (previous or Kernel.get_kernel(true)==null): continue
 		Kernel.force_script = scripted
 		check_rings()
+		check_release_clock()
 		check_footprints()
 		check_turn_and_interrupt()
 		check_approach()
@@ -26,6 +27,28 @@ func run() -> void:
 	sim.free()
 	done = true
 	quit()
+
+func check_release_clock() -> void:
+	for returns in [false,true]:
+		blank()
+		var units := pair(Vector2i(16,16),Vector2i(17,16))
+		var actor: Dictionary=units[0]
+		var victim: Dictionary=units[1]
+		actor.rate=100
+		for tick in 10:sim.world.unit_actions._step_unit(actor,sim.SIM_DT)
+		assert(actor.action_wait==10 and actor.action_phase==0 and victim.hp==1000.0)
+		var away: Vector2=sim.nav.anchor_of(18,16)
+		victim.ax=away.x;victim.A=18;sim.world.battle_simulation._place_unit(victim)
+		sim.world.unit_actions._step_unit(actor,sim.SIM_DT)
+		assert(actor.action_kind=="attack_lost" and actor.action_phase==1 and actor.action_wait==10)
+		assert(actor.path.is_empty() and not actor.moved and victim.hp==1000.0)
+		if returns:
+			victim.ax=sim.nav.anchor_of(17,16).x;victim.A=17;sim.world.battle_simulation._place_unit(victim)
+		sim.world.unit_actions._step_unit(actor,sim.SIM_DT)
+		assert(is_same(actor.target,victim) and (victim.hp<1000.0)==returns)
+		if not returns:
+			assert(not actor.action_started and actor.action_kind=="" and actor.moved)
+	print("ATTACK RELEASE PASS enter on tick 11 / tick 12 recheck / miss resumes pursuit")
 
 func check_gate_line() -> void:
 	var game: Node = root.get_node("Game")

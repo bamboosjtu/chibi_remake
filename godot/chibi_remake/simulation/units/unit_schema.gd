@@ -52,7 +52,7 @@ const FIELDS := {
 	"action_wait": {"type": "int", "default": 0, "persist": true, "derived": false, "group": "action", "min": 0, "max": 1000},
 	"action_phase": {"type": "int", "default": 0, "persist": true, "derived": false, "group": "action", "min": 0, "max": 23},
 	"action_started": {"type": "bool", "default": false, "persist": true, "derived": false, "group": "action"},
-	"action_kind": {"type": "String", "default": "", "persist": true, "derived": false, "group": "action", "values": ["", "attack", "repair"]},
+	"action_kind": {"type": "String", "default": "", "persist": true, "derived": false, "group": "action", "values": ["", "attack", "attack_lost", "repair"]},
 	"action_target_uid": {"type": "int", "default": -1, "persist": true, "derived": false, "group": "action", "min": -1, "max": 2147483647},
 	"inspired_t": {"type": "int", "default": 0, "persist": true, "derived": false, "group": "status", "min": 0, "max": Status.MAX_TICKS},
 	"stock": {"type": "float", "default": 0.0, "persist": true, "derived": false, "group": "scalar", "optional": true},

@@ -63,6 +63,7 @@ func _think_once(owner: int) -> void:
 	var skip := _active_retreats(owner).keys()
 	_ai_state._assault[owner] = int(_ai_state._assault.get(owner, 0)) + 1
 	_assault_maybe(owner, skip)
+	_repair_step(owner)
 	skip = _retreat_step(owner).keys()
 	_intercept_near(owner, skip)
 
@@ -316,7 +317,25 @@ func _officer_groups(owner: int) -> Dictionary:
 			groups[group].append(u)
 	return groups
 
-## FUN_00471B30: 42 thoughts, explicit destination, targeted units only.
+## 4722F8 calls 471B30 after assault and before interception. An unmatched
+## scan increments the freshly reset counter; the next check is 41 calls away.
+func _repair_step(owner: int) -> void:
+	var count := int(_ai_state._repair_clock.get(owner,0)) + 1
+	if count < C.REPAIR_FIRST_CHECK:
+		_ai_state._repair_clock[owner] = count
+		return
+	_ai_state._repair_clock[owner] = 1
+	var targets = preload("res://simulation/ai/ai_targets.gd")
+	for target: Dictionary in _ai_state.state.units:
+		if not target.is_building or not targets.available(target,owner) or not targets.ordinary(target): continue
+		if target.get("site",false) or int(target.get("last_attacker_uid",-1)) < 0 or target.hp >= target.maxhp: continue
+		var leader: Dictionary = _ai_state.ai_economy.ai_construction_commander(owner)
+		if leader.is_empty(): return
+		_ai_state._repair_clock[owner] = 0
+		_ai_state.player_commands.apply_autonomous("repair",owner,int(leader.uid),int(target.uid))
+		return
+
+## Explicit retreat destinations have a separate compatibility clock.
 ## Legacy in-flight retreat groups still finish their restored commands.
 
 func _retreat_step(owner: int) -> Dictionary:

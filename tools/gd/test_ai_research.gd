@@ -60,14 +60,20 @@ func save_point_checks() -> void:
 	assert(cell.x>=0)
 	assert(b.ai.set_retreat_point(2,b.nav.anchor_of(cell.x,cell.y)))
 	b.ai._retreat_clock[2]=41;b.ai._think[2]=40
+	var before: Dictionary=b.ai.snapshot()
+	before.repairClock[2]=41
+	b.ai.restore(before)
 	var game: Node=root.get_node("Game")
 	var saved: Dictionary=game.snapshot(b.units,b.world.economy.player_resources(),b.scene_controller._save_extra())
 	var phase: Dictionary=b.ai.snapshot()
 	b.world.battle_simulation._sim_step(b.SIM_DT)
+	assert(b.ai.snapshot().repairClock[2]==1 and b.ai.snapshot().retreatClock[2]==0)
 	var expected: String=game.save_checksum(b.saver.continuation_snapshot(game))
 	assert(b.saver.apply_snapshot(saved),"Explicit retreat destination must pass complete world restore")
 	assert(b.ai.snapshot().retreatPoints==phase.retreatPoints and b.ai.snapshot().retreatClock==phase.retreatClock)
+	assert(b.ai.snapshot().repairClock==phase.repairClock)
 	b.world.battle_simulation._sim_step(b.SIM_DT)
+	assert(b.ai.snapshot().repairClock[2]==1)
 	assert(game.save_checksum(b.saver.continuation_snapshot(game))==expected,"Restored retreat timing must resume identically")
 	print("AI RESEARCH SAVE PASS full world / explicit retreat point /42-thought boundary / identical continuation")
 func first_level_checks() -> void:

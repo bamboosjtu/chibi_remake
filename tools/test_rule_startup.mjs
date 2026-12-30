@@ -19,7 +19,7 @@ for(const file of files){
  if(/\.(png|svg|jpe?g|ico|otf|ttf|wav|ogg|avi|dll|bin)$/i.test(file)){try{fs.linkSync(file,target);}catch{fs.copyFileSync(file,target);}}
  else fs.copyFileSync(file,target);
 }
-const names=['unit_definitions','production_units','buildings','unit_tuning','officers','officer_progression','command_variants','scenario_rules','native_math','tech','unit_roles','balance'];
+const names=['unit_definitions','production_units','buildings','unit_tuning','officers','officer_progression','command_variants','scenario_rules','native_math','tech','unit_roles','balance','fire_terrain'];
 const original=Object.fromEntries(names.map(name=>[name,fs.readFileSync(path.join(source,'data/db',name+'.json'))]));
 const levelIndex=fs.readFileSync(path.join(source,'data/db/level_index.json'));
 const nativeFile='simulation/native/bin/ChibiSimulationMath.dll';

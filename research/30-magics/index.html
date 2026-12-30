@@ -62,12 +62,12 @@
   <tr><td>5</td><td>滚木</td><td>100</td><td>己方队伍</td><td>7</td><td>每 30 更新，在视野内取 1 个敌人，武将士气 <b>−50</b>；无 HP 伤害</td><td>800 / 命中提前</td></tr>
   <tr><td>6</td><td>埋伏</td><td>100</td><td>己方队伍</td><td>6</td><td>仅步兵 32/弓兵 45：射程=视野（5/7），攻击固定 <b>30</b>；无隐身</td><td>800</td></tr>
   <tr><td>7</td><td>恢复</td><td>10</td><td>己方队伍</td><td>—</td><td>目标队伍主将 <b>+50 HP</b>，封顶；单体</td><td>即时</td></tr>
-  <tr><td>8</td><td>火攻</td><td>100</td><td>地面格</td><td>—</td><td>单格，每 4 更新 10 HP，100 更新，最多 24 次/240 HP</td><td>100</td></tr>
+  <tr><td>8</td><td>火攻</td><td>100</td><td>地面格</td><td>—</td><td>起火格每 4 更新 10 HP，第 50 次更新向邻格传火</td><td>100</td></tr>
 </table>
 </div>
 <p class="meta">“队伍成员”由 <code>FUN_00424980(1,target,…,15)</code> 直接收集，不是点击点 2 格 AOE。恢复只取主将；火攻取地面格。</p>
 
-<h2>2. 火攻：单格 10 × 24</h2>
+<h2>2. 火攻的单格伤害与邻格传播</h2>
 <div class="grid2">
   <div class="panel">
     <img src="assets/fire_timeline.svg" alt="火攻时序">
@@ -82,13 +82,14 @@
     +0x6e = 100         // 寿命
   FUN_00453060 case 7
     if (timer >= 4) { timer=0; FUN_00453D10(); }
-    counter++; if (counter >= 100) end;</pre>
+    counter++; if (counter == life/2) spread();
+    if (counter >= life) expire();</pre>
     <ul>
-      <li>单格，不是 1.5 格 AOE；</li>
+      <li>每个火格在半寿时向八邻格抽 3 次，树木和粮田等活资源改抽 5 次。子火独立结算。</li>
       <li>固定 10 HP，不经过防御公式；</li>
       <li>不检查阵营，可烧友军；</li>
       <li>首击在第 5 次更新，最后一击第 97 次，共 24 次；</li>
-      <li>最大 240 HP，不是 20 DPS × 6 秒。</li>
+      <li>每个初始火格最多直接造成 240 HP 伤害。<a href="README.md">光盘程序试验与传播细节</a>见第 2.4 节。</li>
     </ul>
   </div>
 </div>
@@ -184,6 +185,6 @@
   <li><a href="tools/extract_magics.mjs">tools/extract_magics.mjs</a> — 校验/生成脚本</li>
 </ul>
 
-<p class="meta">限制：800、火攻、倍率来自静态代码；未运行原版逐帧验证。火攻 24 次严格按 timer 初值 0、先判定后自增、100 次寿命推导；若实机相位不同，需检查创建帧是否多执行一次特效更新。</p>
+<p class="meta">火场已在光盘程序的隔离环境中验证半寿传播、邻格伤害和树粮燃尽。完整对局的调度与其他特效槽位竞争仍需单独核对。</p>
 </body>
 </html>

@@ -2,6 +2,12 @@
   "description": "Lightweight GitHub gate: no LFS assets, no export templates, first-map simulation and runtime script compilation.",
   "tests": [
     {
+      "script": "test_fire_spread",
+      "markers": ["FIRE SPREAD PASS"],
+      "args": ["--noview"],
+      "timeout": 120
+    },
+    {
       "script": "test_mining_feedback",
       "markers": ["MINING FEEDBACK PASS"],
       "args": ["--noview"],

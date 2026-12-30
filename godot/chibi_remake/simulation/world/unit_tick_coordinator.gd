@@ -43,9 +43,12 @@ func _step_unit(u: Dictionary, delta: float, native_attack_checked := false) -> 
 		return
 	var kernel:=preload("res://simulation/native/math_kernel.gd").get_kernel()
 	if not native_attack_checked and kernel != null and u.state == "attack" and not u.is_building:
-		if _dep_combat.try_native_attack(u, delta, kernel): return
+		if _dep_combat.try_native_attack(u, delta, kernel):
+			engagement.step(battle,u,_dep_combat._nearest_enemy)
+			return
 	preload("res://simulation/combat/stratagem_rules.gd").begin_update(u)
 	_step_unit_inner(u, delta)
+	engagement.step(battle,u,_dep_combat._nearest_enemy)
 	_dep_spatial_index._separate_unit(u)
 	_stratagems.step_effects(u)
 	if kernel!=null:kernel.finish_unit(u)
@@ -58,11 +61,14 @@ func _step_unit_profiled(u: Dictionary, delta: float, native_attack_checked: boo
 	var kernel:=preload("res://simulation/native/math_kernel.gd").get_kernel()
 	if not native_attack_checked and kernel != null and u.state == "attack" and not u.is_building:
 		if _dep_combat.try_native_attack(u, delta, kernel):
+			engagement.step(battle,u,_dep_combat._nearest_enemy)
 			_profile_time("nativeAttack", at)
 			profile["units"] = int(profile.get("units", 0)) + 1
 			return
 	preload("res://simulation/combat/stratagem_rules.gd").begin_update(u);at=_profile_time("beginStatus",at)
-	_step_unit_inner(u,delta);var end:=ProfileClock.now(profile_enabled)
+	_step_unit_inner(u,delta)
+	engagement.step(battle,u,_dep_combat._nearest_enemy)
+	var end:=ProfileClock.now(profile_enabled)
 	var key: String="kind%d" % int(u.unit);profile[key]=int(profile.get(key,0))+end-at
 	at=_profile_time("action",at)
 	_dep_spatial_index._separate_unit(u);at=_profile_time("separation",at)
@@ -74,6 +80,12 @@ func _step_unit_profiled(u: Dictionary, delta: float, native_attack_checked: boo
 func _profile_time(key: String, at: int) -> int:
 	var now:=ProfileClock.now(profile_enabled);profile[key]=int(profile.get(key,0))+now-at;return now
 
+
+## The native batch invokes this port only on pursuit, never an in-place
+## attack. Direct single-unit calls use the two coordinator paths above.
+func follow_native_pursuit(u: Dictionary, delta: float) -> void:
+	_dep_movement._follow(u,delta)
+	engagement.step(battle,u,_dep_combat._nearest_enemy)
 
 func _step_unit_inner(u: Dictionary, delta: float) -> void:
 	var phase := ProfileClock.now(profile_enabled)
@@ -117,8 +129,6 @@ func _prepare_action(u: Dictionary, delta: float) -> bool:
 	# 旧存档或旧AI可能留下无武装单位的攻击命令；执行层同样拒绝。
 	if u.state == "attack" and not preload("res://simulation/definitions/combat_rules.gd").can_attack(u):
 		_dep_command_groups._cancel_unit_command(u)
-	# 遭遇接战不受战略 AI 的出兵科技/金钱条件限制；忙碌与原地待命单位保留命令。
-	if u.state=="idle":engagement.step(battle, u, _dep_combat._nearest_enemy)
 	# 箭楼独立守卫，AI之间不互相射击。
 	var tower := _is_tower(u)
 	if tower and u.state == "idle" and not bool(u.get("site", false)) and int(u.get("confused_t", 0)) <= 0:

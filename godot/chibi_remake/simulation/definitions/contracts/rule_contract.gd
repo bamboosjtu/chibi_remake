@@ -1,6 +1,6 @@
 extends RefCounted
 ## Validate consumed gameplay fields before any catalog becomes visible.
-const FILES := ["unit_definitions.json", "production_units.json", "buildings.json", "unit_tuning.json", "officers.json", "officer_progression.json", "command_variants.json", "scenario_rules.json", "native_math.json", "tech.json", "unit_roles.json", "balance.json"]
+const FILES := ["unit_definitions.json", "production_units.json", "buildings.json", "unit_tuning.json", "officers.json", "officer_progression.json", "command_variants.json", "scenario_rules.json", "native_math.json", "tech.json", "unit_roles.json", "balance.json", "fire_terrain.json"]
 const Constants = preload("res://simulation/definitions/contracts/constant_contract.gd")
 const Scenario = preload("res://simulation/scenario/scenario_contract.gd")
 const Status = preload("res://simulation/definitions/status_fields.gd")
@@ -26,10 +26,21 @@ static func valid(name: String, data) -> bool:
 		"officer_progression.json": return _progression(data)
 		"command_variants.json": return _commands(data)
 		"scenario_rules.json": return Scenario.valid(data)
+		"fire_terrain.json": return _fire_terrain(data)
 		"native_math.json":
 			var signature = data.get("sourceSignature")
 			return signature is String and signature.length() == 64 and signature.is_valid_hex_number(false) and data.get("algorithm") == "dictionary-math-v1"
 	return false
+
+static func _fire_terrain(data: Dictionary) -> bool:
+	if data.get("schemaVersion") != 1 or not data.get("maps") is Dictionary or data.maps.is_empty(): return false
+	for id in data.maps:
+		var row = data.maps[id]
+		if not row is Dictionary or not whole(row.get("rows"),1,120) or not whole(row.get("cols"),1,360): return false
+		if not text(row.get("cells")): return false
+		var bytes := Marshalls.base64_to_raw(row.cells)
+		if bytes.size() != ceili(float(row.rows * row.cols) / 4.0) or Marshalls.raw_to_base64(bytes) != row.cells: return false
+	return true
 
 static func _tuning(data: Dictionary) -> bool:
 	if not whole(data.get("statusTicks"), 1) or data.statusTicks > Status.MAX_TICKS: return false

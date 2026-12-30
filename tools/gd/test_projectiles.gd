@@ -117,11 +117,11 @@ func run() -> void:
 			while elapsed<duration-0.000000001:
 				var frame:=minf(1.0/fps,duration-elapsed);b._process(frame);elapsed+=frame
 			while b.sim_acc+0.000000001>=b.clock.period():b._process(0)
-			assert(b.sim_tick==40 and b.projectiles.active.size()==1 and b.projectiles.active[0].travel==96)
+			assert(b.sim_tick==40 and b.projectiles.active.size()==1 and b.projectiles.active[0].travel==80)
 			assert(find(int(replacement.uid)).hp==100000)
 			for tick in range(10):b.world.battle_simulation._sim_step(b.SIM_DT)
 			assert(b.projectiles.active.is_empty() and find(int(replacement.uid)).hp==100000-damage)
-	print("PROJECTILE SPEED PASS four speeds x30-144fps / first34 launch / tick40 travel96 / one arrival by50")
+	print("PROJECTILE SPEED PASS four speeds x30-144fps / first35 launch / tick40 travel80 / one arrival by50")
 	# An earlier hidden worker must not consume a stone. A later mobile body
 	# occupies the impact cell even when its anchor is two rows away.
 	while not b.units.is_empty(): b.world.battle_simulation._free_unit_at(b.units.size()-1)

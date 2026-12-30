@@ -35,19 +35,22 @@ func run() -> void:
 	assert(paused and b.view.event_view.active)
 	await create_timer(2,true).timeout
 	assert(caster.hp==caster.maxhp*0.9 and enemy.hp==0)
-	assert(not b.view.event_view.caption.text.contains("胜出"))
+	assert(not b.view.event_view.result_open() and b.view.event_view.text.text.is_empty())
 	var image:Image=b.view.event_view.player.get_video_texture().get_image()
 	assert(image.save_png(output.path_join("duel-decoded.png"))==OK)
 	var metadata:=FileAccess.open(output.path_join("duel-decoded.json"),FileAccess.WRITE)
 	metadata.store_string(JSON.stringify({"position":b.view.event_view.player.stream_position}));metadata.close()
 	await capture("duel-clash")
 	await create_timer(14,true).timeout
-	assert(b.view.event_view.caption.text.contains("胜出"))
+	assert(not b.view.event_view.result_open() and b.view.event_view.text.text.is_empty())
 	assert(caster.hp==caster.maxhp*0.9 and enemy.hp==0)
 	await capture("duel-ending")
-	await b.view.event_view.media_finished
+	await b.view.event_view.duel_result_shown
+	assert(paused and b.view.event_view.result_text.text.contains("胜出"))
+	await capture("duel-result")
+	b.view.event_view.dismiss_result()
 	assert(not paused and caster.hp==caster.maxhp*0.9 and enemy.hp==0)
-	print("DUEL NATIVE PASS natural 28-second playback / decoded frames / delayed ending title / exact settlement")
+	print("DUEL NATIVE PASS natural 28-second playback / decoded frames / post-film result dialog / exact settlement")
 	current_scene = b
 	b.cli_mode = false
 	b.game_end = 1

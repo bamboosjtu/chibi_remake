@@ -30,14 +30,19 @@ static func step(unit: Dictionary, kind: String, target_uid: int, building := fa
 	return step_script(unit,kind,target_uid,building)
 
 static func step_script(unit: Dictionary, kind: String, target_uid: int, building := false) -> bool:
-	if str(unit.get("action_kind","")) != kind or int(unit.get("action_target_uid",-1)) != target_uid:
+	var previous := str(unit.get("action_kind",""))
+	if (previous != kind and not (kind == "attack" and previous == "attack_lost")) or int(unit.get("action_target_uid",-1)) != target_uid:
 		reset(unit); unit.action_kind = kind; unit.action_target_uid = target_uid
+	elif previous == "attack_lost":
+		unit.action_kind = kind
 	if not bool(unit.get("action_started",false)):
 		unit.action_started = true; unit.action_wait = 1
 		return false # 命令首tick仅初始化，不推进动作相位。
 	var wait := period(unit)
-	unit.action_wait = mini(wait,int(unit.action_wait)+1)
-	if int(unit.action_wait) < wait: return false
+	var before := int(unit.action_wait)
+	unit.action_wait = mini(wait,before+1)
+	# 45D583 compares before incrementing. Repair has its own cadence.
+	if (before if kind=="attack" else int(unit.action_wait)) < wait: return false
 	if not building:
 		var length := frames(unit).size()
 		if length == 0: return false
@@ -68,8 +73,13 @@ static func step_facing_attack(unit: Dictionary, target: Dictionary, tower: bool
 
 static func attack_phase(unit: Dictionary, target: Dictionary, tower: bool, in_reach: bool) -> bool:
 	if in_reach: return step_facing_attack(unit,target,tower)
-	# Keep the pursuit order, but never wind up while looking for an attack position.
-	if unit.get("action_kind","") == "attack": reset(unit)
+	if unit.get("action_kind","") not in ["attack","attack_lost"]: return false
+	# Only a swing that has already begun against this target may continue.
+	# Do not turn or draw a swing at empty ground. A miss releases the clock.
+	if not unit.get("action_started",false) or int(unit.action_target_uid)!=int(target.uid) or step_script(unit,"attack",int(target.uid),tower):
+		reset(unit)
+	else:
+		unit.action_kind="attack_lost"
 	return false
 
 static func prepare_attack_script(unit: Dictionary,target: Dictionary,attack_range: float,width: float,tower: bool) -> int:

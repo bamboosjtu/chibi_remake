@@ -38,7 +38,9 @@ func _init(h: Object) -> void:
 	_ai_state.naval = preload("res://simulation/ai/ai_naval_slots.gd").new(h)
 
 func snapshot() -> Dictionary:
-	return {"think": _ai_state._think.duplicate(), "planClock": _ai_state._plan.duplicate(), "buildClock": _ai_state._build_clock.duplicate(), "assault": _ai_state._assault.duplicate(), "assaultPeriod": _ai_state._assault_period.duplicate(), "intercept": _ai_state._intercept.duplicate(), "plan": _ai_state.plan.duplicate(), "researchCursor":_ai_state._research_cursor.duplicate(), "retreat":_ai_state._retreat.duplicate(true), "retreatClock":_ai_state._retreat_clock.duplicate(), "retreatPoints":_ai_state._retreat_points.duplicate(true), "trainingSlots":_ai_state.slots.snapshot(), "navalSlots":_ai_state.naval.snapshot()}
+	var out := {"think": _ai_state._think.duplicate(), "planClock": _ai_state._plan.duplicate(), "buildClock": _ai_state._build_clock.duplicate(), "assault": _ai_state._assault.duplicate(), "assaultPeriod": _ai_state._assault_period.duplicate(), "intercept": _ai_state._intercept.duplicate(), "plan": _ai_state.plan.duplicate(), "researchCursor":_ai_state._research_cursor.duplicate(),  "retreat":_ai_state._retreat.duplicate(true), "retreatClock":_ai_state._retreat_clock.duplicate(), "retreatPoints":_ai_state._retreat_points.duplicate(true), "trainingSlots":_ai_state.slots.snapshot(), "navalSlots":_ai_state.naval.snapshot()}
+	if not _ai_state._repair_clock.is_empty(): out["repairClock"] = _ai_state._repair_clock.duplicate()
+	return out
 
 func restore(value: Dictionary) -> void:
 	_ai_state.slots.restore(value.get("trainingSlots",{}))
@@ -48,6 +50,10 @@ func restore(value: Dictionary) -> void:
 		table.clear()
 		for key in value.get(pair[0], {}):
 			table[int(key)] = int(value[pair[0]][key])
+	# Older snapshots have only the original 42-thought phase.
+	var repairs: Dictionary = value.get("repairClock", _ai_state._retreat_clock)
+	_ai_state._repair_clock.clear()
+	for key in repairs: _ai_state._repair_clock[int(key)] = int(repairs[key])
 	_ai_state._retreat.clear()
 	for owner in value.get("retreat",{}):
 		var groups := {}
@@ -59,6 +65,10 @@ func restore(value: Dictionary) -> void:
 func valid_snapshot(value: Variant, ids: Dictionary, orders: Array, next_uid: int) -> bool:
 	if not value is Dictionary: return false
 	if not _valid_retreat(value): return false
+	if not value.get("repairClock",{}) is Dictionary: return false
+	for key in value.get("repairClock",{}):
+		var count = value.repairClock[key]
+		if not str(key).is_valid_int() or int(key) not in [1,2,3,4] or not _ai_state.slots.integer(count) or int(count)<0 or int(count)>=Settings.REPAIR_FIRST_CHECK: return false
 	for field in ["think","planClock","buildClock","assault","assaultPeriod","intercept","plan","researchCursor","retreat"]:
 		if not value.get(field,{}) is Dictionary: return false
 		for key in value.get(field,{}):

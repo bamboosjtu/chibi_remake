@@ -27,15 +27,15 @@ func run() -> void:
 		var hits: Array=[]
 		for tick in range(1,111):
 			if Clock.step(u,"attack",1): hits.append(tick)
-		assert(hits.is_empty() if length<3 else hits==([34,69,104] if length==3 else [34,70,106]),str(hits))
+		assert(hits.is_empty() if length<3 else hits==([35,71,107] if length==3 else [35,72,109]),str(hits))
 	var fast:=sample(30,3);fast.haste_t=800
 	var slow:=sample(31,3);slow.slow_t=800
 	assert(Clock.period(fast)==16 and Clock.period(slow)==66)
-	for tick in range(1,18): assert(Clock.step(fast,"attack",1)==(tick==17))
+	for tick in range(1,19): assert(Clock.step(fast,"attack",1)==(tick==18))
 	var tower:=sample(25,0)
-	for tick in range(1,81): assert(Clock.step(tower,"attack",1,true)==(tick in [40,80]))
+	for tick in range(1,83): assert(Clock.step(tower,"attack",1,true)==(tick in [41,82]))
 	Clock.step(fast,"attack",2);assert(fast.action_wait==1 and fast.action_phase==0)
-	print("ACTION CLOCK PASS floor1000-rate / first34 / continuing phase / Nbelow3 / haste-slow / tower / target replacement")
+	print("ACTION CLOCK PASS floor1000-rate / first35 / continuing phase / Nbelow3 / haste-slow / tower / target replacement")
 	game=root.get_node("Game");game.current_map="chibil1"
 	b=load("res://main.tscn").instantiate();root.add_child(b)
 	b.set_process(false);b.cli_mode=true;b.ai=null
@@ -74,7 +74,7 @@ func run() -> void:
 	var enemy: Dictionary=b.units.filter(func(u):return u.owner!=0 and u.owner!=b.player_owner and not u.is_building)[0]
 	enemy.ax=attacker.ax+22;enemy.ay=attacker.ay;enemy.hp=1000;enemy.maxhp=1000;enemy.base_maxhp=1000
 	b.selected=[attacker];assert(b.world.world_orders._attack_selected(enemy)==1)
-	for tick in range(10):b.world.unit_actions._step_unit(attacker,b.SIM_DT)
+	for tick in range(11):b.world.unit_actions._step_unit(attacker,b.SIM_DT)
 	assert(enemy.hp==1000 and attacker.action_phase==1)
 	b.world.unit_actions._step_unit(attacker,b.SIM_DT)
 	assert(enemy.hp==1000-b.world.combat._damage(attacker,enemy) and enemy.last_attacker_uid==attacker.uid)
@@ -82,7 +82,7 @@ func run() -> void:
 	enemy.ax+=600
 	for tick in range(11):b.world.unit_actions._step_unit(attacker,b.SIM_DT)
 	assert(attacker.state=="attack" and is_same(attacker.target,enemy) and attacker.action_wait==0 and not attacker.action_started)
-	print("ACTION ATTACK PASS real infantry first11 / last attacker / out-of-range fire resets same-target wait")
+	print("ACTION ATTACK PASS real infantry first12 / last attacker / pursuit does not wind up")
 	# 新计时非法值在交换世界前拒绝；旧版缺字段从动作首tick开始。
 	b.world.command_groups._cancel_unit_command(worker);saved=save()
 	for field in ["action_wait","action_phase","action_target_uid"]:
@@ -95,4 +95,33 @@ func run() -> void:
 	incomplete.units[0].simulation.erase("action_wait")
 	assert(not b.saver.apply_snapshot(incomplete))
 	print("ACTION SAVE PASS v%d / invalid atomic / missing clock rejected"%game.SAVE_VERSION)
+	check_lost_contact_save()
 	done=true;b.queue_free();await process_frame;quit(0)
+
+func check_lost_contact_save() -> void:
+	var enemy_owner: int=b.world.ai_economy.ai_owners()[0]
+	var cell := Vector2i(-1,-1)
+	for x in range(12,70):
+		if [x,x+1,x+2].all(func(col):return b.world.spatial_index._unit_placement_free(Vector2i(col,140),32,0,-1)):
+			cell=Vector2i(x,140);break
+	assert(cell.x>=0)
+	var at: Vector2=b.nav.anchor_of(cell.x,cell.y)
+	assert(b.world.entity_factory._spawn_unit(32,b.player_owner,at.x,at.y,true))
+	var actor: Dictionary=b.units.back()
+	assert(b.world.entity_factory._spawn_unit(32,enemy_owner,at.x+44,at.y,true))
+	var victim: Dictionary=b.units.back()
+	var actor_uid: int=actor.uid;var victim_uid: int=victim.uid
+	assert(b.world.world_orders._attack_units([actor],victim,b.player_owner)==1)
+	for tick in 10:b.world.unit_actions._step_unit(actor,b.SIM_DT)
+	victim.ax=at.x+88;victim.A=cell.x+2;b.world.battle_simulation._place_unit(victim)
+	b.world.unit_actions._step_unit(actor,b.SIM_DT)
+	assert(actor.action_kind=="attack_lost" and actor.action_phase==1)
+	var snapshot:=save()
+	assert(b.saver.apply_snapshot(snapshot))
+	actor=find(actor_uid);victim=find(victim_uid)
+	assert(actor.action_kind=="attack_lost" and actor.action_phase==1 and actor.action_wait==10)
+	victim.ax=at.x+44;victim.A=cell.x+1;b.world.battle_simulation._place_unit(victim)
+	var hp: float=victim.hp
+	b.world.unit_actions._step_unit(actor,b.SIM_DT)
+	assert(victim.hp==hp-b.world.combat._damage(actor,victim) and actor.action_phase==2)
+	print("ACTION RESTORE PASS loss of contact at tick 11 / return to range and hit on tick 12")

@@ -16,6 +16,7 @@ const CATALOG_FIELDS := {
 	"tech.json": ["rows", "lines", "buildingLines", "researchTicks", "limits"],
 	"unit_roles.json": ["workers", "heroes", "naval", "transports", "officers", "meleeTechnology", "navalTechnology", "mobileHpTechnology", "technologyCategories", "channelBAttack"],
 	"balance.json": ["armyCap", "commanderCap", "teamMaxMembers", "transportCapacity", "harvest", "work", "abilities"],
+	"fire_terrain.json": ["maps"],
 }
 const METADATA := ["name", "heroTypeName", "description", "source", "sourceSha256", "provenance", "sheet", "sheetK", "spriteName", "rank", "message", "message_id", "sound_id"]
 static var _current := ""

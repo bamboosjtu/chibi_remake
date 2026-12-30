@@ -143,10 +143,15 @@ func _cast_jimou(pos: Vector2, idx: int, caster: Dictionary, tgt: Dictionary) ->
 			if commander.is_empty():_effects.feedback("恢复需要有主将的部队");return false
 			UnitLifecycle.set_hp(commander, minf(float(commander.maxhp),float(commander.hp)+50.0))
 			msg = "恢复：主将兵力 +50"
-		8:  # 地面单格火场，5/9/.../97 更新各扣10，100更新结束。
-			if not _fire_fields.ignite(pos):_effects.feedback("此处无法施放火攻");return false
-			player_fire_cast.emit(_dep_movement._cell_of_px(pos.x, pos.y))
-			msg = "火攻：地面单格起火，注意避开友军"
+		8:
+			var cell: Vector2i = _dep_movement._cell_of_px(pos.x,pos.y)
+			if not _fire_fields.can_target(cell):
+				_effects.feedback("此处无法施放火攻"); return false
+			# 45F9EC charges the spell before 453A80 tries to allocate an
+			# effect. A duplicate still runs 404650 but cannot reset the field.
+			var lit: bool = _fire_fields.ignite(pos)
+			player_fire_cast.emit(cell)
+			msg = "火攻：火势会向邻格蔓延，注意避开友军" if lit else "火攻：未增加火场"
 	caster["mou"] = maxf(0.0, float(caster.get("mou", 0.0)) - float(Balance.abilities().cost[idx]))
 	_effects.feedback(msg)
 	return true
@@ -172,8 +177,9 @@ func _set_formation(idx: int, actors = null) -> bool:
 		UnitLifecycle.set_formation(u, idx)
 		UnitLifecycle.set_fo_x(u, int(off[0]))
 		UnitLifecycle.set_fo_y(u, int(off[1]))
-		# 逐支下发"移动到主将坐标 + 偏移"（原版 FUN_0045f710 尾部）。
-		_dep_movement._move_unit_to_cell(u, _formation_target_cell(u, origin_cell))
+		# 45F7A1 queues the raw slot. Only a later group move applies the
+		# three-cell border rule. Navigation still handles out-of-map slots.
+		_dep_movement._move_unit_to_cell(u, origin_cell + Vector2i(int(off[0]), int(off[1])))
 		n += 1
 	if n == 0:
 		_effects.feedback("没有可变换阵型的部队")
@@ -239,22 +245,19 @@ func _roll_duel_damage(hp_a: float, hp_b: float, sta: float, stb: float) -> Arra
 		* float(battle.simulation_rng.randi() % 5 + 4) * hp_b * st_b * 0.001)
 	return [dmg_a, dmg_b]
 
-func _finish_duel(caster: Dictionary, target: Dictionary, hp_a: float, hp_b: float, dmg_a: int, dmg_b: int, onm: String, enm: String) -> void:
+func _finish_duel(caster: Dictionary, target: Dictionary, hp_a: float, hp_b: float, dmg_a: int, dmg_b: int) -> void:
 	if not battle.units.any(func(u): return is_same(u, caster)) or not battle.units.any(func(u): return is_same(u, target)): return
 	if float(dmg_a) >= hp_b:
 		_write_force_pct(target, 0.0)
 		_write_force_pct(caster, float(int(hp_a * 0.9)))     # 胜者保留 90% 兵力（整数除）
 		_dep_combat._kill(target, caster)
-		_effects.feedback("%s 击败 %s，%s 退出战场（伤 %d）" % [onm, enm, enm, dmg_a])
 	elif float(dmg_b) >= hp_a:
 		_write_force_pct(caster, 0.0)
 		_write_force_pct(target, float(int(hp_b * 0.9)))
 		_dep_combat._kill(caster, target)
-		_effects.feedback("%s 被 %s 击败，退出战场（伤 %d）" % [onm, enm, dmg_b])
 	else:
 		_write_force_pct(caster, hp_a - float(dmg_b))
 		_write_force_pct(target, hp_b - float(dmg_a))
-		_effects.feedback("单挑不分胜负：%s −%d ／ %s −%d" % [onm, dmg_b, enm, dmg_a])
 
 func _force_pct(u: Dictionary) -> float:
 	return clampf(float(u.get("hp", 0.0)) / maxf(1.0, float(u.get("maxhp", 1.0))) * 100.0, 0.0, 100.0)
@@ -292,7 +295,7 @@ func _start_duel(caster: Dictionary, target: Dictionary) -> bool:
 	var dmg_a := int(damage[0])
 	var dmg_b := int(damage[1])
 	var outcome := "win" if float(dmg_a) >= hp_b else ("loss" if float(dmg_b) >= hp_a else "draw")
-	_finish_duel(caster, target, hp_a, hp_b, dmg_a, dmg_b, onm, enm)
+	_finish_duel(caster, target, hp_a, hp_b, dmg_a, dmg_b)
 	_effects.duel_requested.emit(outcome, onm, enm)
 	return true
 

@@ -20,8 +20,10 @@ func run() -> void:
 	var settled := [caster.hp,enemy.hp]
 	assert(settled == [caster.maxhp*0.9,0.0])
 	battle.view.event_view._finish_media()
+	if media: assert(paused and battle.view.event_view.result_open())
 	assert([caster.hp,enemy.hp] == settled,"Natural finish cannot settle twice")
 	assert(battle.session_actions.load_slot(3).ok)
+	assert(not battle.view.event_view.result_open() and not paused)
 	var a: Dictionary = battle.units.filter(func(u):return int(u.uid)==caster_uid)[0]
 	var b: Dictionary = battle.units.filter(func(u):return int(u.uid)==enemy_uid)[0]
 	assert([a.hp,b.hp] == settled and battle.simulation_rng.state == rng)

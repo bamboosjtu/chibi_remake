@@ -222,9 +222,14 @@ func run() -> void:
 	assert(victim.hp==490,"fire must stay on ground rather than following its target")
 	victim.ax=fire_point.x;victim.ay=fire_point.y
 	for tick in range(91):b.fire_fields.step()
-	assert(victim.hp==270 and b.fire_fields.active.is_empty(),"24 total windows; one missed while outside")
+	assert(victim.hp==270,"24 direct windows; one missed while outside")
+	assert(not b.fire_fields.active.is_empty() and b.fire_fields.active.all(func(f):return Vector2i(f.a,f.b)!=fire_cell),"Only the parent field expires at 100")
+	b.fire_fields.restore([])
 	var house:=spawn(22,Vector2i(46,40),0);var another:=spawn(30,Vector2i(46,40))
 	var before_hp:float=house.hp;assert(b.fire_fields.ignite(Vector2(house.ax,house.ay)))
+	# Isolate the direct 24 pulses. A secondary field can cover a second
+	# footprint cell of this same building, which is tested separately.
+	b.fire_fields.active[0].depth = 1
 	for tick in range(100):b.fire_fields.step()
 	assert(house.hp==before_hp-240 and another.hp==100,"first occupant only, buildings included")
 	stored=snap()
@@ -234,6 +239,6 @@ func run() -> void:
 	for bad_queue in [[27,27],[27,28,27],[42],null]:
 		var corrupt:=stored.duplicate(true);corrupt.units[0].simulation.effect_tasks=bad_queue
 		assert(not b.saver.apply_snapshot(corrupt))
-	print("UNIT FIRE PASS one ground cell / first hit5 then9..97 / fixed10 / friendly and buildings / leave-reenter /240max / phase save / malformed states rejected")
+	print("UNIT FIRE PASS first hit5 then9..97 / fixed10 per field / friendly and buildings / leave-reenter / child fields / phase save / malformed states rejected")
 	print("UNIT RESEARCH PASS research/20-units + confirmed research/30-magics; provisional repair tuning and user encounter combat retained")
 	b.free();done=true;quit()

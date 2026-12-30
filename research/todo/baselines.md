@@ -13,11 +13,17 @@
 
 ## 当前基线文件校验和
 
-`tools/inputs/baselines.json`（仓库内 LF 版本）SHA-256 为 `7de59bffdd4142612fff7a769a3358845573efef8e9cc41729dc9ce40dec96f0`。
+`tools/inputs/baselines.json`（仓库内 LF 版本）SHA-256 为 `8f992bd1ea3f5c55cf801748ee7f40f2f48865a405415b1c5df5c565b62344aa`。
 
 > CI 的 `Require evidence for baseline changes` 会校验本文件包含该值。
 
 ## 历史
+
+## 2026-12-30 · 传火、交战计时与修理
+
+- 以 fdc19f9 为对照，用 Godot 4.7.2 无操作重跑 C1、L1、C10 和 C17 各 450 与 1800 次更新。八组的更新次数和整数摘要均保持不变，分段仅 ai 与 total 变化，AI 的 repairClock 在首轮思考后独立持久化。完整摘要还包含存档身份和随机状态。未放宽任何断言。
+- 将 34 张 MED 地图中 1,304,850 格的火势衰减数据纳入规则指纹，当前为 b15c61785119c3b823e0b672a3c1331819126358aad55988c52cdf302b801317。首关样本在第 31 次更新重录并恢复，核对至第 38 次。解压前后对照，存档主体仅时间、校验和及 rulesRevision 变化。仍使用 v1，旧规则指纹不匹配的开发档拒绝加载。
+- 上述无操作对照不能代替实际施法与交战。另见 test_fire_spread 的半寿、树粮燃尽和读档，test_action_clock 的中途失距，test_ai_research 的修理计时，以及 test_meta_abilities 的边界列阵。
 
 ## 2026-12-29 · 交错格判距、索敌与探索记录
 

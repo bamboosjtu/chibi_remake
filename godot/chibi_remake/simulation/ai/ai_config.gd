@@ -4,7 +4,8 @@ const THINK_PERIOD := 41          # DAT_00485648[owner] -> 0x28
 const BUILD_PLAN_PERIOD := 22     # DAT_004856b0[owner] -> 0x15
 const BUILD_STATE_PERIOD := 11    # CONF-16：档位0/1施工状态机每11帧
 const INTERCEPT_PERIOD := 30      # Shared saturating warmup; check on subsequent calls.
-const RETREAT_PERIOD := 42        # DAT_00485658[side], FUN_00471B30
+const REPAIR_FIRST_CHECK := 42    # DAT_00485658[side], FUN_00471B30
+const RETREAT_PERIOD := 42        # Legacy explicit retreat orders only.
 const ASSAULT_PERIOD := 70        # u_FFFFF_00485668[owner] -> 'F'
 ## 归队距离：闲散单位离生产建筑超过该像素值时回防（重制行为，原版未逐条核对）
 const RALLY_RADIUS := 900.0
