@@ -17,6 +17,8 @@ var event_patch: Sprite2D
 var patch := {}
 var gate_material: ShaderMaterial
 var cliff_cover: ShaderMaterial
+const GateOcclusion = preload("res://presentation/battle/world/gate_occlusion.gd")
+var gate_planes: Array[GateOcclusion] = []
 var gate_patches: Array[Sprite2D] = []
 var _walls := preload("res://presentation/battle/world/wall_occlusion.gd").new()
 var _wanted := {}
@@ -145,15 +147,18 @@ func _setup_gate_apertures(map_id: String) -> void:
 		var foundation: float = host.remaster_art.gate_foundation_drop(map_id, cell)
 		var width: float = host.queries.map.gate_passage_width(cell, module.WIDTH)
 		var base: Vector2 = u.origin + offset
-		var p: Vector2 = base + module.origin(id,foundation,width)
+		var floor_center: Vector2 = host.queries.map.gate_floor(cell)-base
+		var p: Vector2 = base + module.origin(id,foundation,width,floor_center)
+		var plane := GateOcclusion.new(p,module.slope(id),module.PASSAGE_HEIGHT,width)
+		gate_planes.append(plane)
 		apertures.append(Vector4(p.x,p.y,width,module.passage_height(foundation)))
 		slopes.append(module.slope(id))
 		var platform_tiles := 16
 		for patch_sprite in gate_patches:
 			if patch_sprite.get_meta("cell")==cell:
 				platform_tiles = int(patch_sprite.get_meta("platform_tiles"))
-				preload("res://presentation/battle/world/gate_occlusion.gd").install(self,patch_sprite,p,module.slope(id),module.PASSAGE_HEIGHT,module.PASSAGE_HEIGHT-module.WALL_PROFILE_HEIGHT,gate_material)
-		var surround: Node2D = module.new(id,foundation,width,platform_tiles)
+				plane.install(self,patch_sprite,p,module.slope(id),module.PASSAGE_HEIGHT,module.PASSAGE_HEIGHT-module.WALL_PROFILE_HEIGHT,gate_material)
+		var surround: Node2D = module.new(id,foundation,width,platform_tiles,floor_center)
 		surround.position = base
 		surround.z_as_relative = false
 		surround.z_index = int(base.y) + 88

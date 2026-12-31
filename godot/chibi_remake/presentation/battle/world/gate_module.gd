@@ -31,9 +31,16 @@ static func base_origin(unit_id: int) -> Vector2:
 	var p := Vector2(22.1255722045898+246.0*DRAW_WIDTH/SOURCE_WIDTH,389.0*DRAW_HEIGHT/SOURCE_HEIGHT)
 	return Vector2(88.0-p.x-LEGACY_WIDTH,p.y-LEGACY_WIDTH*absf(slope(unit_id))) if unit_id == 16 else p
 
-static func origin(unit_id: int, foundation := 0.0, width := WIDTH) -> Vector2:
+static func origin(unit_id: int, foundation := 0.0, width := WIDTH, floor_center := Vector2.INF) -> Vector2:
 	var shift := (LEGACY_WIDTH-width)*0.5
-	return base_origin(unit_id)+Vector2(shift,HEIGHT+FOOT_DEPTH+foundation-PASSAGE_HEIGHT+shift*slope(unit_id))
+	var p := base_origin(unit_id)+Vector2(shift,HEIGHT+FOOT_DEPTH+foundation-PASSAGE_HEIGHT+shift*slope(unit_id))
+	if floor_center.is_finite():
+		# Resolve the offset in the two isometric ground axes. Slide along
+		# the curtain; keep the original wall baseline and aperture height.
+		var wall := Vector2(1,slope(unit_id))
+		var delta := floor_center - (p+wall*width*0.5+Vector2(0,PASSAGE_HEIGHT))
+		p += wall * (0.5 * (delta.x + delta.y/wall.y))
+	return p
 
 static func passage_height(_foundation: float) -> float:
 	return PASSAGE_HEIGHT
@@ -41,14 +48,14 @@ static func passage_height(_foundation: float) -> float:
 static func depth_vector(unit_id: int) -> Vector2:
 	return Vector2(WALL_DEPTH,-WALL_DEPTH*0.5) if unit_id == 16 else Vector2(-WALL_DEPTH,-WALL_DEPTH*0.5)
 
-func _init(unit_id: int, foundation := 0.0, width := WIDTH, platform_tiles := 0) -> void:
+func _init(unit_id: int, foundation := 0.0, width := WIDTH, platform_tiles := 0, floor_center := Vector2.INF) -> void:
 	foundation_drop = foundation
 	if material_texture == null:
 		var image := Textures.load_texture(MATERIALS,ResourceLoader.CACHE_MODE_REUSE,"formal").get_image()
 		image.generate_mipmaps()
 		material_texture = ImageTexture.create_from_image(image)
 	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-	var p := origin(unit_id,foundation,width)
+	var p := origin(unit_id,foundation,width,floor_center)
 	var along := Vector2(1,slope(unit_id))
 	var edge := along*width
 	var down := Vector2(0,PASSAGE_HEIGHT)
@@ -127,7 +134,8 @@ func _build_surround(p: Vector2, along: Vector2, width: float, depth: Vector2, p
 	_stone(apron,lip,along*span,-depth*0.10,0,Color(0.75,0.73,0.70),12.0)
 	# The inner side walls sit behind units traversing the passage.
 	var returns := Node2D.new()
-	returns.z_index=floori(minf(sill.y,sill.y+edge.y)+depth.y-88.0)
+	var front_z := roundi(sill.y+edge.y*0.5-88.0)
+	returns.z_index=front_z-ceili(WALL_DEPTH)-1
 	add_child(returns)
 	for side:Vector2 in [p,p+edge]:
 		_surface(returns,PackedVector2Array([side,side+depth,side+depth+down,side+down]),3,Color(0.74,0.74,0.76))
@@ -135,12 +143,12 @@ func _build_surround(p: Vector2, along: Vector2, width: float, depth: Vector2, p
 	var outer_left := crown-along*PIER_WIDTH
 	frame = Node2D.new()
 	add_child(frame)
-	frame.z_index=ceili(maxf(lip.y,lip.y+along.y*span)-88.0)+1
-	# Both jambs must sort by their own ground contact along the diagonal.
+	frame.z_index=front_z+1
+	# The jambs, header and neighbouring wall strips share the sill plane.
 	for start:Vector2 in [outer_left,crown+edge]:
 		var pier:=Node2D.new()
 		add_child(pier)
-		pier.z_index=ceili(maxf(start.y,start.y+along.y*PIER_WIDTH)+LINTEL+PASSAGE_HEIGHT-88.0)+1
+		pier.z_index=front_z+1
 		var course := along*PIER_WIDTH
 		_stone(pier,start+Vector2(0,LINTEL),course,down,0,Color(0.96,0.96,0.98),14.0)
 		_stone(pier,start+down,course,Vector2(0,LINTEL),2,Color(0.72,0.72,0.74),16.0)

@@ -59,7 +59,12 @@ func _unit_template(ob: Dictionary) -> Dictionary:
 		hp = float(tail_v)
 	var attack := float(meta.get("attack", 8))
 	var defence := float(meta.get("defence", 0))
-	var vision := float(meta.get("vision", 5)) * Config.VISION_SCALE
+	# Both visibility kernels, restored entities and the HUD consume this
+	# radius. Keep base_vision intact for the ambush weapon range.
+	var vision := float(meta.get("vision", 5))
+	if not building and vision > 0.0:
+		var limit := float(preload("res://simulation/definitions/rule_catalog.gd").get_catalog("unit_tuning.json").farsightCells)
+		if vision < limit: vision = minf(limit, vision + Config.MOBILE_SIGHT_BONUS)
 	var atk_range := float(meta.get("range", 1))
 	var mitig := float(meta.get("mitig", 0))
 

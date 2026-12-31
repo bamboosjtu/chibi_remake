@@ -132,10 +132,17 @@ func _verify_worker_gate_routes(battle: Node2D) -> bool:
 		var width: float = aperture[1].x - aperture[0].x
 		var passage: Dictionary = nav.grid.gate_passage(cell)
 		assert(passage.has("cells") and is_equal_approx(float(passage.width), width))
+		# The navigation anchor is the lower vertex of the diamond. Both the
+		# ground mark and the visible feet use the centre, half a tile above it.
+		var to_center := Vector2(0,nav.tile_hh)
+		var passage_center := Vector2.ZERO
 		for pair in passage.cells:
-			var anchor: Vector2 = nav.anchor_of(pair[0], pair[1])
-			assert(absf(_door_axis(anchor - front, slope)) < width * 0.5,
-				"Every freed cell must centre on the rendered doorway: %s %s" % [cell, pair])
+			var foot: Vector2 = nav.anchor_of(pair[0], pair[1]) - to_center
+			passage_center += foot
+			assert(absf(_door_axis(foot - front,slope)) + nav.tile_hh <= width * 0.5 + 0.001,
+				"The full ground diamond must fit between the jambs: %s %s" % [cell, pair])
+		passage_center /= passage.cells.size()
+		assert(absf(_door_axis(passage_center-front,slope))<0.001, "Lane centre and sill must coincide")
 		var start: Vector2i = approaches[cell][0]
 		var goal: Vector2i = approaches[cell][1]
 		var spawn: Vector2 = nav.anchor_of(start.x, start.y)
@@ -154,7 +161,7 @@ func _verify_worker_gate_routes(battle: Node2D) -> bool:
 				var foot: Vector2i = nav.cell_of_px(point.x, point.y)
 				assert(not nav.is_solid(foot), "Worker entered a solid wall cell at %s" % foot)
 				if nav.gate_cells.get(nav._id(foot), []).has(gate):
-					assert(gate.gate_open and absf(_door_axis(point - front, slope)) < width * 0.5)
+					assert(gate.gate_open and absf(_door_axis(point - to_center - front, slope)) < width * 0.5)
 					crossed = true
 				if worker.state == "idle": break
 			assert(crossed and Vector2(worker.ax, worker.ay).distance_to(target) < 1.0,

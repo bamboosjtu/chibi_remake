@@ -1,6 +1,7 @@
 extends "test_contact_and_occupancy.gd"
 ## Minimal state fixtures cover dispatch, prelude and the animation tail.
 func run() -> void:
+	check_blood_pools()
 	root.get_node("Game").current_map="chibic1"
 	var scene=load("res://main.tscn").instantiate();root.add_child(scene);scene.set_process(false)
 	template=scene.units.filter(func(u):return int(u.unit)==30)[0].duplicate(true)
@@ -31,3 +32,31 @@ func run() -> void:
 	sim.free();done=true
 	print("UNIT ACTION STATES PASS 13 states / invalid orders / rest completion / delivery wait / confusion ordering / animation tail")
 	quit()
+
+func check_blood_pools() -> void:
+	var art := preload("res://presentation/battle/resources/full_art_catalog.gd").new()
+	var catalog: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/db/unit_definitions.json")).units
+	var seen := {}
+	for id in range(27,53):
+		var unit: Dictionary = catalog[str(id)]
+		var parent := Sprite2D.new()
+		var skin := art.create_skin(parent,id,2,Vector2i(int(unit.w),int(unit.h)))
+		var armor := skin.material
+		for row: Array in unit.clips.die:
+			for i in row.size():
+				var frame := int(row[i])
+				assert(art.update_frame(skin,frame))
+				var pool: Sprite2D = skin.get_meta("blood_pool") if skin.has_meta("blood_pool") else null
+				if id < 37 or id > 44 or i < 6:
+					assert(pool == null or not pool.visible)
+					continue
+				assert(pool != null and pool.visible and pool.material == null and pool.self_modulate == Color.RED)
+				assert(pool.show_behind_parent and pool.get_parent() == parent)
+				assert(skin.material == armor and skin.visible == (i < (8 if unit.clips.die.size()==8 else 9)))
+				assert(pool.texture.get_size() == Vector2(unit.w,unit.h))
+				seen[Vector2i(id,frame)] = true
+		assert(art.update_frame(skin,0) and skin.self_modulate == Color.WHITE)
+		if skin.has_meta("blood_pool"): assert(not skin.get_meta("blood_pool").visible)
+		parent.free()
+	assert(seen.size()==107)
+	print("BLOOD POOLS PASS 107 poses / team clothes / pool-only tails / transport and officer exclusions")

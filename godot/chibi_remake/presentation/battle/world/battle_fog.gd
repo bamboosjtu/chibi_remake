@@ -14,26 +14,23 @@ func _init(read_visibility: Callable, read_planes: Callable) -> void:
 	_read_planes = read_planes
 	centered = false
 	z_index = 4095
-	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	# A cell is stored as a 2x2 block, but covers a 44x22 diamond on the map.
-	# Resolve the two diagonal axes before sampling. Blurring rectangular
-	# mask texels would erode the clear ring, especially at its four tips.
+	texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+	# Sample only the display copy. Targeting, saved exploration and minimap
+	# use the original cell mask. Anchor the CD-style stipple to world pixels.
 	if DisplayServer.get_name() != "headless":
 		var edge_shader := Shader.new()
 		edge_shader.code = """shader_type canvas_item;
 void fragment() {
-    vec2 texel = UV / TEXTURE_PIXEL_SIZE;
-    vec2 p = vec2(texel.x - 1.0, texel.y * 0.5 - 2.0);
-    vec2 axes = floor(vec2(p.x + p.y, p.x - p.y) * 0.5 + 0.5);
-    vec2 center = vec2(axes.x + axes.y + 1.0, (axes.x - axes.y + 2.0) * 2.0);
-    float alpha = texture(TEXTURE, center * TEXTURE_PIXEL_SIZE).a;
-    if (alpha > 0.25 && alpha < 0.9) {
-        // Half of each explored tile shows terrain. Keep the 2:1 stipple
-        // fixed to the terrain as the camera moves.
-        vec2 pair = floor(texel * vec2(11.0, 5.5));
-        alpha = mod(pair.x + pair.y, 2.0);
-    }
-    COLOR = vec4(0.0, 0.0, 0.0, alpha);
+    vec2 d = TEXTURE_PIXEL_SIZE * 0.55;
+    float a = texture(TEXTURE, UV).a * 0.40;
+    a += (texture(TEXTURE, UV + vec2(d.x, 0.0)).a +
+          texture(TEXTURE, UV - vec2(d.x, 0.0)).a +
+          texture(TEXTURE, UV + vec2(0.0, d.y)).a +
+          texture(TEXTURE, UV - vec2(0.0, d.y)).a) * 0.15;
+    vec2 tile = floor(UV / TEXTURE_PIXEL_SIZE * vec2(22.0, 5.5));
+    float stipple = mod(tile.x + tile.y, 2.0) - 0.5;
+    float alpha = smoothstep(0.04, 0.96, a);
+    COLOR = vec4(0.0, 0.0, 0.0, alpha + 2.6 * stipple * alpha * (1.0 - alpha));
 }"""
 		var edge_material := ShaderMaterial.new()
 		edge_material.shader = edge_shader

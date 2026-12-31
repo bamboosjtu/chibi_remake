@@ -64,6 +64,72 @@ func gate_surrounds(terrain: Node2D) -> void:
 		for i in 4:
 			assert(portal.to_global(portal.aperture[i]).is_equal_approx(leaves.to_global(leaves.aperture[i])))
 
+	assert(terrain.gate_planes.size()==4)
+	for plane in terrain.gate_planes:
+		var along := Vector2(1.0,plane.incline)
+		var rear := Vector2(signf(plane.incline),-0.5)
+		# A 38 sheet contains two soldiers. The rear feet can cross the
+		# side wall while the centre of the leading soldier is still inside.
+		for sign_lane in [-1,1]:
+			for n in [0.5,11.0,22.0,43.0]:
+				var input: Vector2=plane.sill+along*sign_lane*(plane.half_width+3.5)+rear*n+Vector2(0,battle.nav.tile_hh)
+				var offset: Vector2=plane.floor_anchor(input,battle.nav.tile_hh,38)-plane.sill-Vector2(0,battle.nav.tile_hh)
+				var along_floor: float=offset.x*plane.incline+offset.y
+				assert(along_floor-23.0>=-plane.half_width-0.001 and along_floor+10.0<=plane.half_width+0.001)
+				assert(absf(offset.x*plane.incline-offset.y-n)<0.001,"A lane correction must preserve crossing depth")
+		for lane in [-1,0,1]:
+			var edge: Vector2 = plane.sill+along*lane*(plane.half_width-battle.nav.tile_hh)
+			var face_z: int = plane.wall_depth(edge.x,edge.y)
+			assert(face_z==roundi(plane.sill.y),"All jambs and the header must share one depth plane")
+			var foot := edge+Vector2(0,battle.nav.tile_hh)
+			for amount in [-3.0,1.0,5.0]:
+				var key: Vector2i = plane.mobile_depth(foot+rear*amount,battle.nav.tile_hh)
+				assert((key.x>face_z+1) if amount<0.0 else (key.x<face_z))
+				assert(key.y<0,"Selection on the floor must not overpaint a pillar")
+
+func gate_point_selection(terrain: Node2D) -> void:
+	var walker: Dictionary = battle.units.filter(func(u):return int(u.unit)==30 and u.owner==battle.player_owner)[0]
+	var original := Vector2(walker.ax,walker.ay)
+	var old_camera: Vector2 = battle.cam.position
+	var old_selected: Array = battle.selected
+	battle.selected=[walker]
+	for plane in terrain.gate_planes:
+		var matches := []
+		for gate in battle.units:
+			if gate.unit not in [16,17]: continue
+			var door: Node2D = battle.view.unit_nodes(gate).gate_module
+			var lip: Vector2 = door.to_global((door.aperture[2]+door.aperture[3])*0.5)
+			if lip.is_equal_approx(plane.sill): matches.append(gate)
+		assert(matches.size()==1)
+		var gate: Dictionary = matches.front()
+		var was_open: bool = gate.gate_open
+		var rear := Vector2(signf(plane.incline),-0.5)
+		var foot: Vector2 = plane.sill+rear*11.0
+		battle.cam.position = foot
+		walker.ax=foot.x;walker.ay=foot.y+battle.nav.tile_hh
+		gate.gate_open=true
+		battle.view.host.queries.unit.invalidate_unit_views()
+		battle.view.queue_world_visuals();battle.view.flush_visuals()
+		var visuals: Dictionary = battle.view.unit_nodes(walker)
+		assert(visuals.diamond.position.is_equal_approx(foot))
+		assert(visuals.diamond.z_index<0 and visuals.spr.z_index<roundi(plane.sill.y))
+		var click := foot-Vector2(0,5)
+		assert(is_same(battle.world.selection._player_at(click),walker))
+		assert(is_same(battle.world.selection._hover_unit(click),walker))
+		var side: Vector2 = Vector2(1.0,plane.incline)*(plane.half_width+3.0)
+		assert(is_same(battle.world.selection._player_at(plane.sill+side-Vector2(0,16)),gate))
+		gate.gate_open=false
+		battle.view.host.queries.unit.invalidate_unit_views()
+		battle.view.queue_world_visuals();battle.view.flush_visuals()
+		assert(is_same(battle.world.selection._player_at(click),gate))
+		gate.gate_open=was_open
+	walker.ax=original.x;walker.ay=original.y
+	battle.cam.position=old_camera
+	battle.selected=old_selected
+	battle.view.host.queries.unit.invalidate_unit_views()
+	battle.view.queue_world_visuals();battle.view.flush_visuals()
+	print("GATE PICK PASS four lanes / visible walker / jamb / closed shutter")
+
 func wall_depth(terrain: Node2D) -> void:
 	var row: Array=[]
 	for spans in terrain._walls._columns.values():
@@ -149,6 +215,7 @@ func run() -> void:
 		if terrain.has_method("_setup_gate_apertures"):
 			wall_depth(terrain)
 			gate_surrounds(terrain)
+			gate_point_selection(terrain)
 			for face in terrain.get_children():
 				if face.has_meta("gate_occluder"):
 					assert(not face.z_as_relative and face.texture!=null and face.material==terrain.gate_material)

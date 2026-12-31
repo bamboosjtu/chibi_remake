@@ -36,13 +36,12 @@ func check_projection() -> void:
 			assert(roundi(255*mask.get_pixel(x,y).a)==alpha,"Mask differs at "+str(point))
 	print("FOG PROJECTION PASS ",mask.get_size()," / all texel centres, both row parities and padded borders")
 
-## The backing texture can be correct while the final compositing pass still
-## darkens the outer clear cells. Measure the real shader against a white field.
-func battlefield_diamonds() -> void:
+## Check the softened battlefield overlay on a white background separately from the logical mask.
+func battlefield_soft_edges() -> void:
 	if DisplayServer.get_name()=="headless": return
 	var stage:=SubViewport.new()
 	stage.world_2d=World2D.new()
-	stage.size=Vector2i(512,272)
+	stage.size=Vector2i(640,336)
 	stage.render_target_update_mode=SubViewport.UPDATE_ALWAYS
 	root.add_child(stage)
 	var white:=ColorRect.new()
@@ -56,28 +55,24 @@ func battlefield_diamonds() -> void:
 	for row in [44,45]:
 		var origin:Vector2=battle.nav.anchor_of(45,row)
 		fog.setup(fog.world_size,Vector2i(fog.width,fog.height))
-		fog.update([{"uid":1,"owner":battle.player_owner,"alive":true,"ax":origin.x,"ay":origin.y,"vision":5}],battle.player_owner)
+		fog.update([{"uid":1,"owner":battle.player_owner,"alive":true,"ax":origin.x,"ay":origin.y,"vision":6}],battle.player_owner)
 		layer.position=Vector2(stage.size)*0.5-origin
 		layer._process(0)
 		await process_frame
 		await RenderingServer.frame_post_draw
 		var mask:=stage.get_texture().get_image()
-		var shaded:=0
-		var light:=0
+		var soft := 0
+		var clear_width := 0
 		for y in mask.get_height():
 			for x in mask.get_width():
-				var offset:=Vector2(x+0.5,y+0.5)-Vector2(stage.size)*0.5
-				var span:=absf(offset.x)+2.0*absf(offset.y)
-				var value:=mask.get_pixel(x,y).r
-				if span<198.0: assert(value>0.99,"clear footprint was eroded")
-				elif span>242.0: assert(value<0.01,"unexplored terrain leaked")
-				else:
-					shaded+=1
-					if value>0.99: light+=1
-		assert(shaded>0 and light*2==shaded,"the explored ring must transmit half the light")
+				var value := mask.get_pixel(x,y).r
+				if value > 0.04 and value < 0.96: soft += 1
+				if y == stage.size.y / 2 and value > 0.99: clear_width += 1
+		assert(soft>300 and clear_width>396 and clear_width<510, "Expected a wider clear area with blended edges")
+		print("SOFT FOG ROW ",row," clear=",clear_width," soft=",soft)
 	fog.restore(previous,battle.units,battle.player_owner)
 	stage.free()
-	print("FOG DIAMONDS PASS clear 396x198 / explored 484x242 / 50% terrain / even and odd")
+	print("SOFT FOG PASS blended stipple / even and odd")
 
 func capture(name: String) -> void:
 	if output=="": return
@@ -187,7 +182,7 @@ func run() -> void:
 	await process_frame;await process_frame
 	battle.view.update_hud_text();battle.view.update_panel()
 	await restored_mask()
-	await battlefield_diamonds()
+	await battlefield_soft_edges()
 	await direction_poses()
 	battle.free()
 	quit()

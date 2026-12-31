@@ -188,7 +188,7 @@ func run() -> void:
 	var cavalry:=spawn(36,Vector2i(43,30));cavalry.group_officer=42
 	cast(caster,6,member)
 	assert(b.CombatRules.effective_range(member)==5 and b.CombatRules.effective_range(archer)==7 and not b.CombatRules.ambush(cavalry))
-	assert(b.visibility.effective_vision(member)==5)
+	assert(b.visibility.effective_vision(member)==6 and b.visibility.effective_vision(archer)==8)
 	b.stratagems.set_status(member,4);assert(b.CombatRules.effective_range(member)==5 and b.visibility.effective_vision(member)==10)
 	victim=hero(Vector2i(44,30),3,67);victim.defence=9999;victim.defence_b=9999
 	assert(b.world.combat._damage(member,victim)==30 and b.world.combat._damage(archer,victim)==30)

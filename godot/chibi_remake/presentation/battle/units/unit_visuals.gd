@@ -129,7 +129,8 @@ func attach_unit(u: Dictionary, sheet: String, w: int, h: int, k: float) -> void
 		var offset: Vector2 = _ui.host.remaster_art.gate_wall_offset(map_id, cell)
 		var foundation: float = _ui.host.remaster_art.gate_foundation_drop(map_id, cell)
 		var width: float = _ui.host.queries.map.gate_passage_width(cell, gate_art.WIDTH)
-		var module = gate_art.new(int(u.unit),foundation,width)
+		var floor_center: Vector2 = _ui.host.queries.map.gate_floor(cell)-spr.position-offset
+		var module = gate_art.new(int(u.unit),foundation,width,0,floor_center)
 		module.scale = Vector2(k,k)
 		module.position = offset*k
 		spr.add_child(module)
@@ -177,10 +178,63 @@ func free_unit(u: Dictionary) -> void:
 	_ui._nodes_by_uid.erase(int(u.uid))
 	_ui._motion_previous.erase(int(u.uid));_ui._gait_previous.erase(int(u.uid))
 
+const GateArt = preload("res://presentation/battle/world/gate_module.gd")
+
+## Return a priority for the frontmost visible surface at the pointer.
+## The controller passes an already eligible UID, never a mutable unit record.
+func gate_hit_priority(uid: int, point: Vector2, gate: bool) -> int:
+	var terrain: Node2D = surface.world_layers.terrain
+	if not is_instance_valid(terrain): return 0
+	var nodes: Dictionary = _ui._nodes_by_uid.get(uid,{})
+	if not nodes.get("draw_visible",false): return 0
+	for plane in terrain.gate_planes:
+		var foot: Vector2 = nodes.diamond.position if not gate else nodes.spr.position+Vector2(44,88)
+		if foot.distance_squared_to(plane.sill)>140.0*140.0: continue
+		var delta: Vector2 = point-plane.sill
+		var depth: float = delta.x*plane.incline-delta.y
+		var half: float = plane.half_width
+		if absf(delta.x)>half+GateArt.PIER_WIDTH or depth<0.0 or depth>GateArt.WALL_PROFILE_HEIGHT: continue
+		var aperture: bool = absf(delta.x)<half and depth<plane.passage_height
+		if gate:
+			if not nodes.has("gate_module") or depth>plane.passage_height+GateArt.LINTEL: return 0
+			if not aperture or nodes.gate_module.panel.visible: return 1
+			return 0
+		var relative: Vector2 = foot-plane.sill
+		var behind: float = relative.x*plane.incline-relative.y
+		if behind>=0.0:
+			if not aperture or behind>=GateArt.WALL_DEPTH: return -1
+			for parts in _ui._nodes_by_uid.values():
+				if not parts.has("gate_module"): continue
+				var door: Node2D = parts.gate_module
+				if not door.visible or not door.panel.visible: continue
+				if door.to_global((door.aperture[2]+door.aperture[3])*0.5).is_equal_approx(plane.sill): return -1
+		var skin: Sprite2D = nodes.get("skin")
+		if skin!=null and skin.visible:
+			return 2+int(nodes.spr.z_index) if skin.get_rect().has_point(skin.to_local(point)) else -1
+	return 0
+
+func _passage_anchor(point: Vector2, half_height: float, kind: int) -> Vector2:
+	var terrain: Node2D = surface.world_layers.terrain
+	if is_instance_valid(terrain):
+		for plane in terrain.gate_planes:
+			var adjusted: Vector2 = plane.floor_anchor(point,half_height,kind)
+			if adjusted!=point: return adjusted
+	return point
+
+func _mobile_depth(anchor: Vector2, half_height: float) -> Vector2i:
+	var terrain: Node2D = surface.world_layers.terrain
+	if is_instance_valid(terrain):
+		for plane in terrain.gate_planes:
+			var depth: Vector2i = plane.mobile_depth(anchor,half_height)
+			if depth != Vector2i.ZERO: return depth
+	return Vector2i(int(anchor.y),int(anchor.y)-1)
+
 func place_unit(u: Dictionary) -> void:
 	var s = unit_nodes(u).get("spr", null)
 	if s != null:
-		var point:=Vector2(float(u.ax) - float(u.w) * 0.5, float(u.ay) - float(u.h))
+		var point:=Vector2(u.ax,u.ay)
+		if not u.is_building:point=_passage_anchor(point,_ui.host.queries.tile_hh,int(u.unit))
+		point-=Vector2(float(u.w)*0.5,float(u.h))
 		if s.position!=point:s.position=point
 
 func capture_motion() -> void:
@@ -209,14 +263,16 @@ func interpolate_motion(alpha: float) -> void:
 		var previous: Vector2=_ui._motion_previous.get(int(unit.uid),current)
 		# Embarking, unloading and explicit relocation must snap, not slide through walls.
 		var point:=previous.lerp(current,alpha) if previous.distance_squared_to(current)<tile_width*tile_width else current
+		point=_passage_anchor(point,half_height,int(unit.unit))
+		var sort_key := _mobile_depth(point,half_height)
 		if nodes.get("spr")!=null:
 			var sprite_point:=point-Vector2(float(unit.w)*0.5,float(unit.h))
 			if nodes.spr.position!=sprite_point:nodes.spr.position=sprite_point
-			if nodes.spr.z_index!=int(point.y):nodes.spr.z_index=int(point.y)
+			if nodes.spr.z_index!=sort_key.x:nodes.spr.z_index=sort_key.x
 		if nodes.get("diamond")!=null:
 			var diamond_point:=point-Vector2(0,half_height)
 			if nodes.diamond.position!=diamond_point:nodes.diamond.position=diamond_point
-			if nodes.diamond.z_index!=int(point.y)-1:nodes.diamond.z_index=int(point.y)-1
+			if nodes.diamond.z_index!=sort_key.y:nodes.diamond.z_index=sort_key.y
 		if nodes.get("hbar")!=null:
 			var bar_point:=point-Vector2(11,float(unit.h)+9)
 			if nodes.hbar.position!=bar_point:nodes.hbar.position=bar_point
@@ -319,16 +375,19 @@ func _apply_visual(u: Dictionary, nodes: Dictionary, context: Dictionary) -> voi
 		_hide_culled(nodes)
 		return
 
+	var anchor:=Vector2(u.ax,u.ay)
+	if not u.is_building:anchor=_passage_anchor(anchor,context.halfHeight,int(u.unit))
+	var sort_key := Vector2i(int(u.ay),int(u.ay)-1) if u.is_building else _mobile_depth(anchor,context.halfHeight)
 	var spr = nodes.get("spr", null)
 	if spr != null:
 		spr.visible = true
-		if spr.z_index!=int(u.ay):spr.z_index=int(u.ay) # 按底边排序：单位与建筑统一
+		if spr.z_index!=sort_key.x:spr.z_index=sort_key.x
 	var dia = nodes.get("diamond", null)
 	if dia != null:
 		dia.visible = context.selected.has(int(u.uid))
-		var outline_point:=Vector2(float(u.ax), float(u.ay) - float(context.halfHeight))
+		var outline_point:=anchor-Vector2(0,context.halfHeight)
 		if not bool(u.is_building) and dia.position!=outline_point:dia.position=outline_point
-		if dia.z_index!=int(u.ay)-1:dia.z_index=int(u.ay)-1
+		if dia.z_index!=sort_key.y:dia.z_index=sort_key.y
 		if bool(u.is_building):
 			dia.z_index=int(u.ay)-1 # Ground outline is occluded by the building itself.
 			var cells: Array=u.get("occupied_cells",[])
@@ -359,7 +418,7 @@ func _apply_visual(u: Dictionary, nodes: Dictionary, context: Dictionary) -> voi
 	if bar != null:
 		bar.visible = hurt
 		if hurt:
-			var bar_point:=Vector2(float(u.ax) - 11, float(u.ay) - float(u.h) - 9)
+			var bar_point:=anchor-Vector2(11,float(u.h)+9)
 			if not context.get("interpolating",false) or bool(u.is_building):
 				if bar.position!=bar_point:bar.position=bar_point
 			var r: float = clampf(float(u.hp) / float(u.maxhp), 0.0, 1.0)

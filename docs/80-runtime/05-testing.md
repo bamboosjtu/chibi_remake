@@ -228,7 +228,7 @@ node tools/run_regressions.mjs --selftests --baselines --maps --suite tools/inpu
 
 ### 读档表现与发布回归
 
-开发回归中的 `test_restored_view` 在未探索区域恢复远处的我军，暂停中校验基础遮罩的三种 alpha。视野模型替换时，即使修订号相同也必须重建纹理。有图形设备时，`FOG DIAMONDS PASS` 还用白色底图逐像素校验奇偶行的最终合成，检查视野 5 的明区完整、暗雾透光一半、未探索区全黑。六类单位逐个验证八个屏幕方向使用不同采样区域、移动与攻击行分离，原生模式输出读档前后及四个步态相位截图。
+开发回归中的 `test_restored_view` 在未探索区域恢复远处的我军，暂停中校验基础遮罩的三种 alpha。视野模型替换时，即使修订号相同也必须重建纹理。有图形设备时，`SOFT FOG PASS` 用白色底图校验奇偶行的最终合成，检查平滑过渡和视野 6 的明区宽度。`test_visibility_rules` 对照脚本、原生与读档后重建的逻辑可见格。六类单位逐个验证八个屏幕方向使用不同采样区域、移动与攻击行分离，原生模式输出读档前后及四个步态相位截图。
 
 `test_worker_groups`、`test_nav_invalidation`、`test_ai_slots`、`test_command_replace`、`test_research_jobs`、`test_initial_teams` 以及 `test_unit_index` 均属于按需开发回归。命令测试显式派发队列，施工仅由武将发起，弓术使用木材场，升级生产需要已建大本营，导航测试检查连续路段安全而不限定平滑路径的路点数量。工人续跑比较完整快照；新建实体在保存前必须已具备规范动画字段。800 单位预算保持 100 ms，取预热后三批 10 tick 的中位数，不通过放宽阈值规避失败。
 

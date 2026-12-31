@@ -13,11 +13,17 @@
 
 ## 当前基线文件校验和
 
-`tools/inputs/baselines.json`（仓库内 LF 版本）SHA-256 为 `8f992bd1ea3f5c55cf801748ee7f40f2f48865a405415b1c5df5c565b62344aa`。
+`tools/inputs/baselines.json`（仓库内 LF 版本）SHA-256 为 `d214d185dfd81a1b164c525cbe0fff3d9c0f5bb7f21a777655fa0cae32a79b64`。
 
 > CI 的 `Require evidence for baseline changes` 会校验本文件包含该值。
 
 ## 历史
+
+## 2026-12-31 · 机动单位扩大视野
+
+- 对照 d7bed36，C1、L1、C10、C17 在 450 和 1800 次更新的整数摘要、AI、战斗、经济、战役、世界和总摘要均未改变。仅调整八个完整快照摘要。
+- 以 Godot 4.7.2 重跑两遍，再跟踪同一批单位的每次位置，用基础视野单独累计探索掩码。在快照副本上只替换 `simulation.explored`，八组均精确恢复既有校验值。原测试未改变断言。四图的探索格数依次由 347、856、748、1284 变为 383、879、774、1296。
+- 此项只验证无操作场景。视野改变后，正常对局中观察、接敌及资源搜索结果可能不同。独立边界和读档检查见 [test_visibility_rules](../../tools/gd/test_visibility_rules.gd)。
 
 ## 2026-12-30 · 传火、交战计时与修理
 

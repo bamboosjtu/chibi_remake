@@ -20,6 +20,11 @@ func bind_dependencies(scene_root: Object) -> void:
 	_dep_harvest_orders = scene_root.world.harvest_orders
 	_dep_selection = scene_root.world.selection
 	_dep_world_orders = scene_root.world.world_orders
+	_dep_selection.gate_hit_priority = _gate_hit_priority
+
+func _gate_hit_priority(uid: int, point: Vector2, gate: bool) -> int:
+	if not is_instance_valid(scene.view): return 0
+	return scene.view.unit_visuals.gate_hit_priority(uid,point,gate)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _dep_cheat_controller != null and _dep_cheat_controller.handle_cheat_input(event):

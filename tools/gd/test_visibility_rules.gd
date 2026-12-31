@@ -75,6 +75,7 @@ func run() -> void:
 	assert(is_same(orders._resource_at(click), building))
 	var sight = b.world.visibility
 	assert(sight.width==int(b.map_data.rows) and sight.height==int(b.map_data.cols))
+	mobile_sight(b)
 	invalid_saves(b)
 	sight.setup(Vector2(b.map_data.terrainW,b.map_data.terrainH),Vector2i(b.map_data.rows,b.map_data.cols))
 	assert(orders.player_resource_at(click).is_empty())
@@ -263,3 +264,47 @@ func equivalence() -> void:
 		assert(fog.explored==explored and fog.reveals==counts,"Incremental coverage differs from independent full-grid distances")
 		for i in counts.size(): assert(fog.current[i]==int(counts[i]>0 and explored[i]!=0))
 	print("VISIBILITY DIFFERENCE PASS 40 randomized full-rebuild comparisons / overlaps / movement / passengers / radius changes")
+
+func mobile_sight(b: Node2D) -> void:
+	var factory = b.world.entity_factory
+	var scout: Dictionary = factory._unit_template({"unit":32,"w":44,"h":22,"px":0,"py":0,"tail":[]})
+	assert(scout.vision == 6 and scout.atk_range == 1)
+	var soldier := source(32, int(scout.vision))
+	soldier.unit = 32
+	for row in [110,111]:
+		var point := anchor(Vector2i(30,row))
+		soldier.ax = point.x
+		soldier.ay = point.y
+		var fog := Visibility.new()
+		var script := Visibility.new()
+		for view in [fog,script]: view.setup(Vector2(4048,2910),Vector2i(90,250))
+		fog.update([soldier],1)
+		script.update_script([soldier],1)
+		assert(fog.current == script.current and fog.explored == script.explored)
+		assert(fog.current.count(1) == 121 and fog.explored.count(1) == 169)
+		var contact := point+Vector2(220,0)
+		assert(fog.is_visible(contact) and fog.is_visible(point+Vector2(0,110)))
+		assert(not fog.is_visible(point+Vector2(264,0)) and fog.is_explored(point+Vector2(264,0)))
+		script.restore(fog.snapshot(),[soldier],1)
+		assert(script.current == fog.current and script.reveals == fog.reveals)
+		fog.update([],1)
+		assert(not fog.is_visible(contact) and fog.is_explored(contact))
+	var enemy: Dictionary = b.units.filter(func(u):return u.owner!=0 and u.owner!=b.player_owner and not u.is_building)[0]
+	var saved := b.visibility.snapshot() as String
+	var origin := Vector2(enemy.ax, enemy.ay)
+	var click := origin - Vector2(0,enemy.h*0.5)
+	var direction := 1.0 if origin.x < b.map_data.terrainW*0.5 else -1.0
+	soldier.owner = b.player_owner
+	soldier.ay = origin.y
+	soldier.ax = origin.x + direction * 220.0
+	soldier.vision = 5
+	b.visibility.update([soldier],b.player_owner)
+	assert(not b.visibility.is_visible(origin) and not is_same(b.world.selection._enemy_at(click),enemy))
+	soldier.vision = int(scout.vision)
+	b.visibility.update([soldier],b.player_owner)
+	assert(b.visibility.is_visible(origin) and is_same(b.world.selection._enemy_at(click),enemy))
+	soldier.ax += direction * 44.0
+	b.visibility.update([soldier],b.player_owner)
+	assert(not b.visibility.is_visible(origin) and not is_same(b.world.selection._enemy_at(click),enemy))
+	b.visibility.restore(saved,b.units,b.player_owner)
+	print("MOBILE SIGHT PASS visibility 6 / 121 current / 169 explored / weapon range 1 / restore")

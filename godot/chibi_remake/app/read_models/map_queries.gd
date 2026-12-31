@@ -23,6 +23,19 @@ func gate_passage_width(cell: Vector2i, standard_width: float) -> float:
 	var passages: Dictionary = data.map_data.get("navigation", {}).get("gatePassages", {})
 	return float(passages.get("%d/%d" % [cell.x, cell.y], {}).get("width", standard_width))
 
+## Ground contact is the centre of the selection diamond. Average the
+## authored passage, not the bounding box of the vertical door sprite.
+func gate_floor(cell: Vector2i) -> Vector2:
+	var data: Object = _read_live.call()
+	if data == null: return Vector2.INF
+	var passages: Dictionary = data.map_data.get("navigation", {}).get("gatePassages", {})
+	var cells: Array = passages.get("%d/%d" % [cell.x,cell.y], {}).get("cells",[])
+	if cells.is_empty(): return Vector2.INF
+	var sum := Vector2.ZERO
+	for pair in cells:
+		sum += data.nav.anchor_of(int(pair[0]),int(pair[1]))
+	return sum / cells.size() - Vector2(0,data.nav.tile_hh)
+
 ## The masonry and the cut through the baked wall outlive the door unit.
 ## Read authored positions even when a save has already pruned the gate.
 func gate_footings() -> Array:

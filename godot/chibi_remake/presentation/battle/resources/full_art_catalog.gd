@@ -17,6 +17,7 @@ var _palette: Dictionary = {}
 var _unit_layouts: Dictionary = {}
 var _display_frames: Dictionary = {}
 var _production_icons: Dictionary = {}
+var _blood := preload("res://presentation/battle/resources/blood_pools.gd").new()
 
 func _init() -> void:
 	var file := FileAccess.open(MANIFEST, FileAccess.READ)
@@ -217,6 +218,9 @@ func create_skin(parent: Sprite2D, unit_id: int, owner: int, frame_size: Vector2
 func update_frame(skin: Sprite2D, frame: int) -> bool:
 	if not skin.has_meta("full_frames"):
 		return false
+	var unit_id := int(skin.get_meta("unit_id",-1))
+	if unit_id >= 37 and unit_id <= 44:
+		frame = _blood.apply(skin,unit_id,frame)
 	var frames: Array = skin.get_meta("full_frames")
 	if frame < 0 or frame >= frames.size():
 		skin.visible = false

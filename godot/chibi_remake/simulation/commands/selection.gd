@@ -7,6 +7,7 @@ var _effects: EffectsRuntime
 const State = preload("res://simulation/state/battle_state.gd")
 var battle: State
 var _dep_harvest_orders: Object
+var gate_hit_priority := Callable()
 
 func _init(data: State) -> void:
 	battle = data
@@ -49,30 +50,35 @@ func _attack_target_at(pos: Vector2) -> Dictionary:
 	return _neutral_object_at(pos)
 
 func _enemy_at(pos: Vector2) -> Dictionary:
-	var best: Dictionary = {}
-	var bd := 44.0
-	for u in battle.units:
-		if not u.alive or u.owner == battle.player_owner or u.owner == 0 or u.die_t >= 0.0 or u.get("attached", false) or int(u.get("site_inside_uid", -1)) >= 0:
-			continue
-		if not _visibility.is_visible(Vector2(u.ax, u.ay)): continue
-		var d := pos.distance_to(Vector2(u.ax, u.ay - u.h * 0.5))
-		if (bool(u.is_building) and _building_hit(u,pos)) or (not bool(u.is_building) and d < bd):
-			bd = d
-			best = u
-	return best
+	return _pick_at(pos,44.0,-1)
 
 func _on_field(u: Dictionary) -> bool:
 	return u.alive and u.die_t < 0 and not u.get("attached", false) and int(u.get("site_inside_uid", -1)) < 0
 
 func _player_at(pos: Vector2) -> Dictionary:
+	return _pick_at(pos,40.0,1)
+
+## A gate may cover a closer soldier in a roster scan. Resolve the visible
+## surface only after normal field, ownership and fog checks have passed.
+func _pick_at(pos: Vector2, radius: float, side: int) -> Dictionary:
 	var best: Dictionary = {}
-	var bd := 40.0
+	var best_priority := 0
+	var bd := radius
 	for u in battle.units:
-		if u.owner != battle.player_owner or not _on_field(u): continue
+		var own: bool = u.owner == battle.player_owner
+		if side==1 and not own or side==-1 and (own or u.owner==0): continue
+		if not _on_field(u) or not own and not _visibility.is_visible(Vector2(u.ax,u.ay)): continue
 		var d := pos.distance_to(Vector2(u.ax, u.ay - u.h * 0.5))
-		if (bool(u.is_building) and _building_hit(u,pos)) or (not bool(u.is_building) and d < bd):
-			bd = d
-			best = u
+		var gate: bool = u.is_building and int(u.unit) in [16,17]
+		if not u.is_building and d>=maxf(bd,radius): continue
+		var priority := 0
+		if gate_hit_priority.is_valid() and ((gate and d<110.0) or not u.is_building):
+			priority = gate_hit_priority.call(int(u.uid),pos,gate)
+		if priority<best_priority: continue
+		if priority>best_priority or (u.is_building and _building_hit(u,pos)) or (not u.is_building and d<bd):
+			bd=d
+			best_priority=priority
+			best=u
 	return best
 
 func _select_click(pos: Vector2, add: bool) -> void:
@@ -113,16 +119,7 @@ func _select_box(rect: Rect2, add: bool) -> void:
 		_effects.sound("play_select", [battle.selected])
 
 func _hover_unit(pos: Vector2) -> Dictionary:
-	var best: Dictionary = {}
-	var bd := 36.0
-	for u in battle.units:
-		if not _on_field(u) or (int(u.owner) != battle.player_owner and not _visibility.is_visible(Vector2(u.ax, u.ay))):
-			continue
-		var d := pos.distance_to(Vector2(u.ax, u.ay - u.h * 0.5))
-		if (bool(u.is_building) and _building_hit(u,pos)) or (not bool(u.is_building) and d < bd):
-			bd = d
-			best = u
-	return best
+	return _pick_at(pos,36.0,0)
 
 func bind_dependencies(world: Object) -> void:
 	_dep_harvest_orders = world.harvest_orders

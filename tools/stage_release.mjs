@@ -78,6 +78,7 @@ add('simulation/native/bin/ChibiSimulationMath.dll');add('simulation/native/LICE
 const full=JSON.parse(readSource('art/full/manifest.json'));
 add('art/full/manifest.json');add('art/full/team_palette.json');add('art/full/team_color.gdshader');add('art/full/gate_apertures.gdshader');add('art/full/gate_wood.gdshader');
 for(const entry of Object.values(full.runtimeAssets||{}))if(entry.texture)add(entry.texture);
+add('art/full/blood_pools.json');
 add('art/full/resource_cliffs.json');add('art/full/resource_cliffs.gdshader');
 const gateTerrain='art/full/gate_terrain/manifest.json';
 add(gateTerrain);

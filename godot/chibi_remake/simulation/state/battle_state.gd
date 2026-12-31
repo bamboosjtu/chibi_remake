@@ -20,7 +20,6 @@ const JIMOU_LV_MASK = preload("res://simulation/definitions/battle_config.gd").J
 const FORM_NAMES = preload("res://simulation/definitions/battle_config.gd").FORM_NAMES
 const FORM_OFFSETS = preload("res://simulation/definitions/battle_config.gd").FORM_OFFSETS
 const GATHER_REACH = preload("res://simulation/definitions/battle_config.gd").GATHER_REACH
-const VISION_SCALE = preload("res://simulation/definitions/battle_config.gd").VISION_SCALE
 const EDGE_DISTANCE = preload("res://simulation/definitions/battle_config.gd").EDGE_DISTANCE
 const DEPOSIT_EDGE_PX = preload("res://simulation/definitions/battle_config.gd").DEPOSIT_EDGE_PX
 var session = preload("res://simulation/session/session_state.gd").new()
