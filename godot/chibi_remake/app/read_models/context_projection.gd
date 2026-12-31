@@ -59,7 +59,7 @@ func effects(data: Object) -> Dictionary:
 		for field in ["kind","x","y","tx","ty","travel"]: key.append(source[field])
 	key.append("fires")
 	for source in data.fire_fields.active:
-		key.append(int(source.a)); key.append(int(source.b)); key.append(int(source.age))
+		key.append(int(source.a)); key.append(int(source.b)); key.append(int(source.age)); key.append(int(source.life))
 	if _same("effects",key): return _cache.effects.value
 	var projectiles := []
 	for source in data.projectiles.active:
@@ -69,6 +69,6 @@ func effects(data: Object) -> Dictionary:
 	var fires := []
 	for source in data.fire_fields.active:
 		var point: Vector2 = data.nav.anchor_of(int(source.a),int(source.b))
-		fires.append({"point":point,"age":int(source.age),"visible":bool(data.visibility.is_visible(point))})
+		fires.append({"point":point,"age":int(source.age),"life":int(source.life),"visible":bool(data.visibility.is_visible(point))})
 	metrics.effectBuilds += 1
 	return _store("effects",key,{"projectiles":projectiles,"fires":fires})

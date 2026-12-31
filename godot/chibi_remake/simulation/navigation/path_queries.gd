@@ -208,6 +208,7 @@ func _find_path_core(from_px: Vector2, to_px: Vector2, exact: bool, layer: int, 
 	# Open-ground orders can use the exact same collision graph directly. Keep
 	# gate waypoints on A* routes because automatic opening observes those cells.
 	var destination: Vector2=_dep_grid.anchor_of(to.x,to.y)
+	if exact and _dep_grid.overlaps_building_edge(to_px,_cell(to_px),cls): exact = false
 	if exact and _anchor_fits(_cell(to_px),layer,cls):destination=to_px
 	# A temporary avoidance overlay can only remove edges. A component found
 	# on the underlying graph therefore also rules out any route crossing its

@@ -57,6 +57,13 @@ func _path_to(u: Dictionary, target_px: Vector2, exact: bool) -> Array:
 		path = _nav.find_path(Vector2(u.ax, u.ay), target_px, exact, layer, int(u.owner), int(u.get("unit", -1)))
 	return path
 
+## A foundation may have appeared after a route was issued. Recheck the
+## final off-centre point, including when two waypoints fall in one tick.
+func _check_destination(u: Dictionary, cell: Vector2i, cls: int) -> Vector2:
+	if _nav.overlaps_building_edge(u.path[u.pi],cell,cls):
+		u.path[u.pi] = _nav.anchor_of(cell.x,cell.y)
+	return u.path[u.pi]
+
 func _follow(u: Dictionary, delta: float) -> bool:
 	if u.path.is_empty():
 		return true
@@ -67,17 +74,18 @@ func _follow(u: Dictionary, delta: float) -> bool:
 	# 提交位移前校验**当前段**仍通行（segment_clear_from 跳过自己脚下的格）。
 	# 被堵：清路、停下，返回 **false**（≠"走完了"）——move 分支靠这个保住订单，
 	# 下一 tick 按新世界重寻路；攻击/采集/运货分支本来就会在路径为空时自愈重寻路。
+	var unit_cls := preload("res://simulation/navigation/unit_footprint.gd").class_of(int(u.get("unit", -1)))
 	var cur_wp: Vector2 = u.path[u.pi]
 	var final_waypoint: bool = int(u.pi) >= u.path.size() - 1
 	# 单位不能叠格：只在**最后一个路点**（真正落脚点）检查占用。
 	# 中途格允许穿过，否则前面的单位会把整条路堵死（实测采集工人 100 秒原地不动）。
 	var next_cell := _nav.cell_of_px(cur_wp.x, cur_wp.y)
+	if final_waypoint: cur_wp = _check_destination(u,next_cell,unit_cls)
 	if final_waypoint and not _dep_spatial_index._unit_placement_free(next_cell, int(u.get("unit", -1)), _dep_command_groups._nav_layer(u), int(u.uid)):
 		# R14：终点被占时不能悄然丢单。行军改停到附近合法空格；其余状态保持原命令，
 		# 由各自分支在下一 tick 重新找落脚点。
 		return _replan_blocked_destination(u, cur_wp)
 	var layer: int = _dep_command_groups._nav_layer(u)
-	var unit_cls := preload("res://simulation/navigation/unit_footprint.gd").class_of(int(u.get("unit", -1)))
 	var position:=Vector2(float(u.ax),float(u.ay))
 	var travel: float=Config.SPEED*_dep_abilities._spd_mult(u)*delta
 	var probe:=position.move_toward(cur_wp,travel)
@@ -118,8 +126,11 @@ func _follow(u: Dictionary, delta: float) -> bool:
 			u.path=[];u.pi=0;return true
 		# Validate the next segment before crossing a corner within this tick.
 		var next: Vector2=u.path[u.pi]
-		if int(u.pi)==u.path.size()-1 and not _dep_spatial_index._unit_placement_free(_nav.cell_of_px(next.x,next.y),int(u.unit),layer,int(u.uid)):
-			return _replan_blocked_destination(u,next)
+		if int(u.pi)==u.path.size()-1:
+			next_cell = _nav.cell_of_px(next.x,next.y)
+			next = _check_destination(u,next_cell,unit_cls)
+			if not _dep_spatial_index._unit_placement_free(next_cell,int(u.unit),layer,int(u.uid)):
+				return _replan_blocked_destination(u,next)
 		position=Vector2(float(u.ax),float(u.ay))
 		probe=position.move_toward(next,remaining)
 		var clear: bool=_nav.segment_clear_from(position,probe,layer) if unit_cls<=0 else _nav.body_segment_clear_from(position,probe,layer,unit_cls)

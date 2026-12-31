@@ -121,6 +121,10 @@ func footprint(anchor: Vector2, width: float, depth: float) -> Array[Vector2i]:
 	return grid.footprint(anchor, width, depth)
 func can_place(cells: Array[Vector2i]) -> bool:
 	return grid.can_place(cells)
+func diamond_contains(cell: Vector2i, point: Vector2) -> bool:
+	return grid.diamond_contains(cell,point)
+func overlaps_building_edge(point: Vector2, anchor: Vector2i, cls: int) -> bool:
+	return grid.overlaps_building_edge(point,anchor,cls)
 func building_footprint(unit_id: int, anchor: Vector2, _width: float) -> Array[Vector2i]:
 	return grid.building_footprint(unit_id, anchor, _width)
 func footprint_outline(cells: Array) -> PackedVector2Array:

@@ -11,7 +11,7 @@
  *  sheet cell = source rect (col*44, row*H, 44, H) inside LIB frame #set
  *  screen     = x = 44*row + 22*(col & 1)     (FUN_00459c30)
  *               y = 11*col - (H_set - 22) - layerOffset[layer]
- *  layers     = drawn in order 0 (ground), 1 (cliffs / fences / trees), 2 (top decor)
+ *  layers     = drawn in order 0 (ground / trees / crops), 1 (cliffs / fences), 2 (top decor)
  *  (FUN_0041db40 draws one cell; FUN_00459bd0 fetches from the layer arrays.)
  *
  * Exports bakeMap() for reuse (e.g. by tools/godot_export.mjs).
@@ -105,15 +105,11 @@ export function bakeMap(o) {
     }
   };
 
-  for (const L of opt.layers.split(',').map(Number)) {
-    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) drawTile(L, r, c);
-  }
-
   // ------- 饰物叠加：OTHER.LWC 帧 7（树/粮堆）-------
   // 原版 FUN_00444960 / FUN_00444860：L0 高位类 ≠ F 的格子叠加 44×60 饰物子帧，
   // 相位 = (class & 3) * 2 + (class ∈ 8..0xB ? 1 : 0)。相位 0 = 松树（木）、2 = 粮堆（粮）。
-  // 2026-10-16 用户实测：“地图里没有树木和粮草” = 这条链此前从未接上（文档标注“静态烘焙仍未叠加”）。
-  if (opt.decor !== false) {
+  // 0041DCB5 在当前地层内画饰物。后续山体和围墙需要覆盖交叠部分。
+  const drawDecor = () => {
     let otherPx = null, otherW = 0, otherH = 0;
     try {
       const of = readFrames(`${opt.bmp}/OTHER.LWC`, `${opt.bmp}/OTHER.IDX`);
@@ -153,6 +149,11 @@ export function bakeMap(o) {
       }
       stats.decorDrawn = decorDrawn;
     }
+  };
+
+  for (const L of opt.layers.split(',').map(Number)) {
+    for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) drawTile(L, r, c);
+    if (L === 0 && opt.decor !== false) drawDecor();
   }
 
   // scale / crop

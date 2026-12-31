@@ -48,6 +48,10 @@ func run() -> void:
 	battle.projectiles.step();battle.fire_fields.step()
 	var changed: Dictionary=reader.queries.status.effect_views()
 	assert(not is_same(effects,changed) and changed.projectiles[0].point!=point and effects.fires[0].age==0 and changed.fires[0].age==1)
+	assert(changed.fires[0].life==100)
+	battle.fire_fields.active[0].life=188
+	var extended: Dictionary=reader.queries.status.effect_views()
+	assert(not is_same(changed,extended) and extended.fires[0].life==188 and changed.fires[0].life==100)
 	battle.task_events.append({"id":123,"tick":0})
 	assert(reader.queries.status.event_count()==1 and reader.queries.status.task_event_id(0)==123 and reader.queries.status.task_event_id(1)==-1)
 	battle.terrain_changes["region/1/2"]=1

@@ -73,6 +73,37 @@ func _cell_unit_in(layer: int, cell: Vector2i, exclude_uid: int) -> Dictionary:
 		return bucket[uid]
 	return {}
 
+## The navigation index rounds the row before the column. Off-centre feet
+## can therefore be in the next diamond even when the indexed cell is clear.
+## Test the real displacement of each body cell against the proposed site.
+func unit_on_foundation(unit: Dictionary, cells: Array) -> bool:
+	if not _index_eligible(unit): return false
+	var anchor := _unit_cell(unit)
+	var shift := Vector2(unit.ax,unit.ay) - _nav.anchor_of(anchor.x,anchor.y)
+	for body: Vector2i in _dep_interaction_paths._footprint_cells(unit):
+		if body in cells: return true
+		if shift == Vector2.ZERO: continue
+		var foot := _nav.anchor_of(body.x,body.y) + shift
+		for cell: Vector2i in cells:
+			if _nav.diamond_contains(cell,foot): return true
+	return false
+
+func foundation_occupied(cells: Array, arriving_uid := -1) -> bool:
+	_index_ensure_current()
+	var neighbors := {}
+	for cell: Vector2i in cells:
+		if not _cell_unit(cell,arriving_uid).is_empty(): return true
+		for other in _nav.neighbors(cell):
+			if other not in cells: neighbors[other] = true
+	# A rounded foot can cross only one diamond edge. Include both layers,
+	# without scanning every unit on the map for each AI candidate.
+	for layer: Dictionary in battle._cell_index.values():
+		for cell in neighbors:
+			if not layer.has(cell): continue
+			for uid in layer[cell]:
+				if uid != arriving_uid and unit_on_foundation(layer[cell][uid],cells): return true
+	return false
+
 func nearby_units(first: Vector2i, second: Vector2i, radius: int, layer: int) -> Array:
 	_index_ensure_current()
 	var table: Dictionary = battle._cell_index.get(layer, {})

@@ -129,8 +129,9 @@ func build_placement_at(pos: Vector2, opt: Dictionary, actors = null, arriving_u
 	if reason != "": result.reason = reason; return result
 	if bid==20 and not _dep_ai_economy._dock_can_launch(point): result.reason="船坞需建在可通航水面旁"; return result
 	if not _nav.can_place(cells): return result
-	for c in cells:
-		if not _dep_spatial_index._cell_unit(c, arriving_uid, 0).is_empty(): result.reason = "这里有部队，无法建造"; return result
+	if _dep_spatial_index.foundation_occupied(cells, arriving_uid):
+		result.reason = "这里有部队，无法建造"
+		return result
 	var workers: Array = _dep_command_groups._selected_construction_workers(actors)
 	if workers.is_empty(): result.reason = "需要带工人的武将队伍"; return result
 	if not _economy.can_pay(battle.player_owner, _dep_ai_economy.ai_unit_cost(bid)): result.reason = "资源不足"; return result
@@ -217,7 +218,7 @@ func _settle_foundation(captain: Dictionary, crew: Array) -> void:
 		var kind := int(plan.unit)
 		var footprint := _nav.building_footprint(kind, _nav.anchor_of(cell.x, cell.y), float(battle.map_data.units[str(kind)].w))
 		for worker in crew:
-			if worker.state == "move" and not worker.path.is_empty() and _dep_spatial_index._unit_cell(worker) in footprint:
+			if worker.state == "move" and not worker.path.is_empty() and _dep_spatial_index.unit_on_foundation(worker,footprint):
 				UnitMotion.set_blocked_n(captain, int(captain.blocked_n) + 1)
 				return
 	if ready and not crew.is_empty() and _build_site_at(_nav.anchor_of(cell.x,cell.y),plan,commanders,captain,crew):
@@ -373,11 +374,7 @@ func _place_building(owner: int, building_type: int, near_px: Vector2, as_site :
 				var cells := _nav.building_footprint(int(building_type), p, w)
 				if not _nav.can_place(cells):
 					continue
-				# R04：建筑选址必须检查移动单位的**整块**占格，不能只看锚点。
-				var occupied := false
-				for footprint_cell in cells:
-					if not _dep_spatial_index._cell_unit(footprint_cell,arriving_uid,0).is_empty(): occupied=true;break
-				if occupied:
+				if _dep_spatial_index.foundation_occupied(cells,arriving_uid):
 					continue
 				if not access_workers.is_empty():
 					# 先用真实占地校验施工入口；避免第一块空地把工人隔在墙后。

@@ -60,6 +60,8 @@ func commit_terrain(staged: Node2D) -> void:
 	release_terrain()
 	terrain = staged
 	terrain.host = _ui.host
+	_ui.resource_layer.material = staged.cliff_cover
+	_ui.projectile_view.fire_layer.material = staged.cliff_cover
 
 func release_terrain() -> void:
 	if is_instance_valid(terrain): terrain.free()

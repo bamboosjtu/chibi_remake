@@ -56,6 +56,7 @@ func _create_sprite(phase: int, mapping: Dictionary) -> Sprite2D:
 	var sprite := Sprite2D.new()
 	sprite.set_meta("phase",phase)
 	sprite.texture=texture
+	sprite.use_parent_material = true
 	sprite.centered=false
 	sprite.region_enabled=true
 	if not mapping.is_empty():

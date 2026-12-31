@@ -97,6 +97,22 @@ func cell_of_px(px: float, py: float) -> Vector2i:
 func anchor_of(a: int, b: int) -> Vector2:
 	return Vector2(_grid_state.tile_w * a + _grid_state.tile_hw * float(b & 1) + _grid_state.tile_hw, _grid_state.tile_hh * b + _grid_state.tile_hw)
 
+func diamond_contains(cell: Vector2i, point: Vector2) -> bool:
+	var offset := (point - anchor_of(cell.x,cell.y)).abs()
+	return offset.x / _grid_state.tile_hw + offset.y / _grid_state.tile_hh <= 1.0
+
+## An exact (off-centre) destination may fall past the edge of a building,
+## even when its row-rounded anchor is clear. Do not alter terrain routing.
+func overlaps_building_edge(point: Vector2, anchor: Vector2i, cls: int) -> bool:
+	var shift := point - anchor_of(anchor.x,anchor.y)
+	if shift == Vector2.ZERO: return false
+	for delta: Vector2i in UnitFootprint.offsets(cls,anchor.y):
+		var body := anchor + delta
+		var foot := anchor_of(body.x,body.y) + shift
+		for cell in neighbors(body):
+			if _grid_state.occupancy.get(_id(cell),0) > 0 and diamond_contains(cell,foot): return true
+	return false
+
 ## R9：取**最近**的可走格（原先取左上优先扫描到的第一个）。`layer=1` 时按水面层找。
 
 func near_walkable(c: Vector2i, layer := 0) -> Vector2i:

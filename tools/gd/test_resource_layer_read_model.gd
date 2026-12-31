@@ -23,6 +23,10 @@ func run() -> void:
 	battle.world.harvest_orders._build_decor_targets()
 	layer.update_visible(viewport)
 	assert(layer.projection.size()==3 and layer.active.size()==3)
+	assert(layer.material is ShaderMaterial and layer.material.get_shader_parameter("cliff_bits") is ImageTexture)
+	assert(layer.material == battle.view.projectile_view.fire_layer.material)
+	assert(battle.view.projectile_view.material == null, "Arrows must remain independent of the cliff mask")
+	assert(layer.active.values().all(func(sprite):return sprite.use_parent_material))
 	assert(layer.get_property_list().all(func(property): return str(property.name)!="entries"))
 	assert(reader.queries.get_property_list().all(func(property): return str(property.name)!="decor_cells"))
 	var retained: Array = layer.projection
@@ -92,6 +96,7 @@ func _phases() -> void:
 			assert(not layer.active.has(2), "Empty ore phase is intentionally skipped by the atlas")
 		else:
 			assert(layer.active[int(fixture[1])].get_meta("phase")==int(fixture[2]))
+			assert(layer.active[int(fixture[1])].use_parent_material, "Stubble must stay behind the same cliff")
 	assert(cached[0].phase==0 and cached[1].phase==2 and cached[2].phase==4)
 
 func _manual_exchange_and_rollback() -> void:
@@ -150,6 +155,7 @@ func _restore_new_world(snapshot: Dictionary) -> void:
 	layer.update_visible(viewport)
 	assert(layer.projection_builds==builds+1 and not is_same(layer.projection,retained))
 	assert(layer.projection[0].anchor==original and layer.projection[0].phase==0 and layer.active.size()==3)
+	assert(layer.material != null and layer.material == battle.view.projectile_view.fire_layer.material)
 	assert(layer.active[0].get_instance_id()==sprite_id and layer.active[0].position!=old_position, "Same-phase sprites must be repositioned across worlds")
 	assert(is_same(reader,battle.view.host) and old_world.get_ref()==null and old_nav.get_ref()==null)
 	assert(_frozen_values_only(retained) and _frozen_values_only(layer.projection))

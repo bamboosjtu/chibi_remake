@@ -7,6 +7,32 @@ func _initialize() -> void:
 		if not done: quit(1))
 	run.call_deferred()
 
+func check_occupied(chosen: Dictionary, option: Dictionary, captain: Dictionary, workers: Array) -> void:
+	var point: Vector2 = chosen.anchor
+	var orders: Object = b.world.construction_orders
+	var blocker: Dictionary = workers[0]
+	var original := Vector2(blocker.ax,blocker.ay)
+	var funds: Dictionary = b.world.economy.player_resources().duplicate()
+	var count: int = b.units.size()
+	# L03: (770,2933) lies inside the tent at (748,2937), even though
+	# row-first rounding indexes the archer in the adjacent column.
+	for feet: Vector2 in [point, point + Vector2(22,-4)]:
+		if feet != point and chosen.cells.size() == 1: continue
+		var cell: Vector2i = b.nav.cell_of_px(feet.x,feet.y)
+		if feet != point: assert(cell not in chosen.cells and Geometry2D.is_point_in_polygon(feet,chosen.outline))
+		blocker.ax = feet.x; blocker.ay = feet.y
+		b.world.battle_simulation._place_unit(blocker)
+		var preview: Dictionary = b.view.host.queries.map.construction_preview_at(point)
+		assert(not preview.valid and preview.reason.contains("部队"))
+		b.world.world_orders._resolve_pending(point)
+		assert(b.world.world_orders.cmd_pending_kind() == "build" and not captain.has("planned_build"))
+		assert(not orders._build_site_at(point,option,[captain],captain,workers))
+		assert(orders._place_building(3,int(option.unit),point,true,[],true).is_empty())
+		assert(b.units.size() == count and b.world.economy.player_resources() == funds)
+	blocker.ax = original.x; blocker.ay = original.y
+	b.world.battle_simulation._place_unit(blocker)
+	print("FOUNDATION OCCUPANCY PASS occupied cell / offset feet / preview / arrival / AI / unpaid")
+
 func run() -> void:
 	root.get_node("Game").current_map = "chibil1"
 	b = load("res://main.tscn").instantiate(); root.add_child(b)
@@ -37,6 +63,7 @@ func run() -> void:
 		if not chosen.is_empty(): break
 	assert(not chosen.is_empty())
 	b.world.command_groups._cmd_begin("build", option)
+	check_occupied(chosen,option,captain,workers)
 	var before: Dictionary = b.world.economy.player_resources().duplicate()
 	var count: int = b.units.size(); var uid: int = b.next_uid
 	b.view.construction_preview.update_at(chosen.anchor)

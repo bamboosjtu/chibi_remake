@@ -6,21 +6,29 @@ const FIRE_GRID := 4
 var host: Node2D
 var impacts: Array=[]
 var _fire_sheet: Texture2D
+var fire_layer := Node2D.new()
 
 func _init(battle: Node2D) -> void:
 	host=battle;z_index=4095
+	add_child(fire_layer)
+	fire_layer.draw.connect(_draw_fires)
 	_fire_sheet=Textures.load_texture(FIRE_ATLAS, ResourceLoader.CACHE_MODE_REUSE, "formal")
 
 ## Match the life of the actual field, including pause and reload. Fractional
 ## cell widths are intentional. The painted 1254-pixel sheet has four columns.
-func _draw_fire(point: Vector2, age: int) -> void:
+func _draw_fires() -> void:
+	for fire in host.queries.status.effect_views().fires:
+		if fire.visible:
+			_draw_fire(fire.point, int(fire.age), int(fire.life))
+
+func _draw_fire(point: Vector2, age: int, life: int) -> void:
 	if _fire_sheet == null: return
 	var phase := posmod(age / 2, FIRE_GRID * FIRE_GRID)
 	var cell := _fire_sheet.get_size() / float(FIRE_GRID)
 	var offset := Vector2(phase % FIRE_GRID, phase / FIRE_GRID) * cell
 	var source := Rect2((offset + Vector2(11, 8)).round(), (cell - Vector2(22, 32)).floor())
-	var alpha := clampf(float(100 - age) / 12.0, 0.0, 1.0)
-	draw_texture_rect_region(_fire_sheet, Rect2(point - Vector2(22, 40), Vector2(44, 43)),
+	var alpha := clampf(float(life - age) / 12.0, 0.0, 1.0)
+	fire_layer.draw_texture_rect_region(_fire_sheet, Rect2(point - Vector2(22, 40), Vector2(44, 43)),
 		source, Color(1, 1, 1, alpha))
 
 func impact(point: Vector2) -> void:
@@ -30,6 +38,7 @@ func _process(delta: float) -> void:
 	for effect in impacts: effect.life+=delta
 	impacts=impacts.filter(func(effect):return effect.life<0.22)
 	queue_redraw()
+	fire_layer.queue_redraw()
 
 func _draw() -> void:
 	var values: Dictionary=host.queries.status.effect_views()
@@ -53,9 +62,6 @@ func _draw() -> void:
 			point.y-=10+sin(ratio*PI)*28
 			draw_colored_polygon(PackedVector2Array([point+Vector2(-4,-2),point+Vector2(-1,-5),point+Vector2(4,-3),point+Vector2(5,2),point+Vector2(0,5),point+Vector2(-5,2)]),Color(0.29,0.27,0.23))
 			draw_colored_polygon(PackedVector2Array([point+Vector2(-4,-2),point+Vector2(-1,-5),point+Vector2(4,-3),point+Vector2(0,0)]),Color(0.65,0.61,0.51))
-	for fire in values.fires:
-		if not fire.visible:continue
-		_draw_fire(fire.point, int(fire.age))
 	for effect in impacts:
 		var point: Vector2=effect.point
 		if not host.queries.map.point_visible(point):continue

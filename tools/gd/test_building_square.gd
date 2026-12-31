@@ -37,5 +37,17 @@ func _initialize() -> void:
 				assert(building.occupied_cells == cells, "map/load rebuild must match placement exactly")
 				nav.occupy(cells, -1)
 	assert(nav.building_footprint(0, nav.anchor_of(0, 0), 144).is_empty(), "square cannot be clipped at map edge")
+	for y in [30,31]:
+		var anchor: Vector2 = nav.anchor_of(20,y)
+		var cells: Array = nav.building_footprint(0,anchor,132)
+		var feet := anchor + Vector2(22,-4)
+		var row_cell: Vector2i = nav.cell_of_px(feet.x,feet.y)
+		assert(row_cell not in cells and Geometry2D.is_point_in_polygon(feet,nav.footprint_outline(cells)))
+		for origin in [anchor+Vector2(154,-4),anchor+Vector2(-176,-88)]:
+			assert(nav.find_path(origin,feet,true,0,2,45).back() == feet)
+			nav.occupy(cells,1)
+			assert(nav.find_path(origin,feet,true,0,2,45).back() == nav.anchor_of(row_cell.x,row_cell.y))
+			nav.occupy(cells,-1)
+	print("BUILDING EDGE PASS both parities / direct and routed destinations")
 	print("BUILDING SQUARE PASS all27 types x two parities / original1-4-9 cells / four equal sides / exact occupied area / rebuild / map edge")
 	quit()

@@ -16,6 +16,7 @@ var last_rect := Rect2()
 var event_patch: Sprite2D
 var patch := {}
 var gate_material: ShaderMaterial
+var cliff_cover: ShaderMaterial
 var gate_patches: Array[Sprite2D] = []
 var _walls := preload("res://presentation/battle/world/wall_occlusion.gd").new()
 var _wanted := {}
@@ -42,12 +43,27 @@ func _init(h: Node2D, map_id: String, manifest: Dictionary = {}) -> void:
 	z_index = -100
 	gate_material = ShaderMaterial.new()
 	gate_material.shader = preload("res://art/full/gate_apertures.gdshader")
+	cliff_cover = load_cliff_cover(map_id)
 	_add_gate_patches(map_id)
 	_setup_gate_apertures.call_deferred(map_id)
 	var data := manifest if not manifest.is_empty() else read_manifest(map_id)
 	if not data.is_empty():
 		chunks = data.chunks
 		budget = int(data.budgetBytes)
+
+## Terrain LODs contain cliffs but never harvestable sprites. Share one cutout
+## between the resource and ground-fire layers of the committed world.
+static func load_cliff_cover(map_id: String) -> ShaderMaterial:
+	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://art/full/resource_cliffs.json"))
+	var entry: Dictionary = data.maps.get(map_id, {})
+	if entry.is_empty(): return null
+	var size := Vector2i(int(entry.columns), int(entry.rows))
+	var bytes := Marshalls.base64_to_raw(entry.mask).decompress(size.x * size.y, FileAccess.COMPRESSION_DEFLATE)
+	var image := Image.create_from_data(size.x, size.y, false, Image.FORMAT_R8, bytes)
+	var cover := ShaderMaterial.new()
+	cover.shader = preload("res://art/full/resource_cliffs.gdshader")
+	cover.set_shader_parameter("cliff_bits", ImageTexture.create_from_image(image))
+	return cover
 
 static func read_manifest(map_id: String) -> Dictionary:
 	var file := FileAccess.open("res://art/full/terrain_chunks/%s/manifest.json" % map_id, FileAccess.READ)

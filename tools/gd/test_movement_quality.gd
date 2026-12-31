@@ -47,6 +47,23 @@ func run() -> void:
 		sim.world.movement._follow(actor,0.1)
 		assert(is_equal_approx(float(actor.ax)-start.x,11.0),"short waypoints must not discard the tick's travel distance")
 		assert(is_equal_approx(float(actor.ay),start.y))
+	# A path may predate the site. The final point is inside its diamond
+	# although navigation row rounding assigns it to the next column.
+	var cells: Array = sim.nav.building_footprint(0,finish,132)
+	var edge := finish + Vector2(22,-4)
+	var outside := finish + Vector2(44,0)
+	var origin := finish + Vector2(88,0)
+	for issued in [[edge],[origin,edge]]:
+		archer.ax=origin.x; archer.ay=origin.y; archer.A=22; archer.B=20
+		archer.path=issued.duplicate(); archer.pi=0
+		sim.world.spatial_index._rebuild_unit_index()
+		sim.nav.occupy(cells,1)
+		for step in 10:
+			if sim.world.movement._follow(archer,0.1): break
+		assert(archer.path.is_empty() and Vector2(archer.ax,archer.ay)==outside)
+		assert(not sim.world.spatial_index.unit_on_foundation(archer,cells))
+		sim.nav.occupy(cells,-1)
+	print("SITE DESTINATION PASS existing route / crossed waypoint / safe outside footing")
 	# A shortcut must respect the temporary forbidden crop cells too.
 	var avoid: Array=[]
 	for x in range(10,14):
