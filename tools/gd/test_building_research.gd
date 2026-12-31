@@ -357,4 +357,72 @@ func run() -> void:
 	battle.player_tech.bow=2;battle.player_tech.weapon=2
 	assert(battle.world.production.train_types_for(20).size()==4,"double grade two retains linked ships after armor")
 	print("RESEARCHED PRODUCTION PASS catapult / 500 cavalry / 500-1000 infantry+archer / four ship types launch on water")
-	battle.free();done=true;quit()
+	battle.free()
+	await ground_clearance()
+	done=true;quit()
+
+## L04's two-archer and two-spearman sheets have a second contact above
+## the leading feet. The three positions below are from actual formation orders.
+func ground_clearance() -> void:
+	var game := root.get_node("Game")
+	game.current_map="chibil4"
+	battle=load("res://main.tscn").instantiate();root.add_child(battle)
+	battle.set_process(false);battle.cli_mode=true;battle.ai=null
+	await process_frame
+	var saved: Dictionary = game.snapshot(battle.units,battle.world.economy.player_resources(),battle.saver.save_extra())
+	assert(battle.saver.apply_snapshot(saved))
+	await process_frame
+	var archers: Dictionary = battle.world.spatial_index.unit_by_uid(38)
+	var tower: Dictionary = battle.world.spatial_index.unit_by_uid(28)
+	var infantry: Dictionary = battle.world.spatial_index.unit_by_uid(33)
+	assert(archers.unit==39 and tower.unit==18 and infantry.unit==38)
+	# L04 tick 12270. A legal stopping point in the adjacent cell leaves
+	# only 5.5 px between the first rank and the front edge of the tower.
+	archers.hp-=1
+	var start := Vector2(2013,1947)
+	assert(not battle.nav.is_solid(battle.nav.cell_of_px(start.x,start.y)))
+	var foot := render_formation(archers,start)
+	assert(foot.y >= tower.ay-absf(tower.ax-foot.x)*0.5+24.0)
+	assert(is_same(battle.world.selection._player_at(foot),archers))
+	assert(is_same(battle.world.selection._hover_unit(foot),archers))
+	# Late appearance / disappearance cannot leave a static formation shifted.
+	battle.show_buildings=false
+	assert(render_formation(archers,start).is_equal_approx(start-Vector2(0,battle.nav.tile_hh)))
+	battle.show_buildings=true
+	assert(render_formation(archers,start).is_equal_approx(foot))
+	# Movement interpolation must use the same projection as stationary units.
+	battle.view.capture_motion()
+	archers.ax+=6.0;archers.ay-=3.0;archers.moved=true
+	battle.view.host.queries.unit.invalidate_unit_views()
+	battle.view.queue_world_visuals();battle.view.flush_visuals(true)
+	for step in [0.0,0.25,0.5,0.75,1.0]:
+		battle.view.interpolate_motion(step)
+		var actual := visual_foot(archers)
+		assert(is_equal_approx(actual.x, start.x+step*6.0))
+		assert(actual.y>=tower.ay-absf(actual.x-tower.ax)*0.5+24.0)
+	# Tick 14991, two different formations on the same diagonal, and a
+	# rear approach which belongs behind the wall and must not move.
+	var a := render_formation(infantry,Vector2(2901.468,2080.266))
+	var b := render_formation(archers,Vector2(3098.839,1990.199))
+	assert(a.y>=2058+23 and b.y>=1959+24)
+	var rear := Vector2(2901.468,2013)
+	assert(render_formation(infantry,rear).is_equal_approx(rear-Vector2(0,battle.nav.tile_hh)))
+	battle.scene.ready_to_save=false;battle.free()
+	print("RANK GROUND PASS L04 tower / diagonal wall / formation feet / selection / interpolation / restored world")
+
+func render_formation(unit: Dictionary, point: Vector2) -> Vector2:
+	battle.cam.position=point
+	battle.selected=[unit]
+	unit.ax=point.x;unit.ay=point.y;unit.moved=false
+	battle.view.host.queries.unit.invalidate_unit_views()
+	battle.view.queue_world_visuals();battle.view.flush_visuals()
+	assert(Vector2(unit.ax,unit.ay)==point)
+	return visual_foot(unit)
+
+func visual_foot(unit: Dictionary) -> Vector2:
+	var nodes: Dictionary=battle.view.unit_nodes(unit)
+	var foot: Vector2=nodes.spr.position+Vector2(unit.w*0.5,unit.h-battle.nav.tile_hh)
+	assert(nodes.spr.visible and nodes.diamond.visible and nodes.diamond.position.is_equal_approx(foot))
+	if unit.hp<unit.maxhp:
+		assert(nodes.hbar.visible and nodes.hbar.position.is_equal_approx(nodes.spr.position+Vector2(unit.w*0.5-11,-9)))
+	return foot

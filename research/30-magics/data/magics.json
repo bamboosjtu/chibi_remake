@@ -267,16 +267,16 @@
       "command": 16217,
       "name": "恢复",
       "cost": 10,
-      "target": "己方队伍",
+      "target": "己方单体",
       "status": null,
       "durationTicks": 0,
       "effectKind": "heal",
       "effect": {
         "hpDelta": 50,
-        "target": "selected group leader",
+        "target": "clicked friendly unit",
         "teamWide": false,
         "clampToMax": true,
-        "note": "只给目标队伍的主将/武将本体 +50 HP；不是全队治疗。"
+        "note": "点选的己方单位 +50 HP，按目标上限封顶。"
       },
       "code": [
         "FUN_0045F8B0 case 8",
@@ -438,8 +438,8 @@
     {
       "topic": "恢复",
       "docsOrRemake": "当前兵力 +50，不超过最大 HP。",
-      "original": "目标队伍主将 +50 HP，封顶；单体，非全队。",
-      "action": "保留 +50；确认目标是 leader。"
+      "original": "点选的己方单位 +50 HP，按目标上限封顶。",
+      "action": "按实际句柄选择，详见 recovery.md。"
     },
     {
       "topic": "火攻",

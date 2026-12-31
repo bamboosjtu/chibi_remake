@@ -123,7 +123,7 @@ func _cancel_unit_command(u: Dictionary) -> void:
 func _cmd_rest(actors = null) -> bool:
 	var n := 0
 	for u in battle.selected if actors == null else actors:
-		if u.is_building or not u.alive or u.die_t >= 0.0 or int(u.owner)!=battle.player_owner or bool(u.get("attached",false)):
+		if u.is_building or not u.alive or u.die_t >= 0.0 or int(u.owner)!=battle.player_owner or bool(u.get("attached",false)) or int(u.get("site_inside_uid",-1))>=0:
 			continue
 		if not _is_hero_unit(u):
 			continue
@@ -132,7 +132,7 @@ func _cmd_rest(actors = null) -> bool:
 		UnitLifecycle.set_rest_t(u, 0)
 		n += 1
 	if n > 0:
-		_effects.feedback("休息：%d 支将部队原地休整（每 %d tick +%s 兵力）" % [n, int(Balance.work().restTicks), str(Balance.work().restHp)])
+		_effects.feedback("休息：%d 名主将原地恢复生命，部下人数不变" % n)
 	else:
 		_effects.feedback("只有武将部队可以休整")
 	return n > 0

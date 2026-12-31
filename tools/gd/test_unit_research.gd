@@ -36,6 +36,40 @@ func cast(caster:Dictionary,index:int,target:Dictionary) -> void:
 	b.selected=[caster];b.visibility.update(b.units,b.player_owner)
 	b.world.abilities._jimou_begin(index);assert(b.jimou_pending==index)
 	b.world.abilities._jimou_cast_at(at(target))
+func check_recovery_targets(caster:Dictionary,member:Dictionary,archer:Dictionary,enemy:Dictionary) -> void:
+	caster.hp=400;member.hp=33;archer.hp=71
+	var prior:int=b.view.host.queries.unit.team_soldiers(int(caster.owner),int(caster.officer.index))
+	var points:float=caster.mou
+	b.selected=[caster];b.world.abilities._jimou_begin(7)
+	assert(b.world.world_orders.submit_point_order(at(member),false)==1)
+	assert(b.player_commands.pending_commands()[0].target_uid==member.uid)
+	b.player_commands.apply_tick(b.sim_tick+1)
+	assert(member.hp==83 and archer.hp==71 and caster.hp==400 and caster.mou==points-10)
+	assert(b.view.host.queries.unit.team_soldiers(int(caster.owner),int(caster.officer.index))==prior+50)
+	cast(caster,7,member)
+	assert(member.hp==member.maxhp and archer.hp==71 and caster.hp==400)
+	cast(caster,7,caster)
+	assert(caster.hp==450 and archer.hp==71)
+	var independent:=spawn(32,Vector2i(43,36))
+	independent.hp=17
+	cast(caster,7,independent)
+	assert(independent.hp==67 and independent.group_officer<0)
+	points=caster.mou
+	assert(not b.world.abilities._cast_jimou(at(enemy),7,caster,enemy))
+	assert(not b.world.abilities._cast_jimou(at(member),7,caster,member.duplicate()))
+	assert(caster.mou==points)
+func check_naval_recovery() -> void:
+	fixture()
+	var caster:=hero(Vector2i(31,32))
+	var ship:=spawn(47,Vector2i(27,32))
+	var passenger:=spawn(32,Vector2i(33,32))
+	passenger.hp=20;passenger.attached=true
+	ship.hp=60
+	cast(caster,7,ship)
+	assert(ship.hp==100 and passenger.hp==20)
+	var points:float=caster.mou
+	assert(not b.world.abilities._cast_jimou(at(passenger),7,caster,passenger))
+	assert(passenger.hp==20 and caster.mou==points)
 func snap() -> Dictionary:
 	b.world.set_definition(b.map_data)
 	assert(game.save_game(b.units,b.world.economy.player_resources(),b.scene_controller._save_extra()));return game.load_save()
@@ -197,8 +231,7 @@ func run() -> void:
 	assert(victim.hp==470)
 	b.stratagems.set_status(victim,6);b.visibility.update(b.units,b.player_owner)
 	assert(is_same(b.world.combat._nearest_enemy(member,int(b.visibility.effective_vision(member))),victim),"ambush must remain targetable")
-	caster.hp=400;member.hp=50;cast(caster,7,member)
-	assert(caster.hp==450 and member.hp==50,"healing only affects the team's commander")
+	check_recovery_targets(caster,member,archer,victim)
 	b.stratagems.set_status(member,2);assert(b.world.abilities._spd_mult(member)==2 and member.slow_t==0)
 	b.stratagems.set_status(member,3);assert(b.world.abilities._spd_mult(member)==0.5 and member.haste_t==0)
 	var ship_haste:=spawn(47,Vector2i(25,40));b.stratagems.set_status(ship_haste,2);assert(b.world.abilities._spd_mult(ship_haste)==1)
@@ -206,7 +239,8 @@ func run() -> void:
 	member.haste_t=1;member.slow_t=0;member.state="move";member.path=[b.nav.anchor_of(45,35)];member.pi=0
 	point=Vector2(member.ax,member.ay);b.world.unit_actions._step_unit(member,b.SIM_DT)
 	assert(is_equal_approx(Vector2(member.ax,member.ay).distance_to(point),b.SPEED*2*b.SIM_DT) and member.haste_t==0)
-	print("UNIT COMBAT PASS ambush32/45 range5/7 fixed30 delayed hit ignores defence / visible / healing commander50 / haste2 slow0.5 mutually exclusive / naval no extra haste / final800th update")
+	print("UNIT COMBAT PASS ambush32/45 range5/7 fixed30 delayed hit ignores defence / visible / recovery single target / haste2 slow0.5 mutually exclusive / naval no extra haste / final800th update")
+	check_naval_recovery()
 	fixture();caster=hero(Vector2i(40,30));var fire_cell:=Vector2i(42,30)
 	var fire_point:Vector2=b.nav.anchor_of(fire_cell.x,fire_cell.y)
 	victim=hero(fire_cell,2,67);victim.defence=9999;victim.defence_b=9999;victim.hp=500
@@ -231,7 +265,7 @@ func run() -> void:
 	# footprint cell of this same building, which is tested separately.
 	b.fire_fields.active[0].depth = 1
 	for tick in range(100):b.fire_fields.step()
-	assert(house.hp==before_hp-240 and another.hp==100,"first occupant only, buildings included")
+	assert(house.hp==before_hp-240 and another.hp==0 and another.die_t>=0,"fire damages both the building and a worker crossing its tile")
 	stored=snap()
 	for bad_fire in [[{"a":-1,"b":0,"age":0}],[{"a":0,"b":0,"age":100}],[{"a":0,"b":0,"age":0.5}]]:
 		var corrupt:=stored.duplicate(true);corrupt.simulation.fireFields=bad_fire

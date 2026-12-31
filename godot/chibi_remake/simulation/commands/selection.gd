@@ -70,7 +70,9 @@ func _pick_at(pos: Vector2, radius: float, side: int) -> Dictionary:
 		if not _on_field(u) or not own and not _visibility.is_visible(Vector2(u.ax,u.ay)): continue
 		var d := pos.distance_to(Vector2(u.ax, u.ay - u.h * 0.5))
 		var gate: bool = u.is_building and int(u.unit) in [16,17]
-		if not u.is_building and d>=maxf(bd,radius): continue
+		# Only broaden the coarse rejection. The regular click radius is
+		# unchanged, but both ranks of an offset sprite can reach the picker.
+		if not u.is_building and d>=maxf(bd,radius+40.0): continue
 		var priority := 0
 		if gate_hit_priority.is_valid() and ((gate and d<110.0) or not u.is_building):
 			priority = gate_hit_priority.call(int(u.uid),pos,gate)

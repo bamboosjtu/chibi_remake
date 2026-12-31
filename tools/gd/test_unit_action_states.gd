@@ -16,7 +16,7 @@ func run() -> void:
 		var expected: String=state if state in ["idle","unload","boarded","dead"] else "idle"
 		assert(unit.state==expected,"Dispatch failed for "+state)
 		assert(is_equal_approx(unit.anim,0.0 if state=="boarded" else sim.SIM_DT),"Animation tail failed for "+state)
-		if state=="rest": assert(unit.hp==1000.0 and unit.rest_t==0)
+		if state=="rest": assert(unit.hp==999.0 and unit.rest_t==0,"A worker cannot heal through an invalid rest state")
 	# Delivery waits are the one active state that skips the shared animation tail.
 	blank();var worker:=make(1,3,30,Vector2i(10,10));var depot:=make(2,3,10,Vector2i(11,10))
 	depot.is_building=true;depot.w=44;depot.h=40;depot.occupied_cells=[Vector2i(11,10)]

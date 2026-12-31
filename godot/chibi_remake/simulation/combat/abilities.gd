@@ -15,7 +15,6 @@ const State = preload("res://simulation/state/battle_state.gd")
 const Config = preload("res://simulation/definitions/battle_config.gd")
 var battle: State
 var _dep_combat: Object
-var _dep_command_groups: Object
 var _dep_movement: Object
 var _dep_selection: Object
 var _dep_world_orders: Object
@@ -105,8 +104,12 @@ func _cast_jimou(pos: Vector2, idx: int, caster: Dictionary, tgt: Dictionary) ->
 	if d > float(Balance.abilities().rangeCells) * battle.tile_w:
 		_effects.feedback("目标超出计谋射程")
 		return false
-	# FUN_00424980: the clicked unit's team, including distant members, capped at15.
-	var affected:Array=[tgt] if side=="ground" else _stratagems.target_team(tgt)
+	# 45FA37 skips team expansion for recovery. Even an unaffiliated
+	# soldier or ship is a valid recipient, but the target must be ours.
+	if idx == 7 and (not _stratagems.eligible(tgt,battle.player_owner) or not battle.units.any(func(u):return is_same(u,tgt))):
+		_effects.feedback("恢复只能用于己方在场单位")
+		return false
+	var affected:Array=[tgt] if side=="ground" or idx==7 else _stratagems.target_team(tgt)
 	if affected.is_empty():_effects.feedback("目标部队已不在战场");return false
 	var msg := ""
 	match idx:
@@ -138,11 +141,11 @@ func _cast_jimou(pos: Vector2, idx: int, caster: Dictionary, tgt: Dictionary) ->
 			for o in affected:
 				_stratagems.set_status(o,6)
 			msg = "埋伏：%d 支部队就绪，步兵与弓兵获得特殊攻击" % affected.size()
-		7:  # 恢复：+50 封顶（原版 +0x32 实证）
-			var commander:Dictionary=_dep_command_groups._commander_for(tgt)
-			if commander.is_empty():_effects.feedback("恢复需要有主将的部队");return false
-			UnitLifecycle.set_hp(commander, minf(float(commander.maxhp),float(commander.hp)+50.0))
-			msg = "恢复：主将兵力 +50"
+		7:
+			var before := float(tgt.hp)
+			UnitLifecycle.set_hp(tgt,minf(float(tgt.maxhp),before+50.0))
+			var target_name := str(tgt.get("officer",{}).get("name",tgt.get("name","单位"))).replace(" ","")
+			msg = "恢复：%s 兵力 +%d" % [target_name, int(tgt.hp)-int(before)]
 		8:
 			var cell: Vector2i = _dep_movement._cell_of_px(pos.x,pos.y)
 			if not _fire_fields.can_target(cell):
@@ -301,7 +304,6 @@ func _start_duel(caster: Dictionary, target: Dictionary) -> bool:
 
 func bind_dependencies(world: Object) -> void:
 	_dep_combat = world.combat
-	_dep_command_groups = world.command_groups
 	_dep_movement = world.movement
 	_dep_selection = world.selection
 	_dep_world_orders = world.world_orders

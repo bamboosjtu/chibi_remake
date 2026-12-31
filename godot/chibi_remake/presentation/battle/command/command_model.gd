@@ -93,7 +93,7 @@ func _refresh_cmd_panel() -> void:
 				specs.append({"text": "单挑", "enabled": true, "tip": "点敌方武将部队（10 格内）。", "act": _dep_command_actions._act_duel})
 			specs.append({"text": "移动", "enabled": true, "tip": "点地面移动（多选按阵法偏移展开）。", "act": _dep_command_actions._act_move})
 			specs.append({"text": "攻击", "enabled": true, "tip": "点敌方单位。", "act": _dep_command_actions._act_attack})
-			specs.append({"text": "休息", "enabled": true, "tip": "武将部队每 10 tick +1 兵力，满编结束。", "act": _dep_command_actions._act_rest})
+			specs.append({"text": "休息", "enabled": true, "tip": "主将原地休息恢复生命。部下受伤时，可用恢复计谋点选该单位。", "act": _dep_command_actions._act_rest})
 			specs.append({"text": "解散部队", "enabled": true, "tip": "解除武将编组（无资源返还）。", "act": _dep_command_actions._act_disband})
 			specs.append({"text": "上船", "enabled": true, "tip": "点自己的运输船（本关无水军则不可用）。", "act": _dep_command_actions._act_board})
 		else:

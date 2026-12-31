@@ -17,6 +17,8 @@ var _last_world := -1
 var _moving := {}
 var _visible_mobiles := {}
 var _drawn := {}
+var _foundations: Array[Vector3] = []
+const EDGE_PAD := 2.0  # Boot outlines and bilinear fringe in world pixels.
 
 
 func queue_visual(uid: int) -> void:
@@ -40,7 +42,13 @@ func flush_visuals(interpolating := false) -> void:
 		candidates_checked += _ui.host.queries.unit.renderable_unit_count()
 		var previous := _drawn
 		_drawn = {}
-		for unit in _ui.host.queries.unit.renderable_units(context):
+		var visible: Array = _ui.host.queries.unit.renderable_units(context)
+		var layout_changed := _update_foundations(visible,context.halfHeight)
+		if layout_changed:
+			for uid in previous:
+				var nodes: Dictionary = _ui._nodes_by_uid.get(uid,{})
+				nodes.erase("visual_value")
+		for unit in visible:
 			_sync_visual(unit, context, true)
 		for uid in previous:
 			if _drawn.has(uid): continue
@@ -211,14 +219,51 @@ func gate_hit_priority(uid: int, point: Vector2, gate: bool) -> int:
 		var skin: Sprite2D = nodes.get("skin")
 		if skin!=null and skin.visible:
 			return 2+int(nodes.spr.z_index) if skin.get_rect().has_point(skin.to_local(point)) else -1
+	if not gate and nodes.get("shifted",false):
+		var skin: Sprite2D=nodes.get("skin")
+		if skin!=null and skin.visible:
+			if skin.get_rect().has_point(skin.to_local(point)) or point.distance_squared_to(nodes.diamond.position)<=16.0:
+				return 2+int(nodes.spr.z_index)
+			return -1
 	return 0
+
+## Build the lower edges of the visible square foundations. Use the
+## occupied diamonds rather than the bounds of roofs, flags or shadows.
+func _update_foundations(visible: Array, half_height: float) -> bool:
+	var next: Array[Vector3]=[]
+	for u: Dictionary in visible:
+		if not u.is_building or u.unit in [16,17] or not u.alive or u.die_t>=0.0: continue
+		var radius := 2.0*half_height*sqrt(float(u.occupied_cells.size()))
+		if radius>0.0:next.append(Vector3(u.ax,u.ay,radius))
+	if next==_foundations:return false
+	_foundations=next
+	return true
+
+func _foundation_clearance(foot: Vector2, room: float) -> float:
+	var lift := 0.0
+	for base in _foundations:
+		var across := absf(foot.x-base.x)
+		if across>base.z+room or foot.y>=base.y+room:continue
+		var distance := foot.y-base.y+0.5*minf(across,base.z)
+		if distance<=-11.0 or distance>=room:continue
+		var edge := 1.0-smoothstep(base.z,base.z+room,across)
+		lift=maxf(lift,(room-maxf(0.0,distance))*edge*smoothstep(-11.0,0.0,distance))
+	return lift
 
 func _passage_anchor(point: Vector2, half_height: float, kind: int) -> Vector2:
 	var terrain: Node2D = surface.world_layers.terrain
 	if is_instance_valid(terrain):
+		var foot := point-Vector2(0,half_height)
 		for plane in terrain.gate_planes:
-			var adjusted: Vector2 = plane.floor_anchor(point,half_height,kind)
-			if adjusted!=point: return adjusted
+			var delta: Vector2=foot-plane.sill
+			var depth: float=delta.x*plane.incline-delta.y
+			if depth>=-24.0 and depth<=GateArt.WALL_DEPTH+24.0 and absf(delta.x*plane.incline+delta.y)<=plane.half_width+32.0:
+				return plane.floor_anchor(point,half_height,kind)
+		var room: Vector2 = preload("res://presentation/battle/world/gate_occlusion.gd").FOOT_ROOM.get(kind,Vector2(8,8))
+		var clearance := room.x+EDGE_PAD
+		var lift := _foundation_clearance(foot,clearance)
+		lift=maxf(lift,terrain._walls.front_clearance(foot,clearance))
+		return point+Vector2(0,lift)
 	return point
 
 func _mobile_depth(anchor: Vector2, half_height: float) -> Vector2i:
@@ -263,7 +308,9 @@ func interpolate_motion(alpha: float) -> void:
 		var previous: Vector2=_ui._motion_previous.get(int(unit.uid),current)
 		# Embarking, unloading and explicit relocation must snap, not slide through walls.
 		var point:=previous.lerp(current,alpha) if previous.distance_squared_to(current)<tile_width*tile_width else current
+		var logical := point
 		point=_passage_anchor(point,half_height,int(unit.unit))
+		nodes.shifted=point!=logical
 		var sort_key := _mobile_depth(point,half_height)
 		if nodes.get("spr")!=null:
 			var sprite_point:=point-Vector2(float(unit.w)*0.5,float(unit.h))
@@ -376,7 +423,9 @@ func _apply_visual(u: Dictionary, nodes: Dictionary, context: Dictionary) -> voi
 		return
 
 	var anchor:=Vector2(u.ax,u.ay)
-	if not u.is_building:anchor=_passage_anchor(anchor,context.halfHeight,int(u.unit))
+	if not u.is_building:
+		anchor=_passage_anchor(anchor,context.halfHeight,int(u.unit))
+		nodes.shifted=anchor!=Vector2(u.ax,u.ay)
 	var sort_key := Vector2i(int(u.ay),int(u.ay)-1) if u.is_building else _mobile_depth(anchor,context.halfHeight)
 	var spr = nodes.get("spr", null)
 	if spr != null:

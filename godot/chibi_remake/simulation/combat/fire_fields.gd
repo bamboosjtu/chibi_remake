@@ -88,14 +88,17 @@ func _occupants(lit: Dictionary) -> Dictionary:
 	return occupants
 
 func _strike(cell: Vector2i, occupants: Dictionary) -> bool:
+	# Moving units can share an intermediate cell. Resolve the entire bucket,
+	# including friendlies, but pass only one contact flag to the spread step.
+	var hit := false
 	for target in occupants.get(cell,[]):
-		if not target.alive or float(target.die_t) >= 0: continue
+		if not target.alive or float(target.die_t) >= 0 or target.get("attached",false) or int(target.get("site_inside_uid",-1)) >= 0: continue
+		hit = true
 		var before := maxf(0.0,float(target.hp))
 		_dep_combat._apply_hit(target,10.0,-1)
 		var loss := before - maxf(0.0,float(target.hp))
 		if loss > 0: damaged.emit(int(target.uid),int(target.owner),loss,cell)
-		return true
-	return false
+	return hit
 
 func step() -> void:
 	if active.is_empty(): return

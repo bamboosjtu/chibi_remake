@@ -2,12 +2,27 @@ extends RefCounted
 ## Only the masonry and wooden fence pixels participate in unit sorting.
 ## Share the resident HD texture and its lifetime, including LOD swaps.
 var _columns := {}
+var _fronts := {}
+
+## The bottom of a strip is common to all its LODs. Include corner patches
+## and split spans, but keep a straight wall behind a unit facing away from it.
+func front_clearance(foot: Vector2, room: float) -> float:
+	var lift := 0.0
+	for depth: int in _fronts.get(roundi(foot.x), []):
+		var distance := foot.y-depth
+		if distance >= room or distance <= -11.0: continue
+		lift=maxf(lift,(room-maxf(0.0,distance))*smoothstep(-11.0,0.0,distance))
+	return lift
 
 func load_map(path: String,corners: Array[Sprite2D]) -> void:
 	if path.is_empty():return
 	var rows: Array=JSON.parse_string(FileAccess.get_file_as_string(path))
 	var turns := {}
 	for row in rows:
+		var column := int(row[0])
+		if not _fronts.has(column): _fronts[column]=[]
+		var depth := int(row[3])
+		if depth not in _fronts[column]: _fronts[column].append(depth)
 		var owner := int(row[4])
 		if owner>=0:
 			if not turns.has(owner):turns[owner]=[]

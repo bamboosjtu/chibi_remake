@@ -3,18 +3,21 @@ const IndexState = preload("res://simulation/navigation/index_state.gd")
 const CommandState = preload("res://simulation/commands/command_state.gd")
 ## Per-unit lifecycle and idle-state actions. Tick coordination lives in world/unit_tick_coordinator.gd.
 const Balance = preload("res://simulation/definitions/balance_rules.gd")
+const Roles = preload("res://simulation/definitions/unit_roles.gd")
 
 func _step_rest(u: Dictionary, delta: float) -> void:
-	# 休息（模式 4，FUN_004602e0）：每 REST_TICKS 个逻辑 tick HP +1，满编即结束。
-	if float(u.hp) >= float(u.maxhp) - 0.001:
+	# 4602E0 only handles leaders. A full leader finishes on the next
+	# pulse, so damage taken before that check can still be recovered.
+	if not Roles.is_hero(int(u.unit)):
 		u.state = "idle"; u.rest_t = 0
+		return
+	u.rest_t = int(u.get("rest_t",0)) + 1
+	if int(u.rest_t) < int(Balance.work().restTicks): return
+	u.rest_t = 0
+	if float(u.hp) >= float(u.maxhp):
+		u.state = "idle"
 	else:
-		u.rest_t = int(u.get("rest_t", 0)) + 1
-		if int(u.rest_t) >= int(Balance.work().restTicks):
-			u.rest_t = 0
-			u.hp = minf(float(u.maxhp), float(u.hp) + float(Balance.work().restHp))
-		if float(u.hp) >= float(u.maxhp):
-			u.state = "idle"; u.rest_t = 0
+		set_hp(u,minf(float(u.maxhp),float(u.hp)+float(Balance.work().restHp)))
 
 static func initialize_record(unit: Dictionary, apply_technology: Callable) -> void:
 	preload("res://simulation/movement/locomotion.gd").ensure(unit)

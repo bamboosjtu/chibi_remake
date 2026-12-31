@@ -37,7 +37,13 @@ func run() -> void:
 	var hero_uid: int = hero.uid
 	var worker_ids := [int(workers[0].uid), int(workers[1].uid)]
 	var site_uid: int = site.uid
-	hero.hp = hero.maxhp - 10; hero.state = "rest"
+	var injured: Dictionary = workers[0]
+	injured.hp = injured.maxhp - 25
+	var prior_members: int = b.view.host.queries.unit.team_soldiers(int(hero.owner),int(hero.officer.index))
+	assert(not b.world.command_groups._cmd_rest([injured]))
+	hero.hp = hero.maxhp - 10
+	assert(b.world.command_groups._cmd_rest([hero,injured]))
+	assert(hero.state == "rest" and injured.state == "idle")
 	for tick in range(9): b.world.unit_actions._step_unit(hero, b.SIM_DT)
 	assert(hero.rest_t is int and hero.rest_t == 9 and hero.hp == hero.maxhp - 10)
 	var rest_save := snapshot()
@@ -46,7 +52,13 @@ func run() -> void:
 	b.world.unit_actions._step_unit(hero, b.SIM_DT)
 	assert(hero.rest_t == 0 and hero.hp == hero.maxhp - 9, "saved ninth tick must heal on next tick")
 	for tick in range(90): b.world.unit_actions._step_unit(hero, b.SIM_DT)
+	assert(hero.hp == hero.maxhp and hero.state == "rest" and hero.rest_t == 0)
+	for tick in range(9): b.world.unit_actions._step_unit(hero, b.SIM_DT)
+	assert(hero.state == "rest" and hero.rest_t == 9)
+	b.world.unit_actions._step_unit(hero, b.SIM_DT)
 	assert(hero.hp == hero.maxhp and hero.state == "idle" and hero.rest_t == 0)
+	injured = find_unit(worker_ids[0])
+	assert(injured.hp == injured.maxhp - 25 and b.view.host.queries.unit.team_soldiers(int(hero.owner),int(hero.officer.index)) == prior_members)
 	hero.hp -= 1; hero.state = "rest"
 	for tick in range(7): b.world.unit_actions._step_unit(hero, b.SIM_DT)
 	b.world.command_groups._cancel_unit_command(hero)
