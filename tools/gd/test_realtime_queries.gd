@@ -40,9 +40,13 @@ func retries() -> void:
 	var calls: int=sim.nav.performance_counters().calls
 	sim.world.command_groups._cancel_unit_command(a);assert(a.route_failures==0)
 	a.state="attack";a.target=b;a.repath=0;sim.world.unit_actions._step_unit_inner(a,sim.SIM_DT)
-	assert(sim.nav.performance_counters().calls>calls,"A new order can query immediately")
+	# The new order retries on its first tick. The disconnected-region cache
+	# can prove every melee position unreachable without another A* search.
+	assert(a.route_failures==1 and a.repath>0.0 and a.path.is_empty() and b.hp==1000.,"New order must retry immediately against the closed barrier")
+	assert(sim.nav.performance_counters().calls==calls,"Unchanged disconnected regions must reuse the navigation cache")
 	for x in range(40):sim.nav.unblock(Vector2i(x,15))
 	for tick in range(150):sim.world.unit_actions._step_unit_inner(a,sim.SIM_DT)
+	assert(sim.nav.performance_counters().calls>calls,"Opening the barrier must invalidate the disconnected-region cache")
 	assert(a.route_failures==0 and (not a.path.is_empty() or b.hp<1000.),"Opening a route must recover without discarding the attack order")
 	print("REALTIME RETRIES PASS bounded failed queries / explicit order reset / topology recovery")
 func view_and_save() -> void:
