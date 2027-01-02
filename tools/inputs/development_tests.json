@@ -241,7 +241,8 @@
       "script": "test_encounter_campaign",
       "markers": [
         "ENCOUNTER PASS",
-        "CAMPAIGN ADVANCE PASS"
+          "CAMPAIGN ADVANCE PASS",
+          "LIU WITHDRAWAL PASS"
       ]
     },
     {

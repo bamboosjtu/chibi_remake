@@ -109,11 +109,14 @@ func run() -> void:
 	assert(game.campaign_caption("chibil7a").ends_with("第7A关"))
 	assert(game.campaign_caption("chibil7b").ends_with("第7B关"))
 	var flow = b.view.completion
+	flow.automatic = false
+	b.view.show_end(1)
+	assert(not b.view.end_label.visible and not flow.panel.visible, "a scripted run must never add a victory banner")
 	flow.automatic = true
 	b.cli_mode = false
 	b.map_id = "chibil16"
 	b.view.show_end(1)
-	assert(flow.panel.visible and b.view.end_label.visible and paused, "campaign finale keeps its end panel")
+	assert(flow.panel.visible and not b.view.end_label.visible and paused, "campaign finale keeps only its navigation panel")
 	flow.reset()
 	b.map_id = "chibil1"
 	b.view.show_end(2)
@@ -160,6 +163,7 @@ func run() -> void:
 	assert(b.gold==float(b.map_data.scenario.sides[0].resources[0]))
 	print("CAMPAIGN ADVANCE PASS 34-chapter ordering / Liu7a7b / terminal campaigns / last enemy blocks victory / finale and defeat panels / direct scene switch / fresh next world")
 	await _cao_opening(game)
+	await _liu_withdrawal(game)
 	await _last_event(game)
 	done=true;quit()
 
@@ -194,6 +198,25 @@ func _cao_opening(game: Node) -> void:
 	if b.view.event_view.active:
 		assert(b.view.event_view.media_path.ends_with("/CAO2.mp4"))
 	print("CAO CAMPAIGN ADVANCE PASS C1 last standard / C2 scene")
+
+func _liu_withdrawal(game: Node) -> void:
+	await _switch_to(game,"chibil6")
+	var liu: Dictionary = b.units.filter(func(u):return u.get("officer",{}).get("index",-1)==39)[0]
+	var exit_point: Vector2 = b.nav.anchor_of(96,275)
+	liu.ax=exit_point.x; liu.ay=exit_point.y; liu.A=96; liu.B=275
+	b.world.battle_simulation._place_unit(liu)
+	b.world.campaign._check_end()
+	assert(b.game_end==1 and b.objective_done and b.view.completion.advancing)
+	assert(not b.view.end_label.visible and not b.view.completion.panel.visible)
+	await scene_changed
+	b = current_scene
+	assert(b.map_id=="chibil7a" and game.current_map=="chibil7a" and b.sim_tick==0)
+	if "--no-intro" not in OS.get_cmdline_user_args():
+		if b.view.event_view.active:
+			assert(b.view.event_view.media_path.ends_with("/LIU7.mp4"))
+			b.view.event_view._finish_media()
+		assert(b.view.briefing.is_open)
+	print("LIU WITHDRAWAL PASS L6 auto advance / no banner / L7A")
 
 func _last_event(game: Node) -> void:
 	await _switch_to(game, "chibil14")

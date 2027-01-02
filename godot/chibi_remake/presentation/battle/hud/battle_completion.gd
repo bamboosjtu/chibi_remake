@@ -17,7 +17,10 @@ var _scripted := false
 
 func _init(h: Node2D) -> void:
 	host = h; layer = 46; process_mode = Node.PROCESS_MODE_ALWAYS
-	automatic = DisplayServer.get_name() != "headless" and not "--script" in OS.get_cmdline_args() \
+	# A movie script supplies player input. Keep the campaign's normal
+	# transition even when the script controls the simulation clock.
+	var recording := not Engine.get_write_movie_path().is_empty()
+	automatic = DisplayServer.get_name() != "headless" and (recording or not "--script" in OS.get_cmdline_args()) \
 		and not "--selftest" in OS.get_cmdline_user_args() and not "--demo" in OS.get_cmdline_user_args()
 
 func _ready() -> void:
@@ -54,7 +57,7 @@ func _input(event: InputEvent) -> void:
 		retry_level.call_deferred()
 
 func open(kind: int) -> bool:
-	if not automatic or bool(host.queries.cli_mode): return false
+	if not automatic or (bool(host.queries.cli_mode) and Engine.get_write_movie_path().is_empty()): return false
 	if is_open: return defeat.visible or (advancing and not panel.visible)
 	is_open = true
 	var map_id := str(host.queries.map_id)

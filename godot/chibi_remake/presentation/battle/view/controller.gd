@@ -37,10 +37,8 @@ func _res_icon_path(kind: String) -> String:
 	return ""
 
 func show_end(kind: int) -> void:
-	if _ui.end_label == null:
-		return
-	if _ui.completion != null and _ui.completion.open(kind):
-		_ui.end_label.hide()
-		return
-	_ui.end_label.text = "胜  利 ！" if kind == 1 else "败  北 ……"
-	_ui.end_label.visible = true
+	var handled: bool = _ui.completion != null and _ui.completion.open(kind)
+	if _ui.end_label == null: return
+	# Only defeat has a fallback when its backdrop is unavailable.
+	_ui.end_label.visible = kind == 2 and not handled
+	if _ui.end_label.visible: _ui.end_label.text = "败  北 ……"
