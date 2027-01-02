@@ -9,10 +9,29 @@ const UnitRoles = preload("res://simulation/definitions/unit_roles.gd")
 var battle: State
 var _dep_ai_economy: Object
 var _dep_combat: Object
+var _fire_fields: RefCounted
 var _opening_field_groups := {}
 
 func _init(data: State) -> void:
 	battle = data
+
+## Bound the wait for a local encounter independently of shared RNG.
+## Only the computer can divert a march or an out-of-range attack.
+func intercept_contacts(owner: int, retreating: Dictionary) -> void:
+	if owner <= 0: return
+	var player := owner == battle.player_owner
+	for u: Dictionary in battle.units:
+		if int(u.owner) != owner or (int(u.uid) + battle.sim_tick) % 12 != 0: continue
+		# Towers have their own stationary scan every tick.
+		if u.is_building or (player and u.state != "idle"): continue
+		if not u.alive or u.die_t >= 0 or u.hold or u.attached or u.site_inside_uid >= 0: continue
+		if u.state not in ["idle","move","attack"] or u.confused_t > 0 or u.action_started: continue
+		if u.get("carry",0) > 0 or u.get("team_kind","") == "worker" or UnitRoles.can_harvest(int(u.unit)): continue
+		if u.has("planned_build") or int(u.get("site_follow_uid",-1)) >= 0 or u.get("unload_active",false): continue
+		if retreating.has(_dep_ai_economy.ai_group_of(u)) or _fire_fields.exposed(u): continue
+		if u.state == "move" and battle.scenario_mission == 14 and int(u.officer.get("index",-1)) == 60: continue
+		var enemy: Dictionary = _dep_combat.nearest_mobile_contact(u)
+		if not enemy.is_empty(): _direct_attack(u,enemy,owner)
 
 ## 0046B83A..0046B9AA registers the first deployed land combat team in
 ## field slot zero. Derive the identity from immutable placement order. A
@@ -197,6 +216,7 @@ func _nearest_enemy_threat(u: Dictionary) -> Dictionary:
 	return best
 
 func bind_dependencies(world: Object) -> void:
+	_fire_fields = world.fire_fields
 	_dep_ai_economy = world.ai_economy
 	_dep_combat = world.combat
 	_player_commands = world.player_commands

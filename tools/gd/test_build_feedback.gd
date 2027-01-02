@@ -69,7 +69,11 @@ func run() -> void:
 	b.view.construction_preview.update_at(chosen.anchor)
 	assert(b.view.construction_preview.visible and b.view.construction_preview.placement.valid)
 	assert(b.view.construction_preview.placement.outline.size() == 4)
-	assert(b.view.construction_preview.ghost.get_child_count() > 0)
+	assert(b.view.construction_preview.get_child_count() == 0)
+	var outline: Array = b.view.construction_preview.placement.outline
+	assert(outline.has(chosen.anchor) and outline == Array(b.nav.ground_outline(chosen.cells)))
+	for cell in b.view.construction_preview.placement.cell_polygons:
+		assert(cell.size() == 5 and cell[0] == cell[-1])
 	assert(b.units.size() == count and b.next_uid == uid and b.world.economy.player_resources() == before)
 	if "--capture-feedback" in OS.get_cmdline_user_args():
 		b.view.construction_preview.set_process(false)
@@ -79,6 +83,13 @@ func run() -> void:
 		await process_frame; await process_frame
 		root.get_viewport().get_texture().get_image().save_png("user://build-preview-valid.png")
 	var hq: Dictionary = b.units.filter(func(u): return u.owner == b.player_owner and int(u.unit) == 0)[0]
+	var infantry: Dictionary = b.map_data.units["12"]
+	var front := Vector2(hq.ax,hq.ay) + Vector2(22,55)
+	var adjacent: Array = b.nav.building_footprint(12,front,infantry.w)
+	assert(adjacent.all(func(c):return c not in hq.occupied_cells))
+	assert(not b.world.construction_orders._clear_frontage(12,front,infantry))
+	assert(b.world.construction_orders._clear_frontage(12,front+Vector2(0,44),infantry))
+	assert(b.world.construction_orders._clear_frontage(18,front,b.map_data.units["18"]))
 	b.view.construction_preview.update_at(Vector2(hq.ax, hq.ay))
 	assert(not b.view.construction_preview.placement.valid)
 	b.world.world_orders._resolve_pending(Vector2(hq.ax, hq.ay))
@@ -97,6 +108,7 @@ func run() -> void:
 	assert(b.feedback_text.contains("「%s」" % option.name), b.feedback_text)
 	var site: Dictionary = b.units.back()
 	assert(Vector2(site.ax, site.ay).is_equal_approx(chosen.anchor) and site.occupied_cells == chosen.cells)
+	assert(b.view.host.queries.unit.visual_unit(site.uid).footprint_outline.slice(0,4) == outline)
 	b.view.construction_preview.update_at(chosen.anchor)
 	assert(not b.view.construction_preview.visible)
 	for tick in range(3000):

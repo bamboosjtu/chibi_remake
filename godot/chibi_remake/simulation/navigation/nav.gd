@@ -129,6 +129,13 @@ func building_footprint(unit_id: int, anchor: Vector2, _width: float) -> Array[V
 	return grid.building_footprint(unit_id, anchor, _width)
 func footprint_outline(cells: Array) -> PackedVector2Array:
 	return grid.footprint_outline(cells)
+
+## Simulation coordinates use the bottom tip of a tile. The rendered
+## diamond (including the one under a mobile) is centred half a tile up.
+func ground_outline(cells: Array) -> PackedVector2Array:
+	var points := footprint_outline(cells)
+	for i in points.size(): points[i].y -= tile_hh
+	return points
 func occupy(cells: Array, delta: int) -> void:
 	grid.occupy(cells, delta)
 func register_gate(gate: Dictionary) -> void:

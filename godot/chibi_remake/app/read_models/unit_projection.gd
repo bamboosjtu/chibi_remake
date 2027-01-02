@@ -185,7 +185,7 @@ func _footprint(data: Object, unit: Dictionary) -> Dictionary:
 	var uid := int(unit.uid)
 	if _footprints.has(uid) and _footprints[uid].key == key: return _footprints[uid].value
 	if cells.is_empty(): cells = data.nav.building_footprint(int(unit.unit),Vector2(unit.ax,unit.ay),float(unit.w))
-	var outline := Array(data.nav.footprint_outline(cells))
+	var outline := Array(data.nav.ground_outline(cells))
 	if not outline.is_empty(): outline.append(outline[0])
 	var value := {"cells":cells.duplicate(),"outline":outline}
 	Frozen.freeze(value)

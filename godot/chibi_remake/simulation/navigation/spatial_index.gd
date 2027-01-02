@@ -285,6 +285,35 @@ func _free_unit_cell(cell: Vector2i, layer := 0, exclude_uid := -1, unit_id := -
 				if _unit_placement_free(c, unit_id, layer, exclude_uid): return c
 	return Vector2i(-1, -1)
 
+## Check intermediate steps too. Friendly traffic can pass through itself,
+## but opposing bodies must not swap cells. With staggered row rounding
+## two neighbouring anchors can be arbitrarily close in world pixels.
+func hostile_contact(u: Dictionary, point: Vector2, cell: Vector2i, layer: int) -> bool:
+	var owner := int(u.owner)
+	if owner <= 0: return false
+	var table: Dictionary = battle._cell_index.get(layer,{})
+	var cls := preload("res://simulation/navigation/unit_footprint.gd").class_of(int(u.unit))
+	var previous := Vector2(u.ax,u.ay)
+	var current: Array = battle._cell_index_cells.get(int(u.uid),[])
+	for offset: Vector2i in preload("res://simulation/navigation/unit_footprint.gd").offsets(cls,cell.y):
+		var body := cell + offset
+		if not table.has(body) or body in current: continue
+		for other: Dictionary in table[body].values():
+			if _opponents(owner,int(other.owner)): return true
+	for delta: Vector2i in preload("res://simulation/navigation/range_grid.gd").offsets(cell.y,1):
+		var bucket = table.get(cell + delta)
+		if bucket == null: continue
+		for id in bucket:
+			var other: Dictionary = bucket[id]
+			if not _opponents(owner,int(other.owner)): continue
+			var foot := Vector2(other.ax,other.ay)
+			var gap := (point-foot).abs().dot(Vector2(1,2))
+			if gap < 40.0 and gap < (previous-foot).abs().dot(Vector2(1,2)): return true
+	return false
+
+func _opponents(owner: int, other: int) -> bool:
+	return other > 0 and owner != other and (owner == battle.player_owner or other == battle.player_owner)
+
 func _separate_unit(u: Dictionary) -> void:
 	if preload("res://simulation/combat/stratagem_rules.gd").active(u):return
 	if int(u.get("site_inside_uid", -1)) >= 0: return
@@ -306,6 +335,7 @@ func _separate_unit(u: Dictionary) -> void:
 	# Yield at walking speed; snapping to a free cell caused visible sideways hops.
 	var previous:=Vector2(float(u.ax),float(u.ay))
 	var next:=previous.move_toward(p,Config.SPEED*_dep_abilities._spd_mult(u)*Config.SIM_DT)
+	if hostile_contact(u,next,_nav.cell_of_px(next.x,next.y),_dep_command_groups._nav_layer(u)): return
 	u.ax=next.x;u.ay=next.y
 	var actual:=_unit_cell(u);u.A=actual.x;u.B=actual.y
 	UnitMotion.set_moved(u, not next.is_equal_approx(previous))

@@ -104,8 +104,10 @@ func set_retreat_point(owner: int, point: Vector2) -> bool:
 ## 每逻辑 tick 调一次（由 main.gd::_sim_step 驱动）
 
 func tick() -> void:
+	_ai_state.ai_orders.intercept_contacts(_ai_state.state.player_owner,{})
 	for o in _ai_state.ai_economy.ai_owners():
 		var owner := int(o)
+		_ai_state.ai_orders.intercept_contacts(owner,_ai_state._retreat.get(owner,{}))
 		_ai_state._build_clock[owner] = int(_ai_state._build_clock.get(owner, 0)) + 1
 		if int(_ai_state._build_clock[owner]) >= BUILD_STATE_PERIOD:
 			_ai_state._build_clock[owner] = 0

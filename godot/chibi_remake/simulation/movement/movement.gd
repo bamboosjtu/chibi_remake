@@ -14,6 +14,9 @@ var _dep_battle_simulation: Object
 var _dep_command_groups: Object
 var _dep_interaction_paths: Object
 var _dep_spatial_index: Object
+var _fire_fields: RefCounted
+const Footprint = preload("res://simulation/navigation/unit_footprint.gd")
+const Grid = preload("res://simulation/navigation/range_grid.gd")
 const BLOCKED_ROUTE_BUDGET := 6
 var blocked_route_queries := 0
 
@@ -33,7 +36,8 @@ func _path_to(u: Dictionary, target_px: Vector2, exact: bool) -> Array:
 	var layer: int = _dep_command_groups._nav_layer(u)
 	var start_cell: Vector2i = _dep_spatial_index._unit_cell(u)
 	var target_cell := _nav.cell_of_px(target_px.x, target_px.y)
-	var avoid: Array = []
+	var hazards: Array = _fire_fields.burning.keys()
+	var avoid := hazards.duplicate()
 	for other in _dep_spatial_index.nearby_units(start_cell,target_cell,12,layer):
 		if other == null or not bool(other.get("alive", false)) or float(other.get("die_t", -1)) >= 0.0: continue
 		if bool(other.get("is_building", false)) or bool(other.get("attached", false)) or int(other.get("site_inside_uid", -1)) >= 0: continue
@@ -52,10 +56,38 @@ func _path_to(u: Dictionary, target_px: Vector2, exact: bool) -> Array:
 			avoid.append(fc)
 	# R04：把单位占格档交给导航，A* 只规划整块身体放得下的锚点。
 	var path := _nav.find_path_avoiding(Vector2(u.ax, u.ay), target_px, exact, avoid, layer, int(u.owner), int(u.get("unit", -1)))
-	# 被其他单位围死时退回普通寻路；最终路点仍由 _follow 的叠格检查兜底。
+	# Crowds may disperse, but even the fallback must route around fire.
 	if path.is_empty():
-		path = _nav.find_path(Vector2(u.ax, u.ay), target_px, exact, layer, int(u.owner), int(u.get("unit", -1)))
+		path = _nav.find_path_avoiding(Vector2(u.ax, u.ay), target_px, exact, hazards, layer, int(u.owner), int(u.get("unit", -1)))
 	return path
+
+func _burning(cell: Vector2i, cls: int) -> bool:
+	if _fire_fields.burning.is_empty(): return false
+	for offset: Vector2i in Footprint.offsets(cls,cell.y):
+		if _fire_fields.burning.has(cell + offset): return true
+	return false
+
+## Use a normal, saved movement order. A body already in fire may cross
+## burning cells on the way out, but cannot re-enter after reaching safety.
+func escape_fire(u: Dictionary) -> void:
+	var cls := Footprint.class_of(int(u.unit))
+	if u.state == "move" and u.path.size() == 1 and not _burning(Grid.cell(u.path.back()),cls):
+		if Vector2(u.ax,u.ay).distance_to(u.path.back()) <= battle.tile_w: return
+	var layer: int = _dep_command_groups._nav_layer(u)
+	var origin := Vector2(u.ax,u.ay)
+	var start := Grid.cell(origin)
+	for radius in range(1,9):
+		var best := Vector2.INF
+		for cell: Vector2i in Grid.ring(start,radius):
+			if _burning(cell,cls) or not _dep_spatial_index._unit_placement_free(cell,int(u.unit),layer,int(u.uid)): continue
+			var point := _nav.anchor_of(cell.x,cell.y)
+			if origin.distance_squared_to(point) >= origin.distance_squared_to(best): continue
+			if _nav._segment_clear_for(origin,point,layer,cls): best = point
+		if not best.is_finite(): continue
+		_dep_command_groups._cancel_unit_command(u)
+		u.state = "move"
+		u.path = [best]
+		return
 
 ## A foundation may have appeared after a route was issued. Recheck the
 ## final off-centre point, including when two waypoints fall in one tick.
@@ -63,6 +95,14 @@ func _check_destination(u: Dictionary, cell: Vector2i, cls: int) -> Vector2:
 	if _nav.overlaps_building_edge(u.path[u.pi],cell,cls):
 		u.path[u.pi] = _nav.anchor_of(cell.x,cell.y)
 	return u.path[u.pi]
+
+func _interrupt_step(u: Dictionary) -> void:
+	var destination: Vector2 = u.path.back()
+	u.path = []
+	u.pi = 0
+	u.blocked_n = int(u.get("blocked_n",0)) + 1
+	if u.state == "move" and u.blocked_n <= 2: u.repath_to = destination
+	if u.state == "attack": u.repath = 0.15
 
 func _follow(u: Dictionary, delta: float) -> bool:
 	if u.path.is_empty():
@@ -77,8 +117,7 @@ func _follow(u: Dictionary, delta: float) -> bool:
 	var unit_cls := preload("res://simulation/navigation/unit_footprint.gd").class_of(int(u.get("unit", -1)))
 	var cur_wp: Vector2 = u.path[u.pi]
 	var final_waypoint: bool = int(u.pi) >= u.path.size() - 1
-	# 单位不能叠格：只在**最后一个路点**（真正落脚点）检查占用。
-	# 中途格允许穿过，否则前面的单位会把整条路堵死（实测采集工人 100 秒原地不动）。
+	# 终点检查所有部队。途中允许穿过友军，每段提交位移前仍检查敌军和新火格。
 	var next_cell := _nav.cell_of_px(cur_wp.x, cur_wp.y)
 	if final_waypoint: cur_wp = _check_destination(u,next_cell,unit_cls)
 	if final_waypoint and not _dep_spatial_index._unit_placement_free(next_cell, int(u.get("unit", -1)), _dep_command_groups._nav_layer(u), int(u.uid)):
@@ -115,8 +154,12 @@ func _follow(u: Dictionary, delta: float) -> bool:
 		if distance>0.00001:
 			var step:=minf(remaining,distance)
 			var point:=Vector2(float(u.ax),float(u.ay))+offset*(step/distance)
+			var cell := _nav.cell_of_px(point.x,point.y)
+			if (_burning(cell,unit_cls) and not _fire_fields.exposed(u)) or _dep_spatial_index.hostile_contact(u,point,cell,layer):
+				_interrupt_step(u)
+				return false
 			UnitPosition.place_pixels(u, point.x, point.y)
-			var cell:=_nav.cell_of_px(u.ax,u.ay);UnitPosition.place_cell(u, cell.x, cell.y)
+			UnitPosition.place_cell(u, cell.x, cell.y)
 			u.dir=int(round(offset.angle()/(PI/4.0)))&7
 			u.moved=true;u.blocked_n=0;u.erase("blocked_cursor")
 			remaining-=step;_dep_battle_simulation._place_unit(u)
@@ -259,6 +302,7 @@ func bind_dependencies(world: Object) -> void:
 	_dep_command_groups = world.command_groups
 	_dep_interaction_paths = world.interaction_paths
 	_dep_spatial_index = world.spatial_index
+	_fire_fields = world.fire_fields
 	_effects = world.effects
 	_nav = world.nav
 

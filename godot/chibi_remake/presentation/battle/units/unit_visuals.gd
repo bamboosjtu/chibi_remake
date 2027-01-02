@@ -513,8 +513,10 @@ func set_frame(u: Dictionary, f: int) -> void:
 	var nodes:=unit_nodes(u)
 	if f < 0 or int(u.count) <= 0:
 		return
-	f = f % int(u.count)               # R8：夹取，避免 count<8 时取到填充格
-	if nodes.has("frame") and int(nodes.frame)==f:return
+	var rubble: bool = u.is_building and float(u.die_t) >= 0 and int(u.unit) not in [16,17]
+	if not rubble: f = f % int(u.count)
+	if nodes.get("frame",-1)==f and nodes.get("rubble",false)==rubble:return
+	nodes["rubble"] = rubble
 	var spr = nodes.get("spr", null)
 	var skin: Sprite2D = nodes.get("skin", null)
 	if skin != null:
@@ -525,7 +527,7 @@ func set_frame(u: Dictionary, f: int) -> void:
 			if not use_skin and spr.texture == null:
 				spr.texture = _sheet(str(nodes.source_sheet))
 	nodes["frame"] = f
-	if spr != null:
+	if spr != null and not rubble:
 		spr.region_rect = ViewMath.frame_rect(u, f)
 
 func unit_nodes(u: Dictionary) -> Dictionary:

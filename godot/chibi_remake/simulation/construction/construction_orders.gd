@@ -113,6 +113,20 @@ func _site_entry_path(unit: Dictionary, site: Dictionary, future_cells: Array = 
 		if not path.is_empty() and _nav.cell_of_px(path.back().x, path.back().y) == cell: return path
 	return []
 
+## A free foundation can still put a tall roof over the entrance behind it.
+## Leave room along the front isometric edges, without enlarging path blockers
+## or moving the scenario buildings. Gates and single-cell posts may adjoin.
+func _clear_frontage(bid: int, point: Vector2, meta: Dictionary) -> bool:
+	if bid in [16,17,18,19,26]: return true
+	for other in battle.units:
+		if not other.is_building or not other.alive or other.die_t >= 0: continue
+		if int(other.unit) in [16,17,18,19,21,22,24,25,26]: continue
+		var across := absf(point.x - other.ax)
+		if across >= 0.35 * (float(meta.w) + float(other.w)): continue
+		var height := float(meta.h) if point.y > other.ay else float(other.h)
+		if absf(point.y - other.ay) + across * 0.5 < height: return false
+	return true
+
 func build_placement_at(pos: Vector2, opt: Dictionary, actors = null, arriving_uid := -1) -> Dictionary:
 	var bid := int(opt.get("unit", -1))
 	var cell: Vector2i = _dep_movement._cell_of_px(pos.x, pos.y)
@@ -129,6 +143,9 @@ func build_placement_at(pos: Vector2, opt: Dictionary, actors = null, arriving_u
 	if reason != "": result.reason = reason; return result
 	if bid==20 and not _dep_ai_economy._dock_can_launch(point): result.reason="船坞需建在可通航水面旁"; return result
 	if not _nav.can_place(cells): return result
+	if not _clear_frontage(bid,point,meta):
+		result.reason = "与相邻建筑过近"
+		return result
 	if _dep_spatial_index.foundation_occupied(cells, arriving_uid):
 		result.reason = "这里有部队，无法建造"
 		return result
@@ -374,6 +391,7 @@ func _place_building(owner: int, building_type: int, near_px: Vector2, as_site :
 				var cells := _nav.building_footprint(int(building_type), p, w)
 				if not _nav.can_place(cells):
 					continue
+				if not _clear_frontage(building_type,p,meta): continue
 				if _dep_spatial_index.foundation_occupied(cells,arriving_uid):
 					continue
 				if not access_workers.is_empty():

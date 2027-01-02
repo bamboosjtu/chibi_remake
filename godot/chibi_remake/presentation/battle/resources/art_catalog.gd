@@ -42,7 +42,9 @@ func create_unit_skin(parent: Sprite2D, unit_id: int, owner: int, frame_size: Ve
 	push_error("Missing HD unit atlas: %d" % unit_id)
 	return null
 
-func update_skin(skin: Sprite2D, frame: int, _is_building: bool, _death_time: float) -> bool:
+func update_skin(skin: Sprite2D, frame: int, is_building: bool, death_time: float) -> bool:
+	if is_building and death_time >= 0 and int(skin.get_meta("unit_id")) not in [16,17]:
+		return _full_art.show_ruins(skin,frame)
 	return _full_art.update_frame(skin, frame)
 
 func menu_background() -> Texture2D:

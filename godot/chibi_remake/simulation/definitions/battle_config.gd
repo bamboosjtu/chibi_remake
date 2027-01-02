@@ -114,6 +114,7 @@ const FORM_OFFSETS: Array = [
 const GATHER_REACH := 80.0
 ## Extra sight for mobile units is measured in map rings, independent of zoom.
 const MOBILE_SIGHT_BONUS := 1
+const BUILDING_MIN_SIGHT := 8
 ## 采集/卸货必须贴着目标的**地面占格**（切比雪夫距离 1 格），
 ## 不能用精灵包围盒的 80px 距离 —— 那会让工人在资源/大本营外一格多就隔空采集、隔空卸货。
 

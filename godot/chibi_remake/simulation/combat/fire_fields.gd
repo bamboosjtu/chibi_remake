@@ -11,16 +11,19 @@ var _state: RefCounted
 var _dep_combat: Object
 var _dep_interaction_paths: Object
 var _dep_movement: Object
+var _resource_at: Callable
 var _remove_fuel: Callable
 var _terrain_id := ""
 var _terrain := PackedByteArray()
 var active: Array = []
+var burning := {}
 
-func _init(battle: Object, remove_fuel: Callable) -> void:
+func _init(battle: Object, remove_fuel: Callable, resource_at: Callable) -> void:
 	_state = battle.state
 	_dep_combat = battle.combat
 	_dep_interaction_paths = battle.interaction_paths
 	_dep_movement = battle.movement
+	_resource_at = resource_at
 	_remove_fuel = remove_fuel
 
 func _loss(cell: Vector2i) -> int:
@@ -38,6 +41,24 @@ func _fuel(cell: Vector2i) -> Dictionary:
 	var resource: Dictionary = _state.decor_cells.get("%d_%d" % [cell.x,cell.y],{})
 	if resource.get("alive",false) and int(resource.phase) in [0,2,4]: return resource
 	return {}
+
+func _vegetation(cell: Vector2i) -> bool:
+	return int(_fuel(cell).get("phase",-1)) in [0,2]
+
+func exposed(unit: Dictionary) -> bool:
+	if burning.is_empty(): return false
+	for cell in _dep_interaction_paths._footprint_cells(unit):
+		if burning.has(cell): return true
+	return false
+
+## A click can land in the crown several half-rows above the trunk.
+## Keep explicit ground cells, especially occupied ones, authoritative.
+func cast_point(point: Vector2) -> Vector2:
+	var cell: Vector2i = _dep_movement._cell_of_px(point.x,point.y)
+	if _vegetation(cell) or not _occupants({cell:true}).is_empty(): return point
+	var resource: Dictionary = _resource_at.call(point)
+	if resource.get("phase",-1) in [0,2]: return Vector2(resource.ax,resource.ay)
+	return point
 
 func can_target(cell: Vector2i) -> bool:
 	return cell.x >= 0 and cell.y >= 0 and cell.x < int(_state.map_data.rows) and cell.y < int(_state.map_data.cols)
@@ -57,16 +78,34 @@ func ignite(point: Vector2) -> bool:
 		if cell.x == fire.a and cell.y == fire.b: return false
 		if int(fire.slot) == slot: slot += 1
 	active.insert(slot,_field(cell,100,4,slot))
+	burning[cell] = true
 	return true
+
+## Reserve part of the half-life spread for contiguous timber and grain.
+## Keep the inherited lifetime so the fire takes time to cross the patch.
+func _spread_fuel(cell: Vector2i, slots: Array, lit: Dictionary, budget: int, life: int, depth: int) -> int:
+	var count := 0
+	for offset: Vector2i in Grid.offsets(cell.y,1):
+		var to := cell + offset
+		if lit.has(to) or not _vegetation(to): continue
+		var next := slots.find(null)
+		if next < 0: break
+		slots[next] = _field(to,life + int(_state.simulation_rng.randi()) % 65,depth,next)
+		lit[to] = true
+		count += 1
+		if count == budget: break
+	return count
 
 func _spread(fire: Dictionary, cell: Vector2i, hit: bool, slots: Array, lit: Dictionary) -> void:
 	var life := int(fire.life) + int(_state.simulation_rng.randi()) % 65
 	var fuel := not _fuel(cell).is_empty()
+	var budget := 5 if fuel else 3
 	var depth := int(fire.depth)
 	if not fuel and not (hit and depth < 2): depth -= 1
 	if depth <= 0: return
+	budget -= _spread_fuel(cell,slots,lit,2 if fuel else 1,life,depth)
 	var offsets := Grid.offsets(cell.y,1)
-	for attempt in (5 if fuel else 3):
+	for attempt in budget:
 		var to: Vector2i = cell + offsets[_state.simulation_rng.randi() & 7]
 		var duration := life + int(_state.simulation_rng.randi()) % 65
 		if not can_target(to) or lit.has(to): continue
@@ -97,7 +136,10 @@ func _strike(cell: Vector2i, occupants: Dictionary) -> bool:
 		var before := maxf(0.0,float(target.hp))
 		_dep_combat._apply_hit(target,10.0,-1)
 		var loss := before - maxf(0.0,float(target.hp))
-		if loss > 0: damaged.emit(int(target.uid),int(target.owner),loss,cell)
+		if loss > 0:
+			damaged.emit(int(target.uid),int(target.owner),loss,cell)
+			if not target.is_building and target.die_t < 0:
+				_dep_movement.escape_fire(target)
 	return hit
 
 func step() -> void:
@@ -125,11 +167,16 @@ func step() -> void:
 			_spread(fire,cell,hit,slots,lit)
 		if age >= int(fire.life):
 			var fuel := _fuel(cell)
-			if not fuel.is_empty():
-				_remove_fuel.call(fuel)
-				consumed.emit(cell,int(fuel.unit))
 			slots[i] = null
 			lit.erase(cell)
+			if not fuel.is_empty():
+				# A saturated effect table may have blocked the whole frontier.
+				# Hand the retiring slot to a live neighbour before clearing it.
+				if int(fuel.phase) in [0,2] and int(fire.depth) > 0:
+					_spread_fuel(cell,slots,lit,1,int(fire.life),int(fire.depth))
+				_remove_fuel.call(fuel)
+				consumed.emit(cell,int(fuel.unit))
+	burning = lit
 	active.clear()
 	for fire in slots:
 		if fire != null: active.append(fire)
@@ -158,6 +205,7 @@ func valid_snapshot(value: Variant) -> bool:
 
 func restore(value: Array) -> void:
 	active.clear()
+	burning.clear()
 	var slot := 0
 	for fire in value:
 		var cell := Vector2i(fire.a,fire.b)
@@ -166,4 +214,5 @@ func restore(value: Array) -> void:
 		row.age = int(fire.age)
 		row.depth = int(fire.get("depth",row.depth))
 		active.append(row)
+		burning[cell] = true
 		slot += 1

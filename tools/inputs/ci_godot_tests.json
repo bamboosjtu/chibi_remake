@@ -3,7 +3,7 @@
   "tests": [
     {
       "script": "test_fire_spread",
-      "markers": ["FIRE SPREAD PASS"],
+      "markers": ["FIRE PATCH", "FIRE CONTACT PASS", "FIRE SPREAD PASS"],
       "args": ["--noview"],
       "timeout": 120
     },
@@ -21,7 +21,7 @@
     },
     {
       "script": "test_attack_contact",
-      "markers": ["ATTACK RINGS PASS", "ATTACK FOOTPRINT PASS", "ATTACK APPROACH PASS", "ATTACK DETOUR PASS", "GATE ASSAULT PASS"],
+      "markers": ["ATTACK RINGS PASS", "ATTACK FOOTPRINT PASS", "ATTACK APPROACH PASS", "ATTACK DETOUR PASS", "GATE ASSAULT PASS", "LOCAL CONTACT PASS", "CAVALRY CONTACT PASS", "FIRE ROUTE PASS"],
       "args": ["--noview"],
       "timeout": 120
     },

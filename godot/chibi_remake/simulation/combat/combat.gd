@@ -76,9 +76,15 @@ func _hostile_owners(a: int, b: int) -> bool:
 	if a <= 0 or b <= 0 or a == b: return false
 	return a == battle.player_owner or b == battle.player_owner
 
+func nearest_mobile_contact(u: Dictionary) -> Dictionary:
+	const Rules = preload("res://simulation/definitions/combat_rules.gd")
+	if not Rules.can_attack(u) or preload("res://simulation/combat/stratagem_rules.gd").active(u): return {}
+	if u.state == "attack" and u.target is Dictionary and _attack_in_reach(u,u.target,Rules.effective_range(u)): return {}
+	return _nearest_enemy(u,int(VisibilityRuntime.effective_vision(u)),true)
+
 ## 4247A0 scans occupied cells, excluding the center. 451C90 consumes only
 ## the first slot of its 16-entry buffer; 46B1C9 also takes the first for a tower.
-func _nearest_enemy(u: Dictionary, radius: int) -> Dictionary:
+func _nearest_enemy(u: Dictionary, radius: int, mobile_contact := false) -> Dictionary:
 	const Grid = preload("res://simulation/navigation/range_grid.gd")
 	var owner := int(u.owner)
 	if owner <= 0 or radius < 1: return {}
@@ -99,6 +105,7 @@ func _nearest_enemy(u: Dictionary, radius: int) -> Dictionary:
 				for uid in bucket:
 					var unit: Dictionary = bucket[uid]
 					if int(unit.owner) <= 0 or int(unit.owner) == owner: continue
+					if mobile_contact and (unit.is_building or not _hostile_owners(owner,int(unit.owner)) or Roles.is_civilian(int(unit.unit)) or int(unit.unit) in [50,51]): continue
 					if not unit.alive or unit.die_t >= 0 or unit.get("attached",false) or int(unit.get("site_inside_uid",-1)) >= 0: continue
 					# Temporary overlaps in the remake have no single native cell
 					# handle. Resolve them by stable UID, independent of insertion.

@@ -21,12 +21,99 @@ func run() -> void:
 		check_footprints()
 		check_turn_and_interrupt()
 		check_approach()
+		check_interception()
+		check_fire_routes()
 		check_walled_approach()
 		check_gate_line()
 	Kernel.force_script = previous
 	sim.free()
 	done = true
 	quit()
+
+func check_interception() -> void:
+	for kind in [18,19]:
+		blank()
+		var tower := make(1,2,kind,Vector2i(17,18))
+		tower.is_building = true
+		tower.atk_range = 6
+		var enemy := make(2,3,32,Vector2i(13,18))
+		install([tower,enemy])
+		sim.world.unit_actions._step_unit(tower,sim.SIM_DT)
+		assert(is_same(tower.target,enemy) and tower.path.is_empty())
+	for kind in [27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52]:
+		blank()
+		var guard := make(12,2,kind,Vector2i(17,18))
+		var approaching := make(24,3,32,Vector2i(14,18))
+		guard.attack = metadata[str(kind)].attack
+		guard.attack_b = metadata[str(kind)].attackB
+		guard.atk_range = metadata[str(kind)].range
+		guard.state = "move"
+		install([guard,approaching])
+		sim.world.ai_orders.intercept_contacts(2,{-1:1})
+		assert(guard.state == "move","preserve retreat")
+		sim.world.ai_orders.intercept_contacts(2,{})
+		if kind in [27,28,30,47,50,51]:
+			assert(guard.state == "move")
+		else:
+			assert(is_same(guard.target,approaching),str(kind))
+		approaching.state = "move"
+		sim.world.ai_orders.intercept_contacts(3,{})
+		assert(approaching.state == "move")
+		approaching.state = "idle"
+		sim.world.ai_orders.intercept_contacts(3,{})
+		if kind not in [27,28,50,51]: assert(is_same(approaching.target,guard))
+	print("LOCAL CONTACT PASS all mobile types / noncombatants / retreat / player orders")
+	for kind in [36,37,40]:
+		blank()
+		var horse := make(12,2,kind,Vector2i(17,18))
+		var hero := make(2,3,35,Vector2i(13,18))
+		var distant := make(3,3,32,Vector2i(33,18))
+		install([horse,hero,distant])
+		horse.state = "attack"
+		horse.target = distant
+		horse.hold = true
+		sim.world.ai_orders.intercept_contacts(2,{})
+		assert(is_same(horse.target,distant))
+		horse.hold = false
+		sim.world.ai_orders.intercept_contacts(2,{})
+		assert(is_same(horse.target,hero))
+		# A pre-existing long segment used to pass straight through the enemy.
+		hero.state = "move"
+		hero.path = [sim.nav.anchor_of(24,18)]
+		for tick in 180:
+			sim.world.unit_actions._step_unit(horse,sim.SIM_DT)
+			sim.world.movement.step_action(hero,sim.SIM_DT)
+			var foot: Vector2i = sim.world.spatial_index._unit_cell(hero)
+			assert(foot not in sim.world.interaction_paths._footprint_cells(horse))
+			if hero.hp < 1000: break
+		assert(hero.hp < 1000,"Cavalry must close and strike")
+	print("CAVALRY CONTACT PASS local interception / hold / moving general / no shared cells")
+
+func check_fire_routes() -> void:
+	blank()
+	var u := make(1,3,32,Vector2i(12,18))
+	install([u])
+	var end: Vector2 = sim.nav.anchor_of(18,18)
+	u.state = "move"
+	u.path = [end]
+	var fire: RefCounted = sim.fire_fields
+	assert(fire.ignite(sim.nav.anchor_of(15,18)))
+	for tick in 170:
+		sim.world.movement.step_action(u,sim.SIM_DT)
+		assert(not fire.exposed(u),"March must detour around new fire")
+		if u.state == "idle": break
+	assert(Vector2(u.ax,u.ay).is_equal_approx(end))
+	assert(fire.ignite(end))
+	for tick in 5: fire.step()
+	assert(u.hp == 990 and u.state == "move" and not u.path.is_empty())
+	for tick in 18:
+		sim.world.unit_actions._step_unit(u,sim.SIM_DT)
+		fire.step()
+	assert(not fire.exposed(u) and Vector2(u.ax,u.ay).distance_to(end) > 10)
+	var hp := float(u.hp)
+	for tick in 8: fire.step()
+	assert(u.hp == hp and u.hp < 1000)
+	print("FIRE ROUTE PASS mid-march ignition / detour / friendly damage / escape")
 
 func check_release_clock() -> void:
 	for returns in [false,true]:

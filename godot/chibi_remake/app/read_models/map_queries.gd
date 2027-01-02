@@ -107,7 +107,7 @@ func construction_preview_at(point: Vector2) -> Dictionary:
 	var meta: Dictionary = data.map_data.units.get(str(int(query.unit)), {})
 	# Packed arrays remain mutable through a read-only Dictionary. Expose frozen value arrays.
 	var result := {"valid":bool(query.valid),"unit":int(query.unit),"anchor":Vector2(query.anchor),
-		"reason":str(query.reason),"cells":query.cells.duplicate(),"outline":Array(query.outline),
+		"reason":str(query.reason),"cells":query.cells.duplicate(),"outline":Array(data.nav.ground_outline(query.cells)),
 		"unit_size":Vector2(float(meta.get("w",0)),float(meta.get("h",0))),
 		"sprite_k":float(meta.get("sheetK",data.map_data.get("spriteK",1)))}
 	result["cell_polygons"] = _preview_cell_polygons(data.nav, result.cells)
@@ -121,7 +121,7 @@ func _preview_cell_polygons(navigation: Object, cells: Array) -> Array:
 	var hw: float = navigation.tile_hw
 	var hh: float = navigation.tile_hh
 	for cell in cells:
-		var point: Vector2 = navigation.anchor_of(cell.x,cell.y)
+		var point: Vector2 = navigation.anchor_of(cell.x,cell.y) - Vector2(0,hh)
 		var corners := [point+Vector2(0,-hh),point+Vector2(hw,0),point+Vector2(0,hh),point+Vector2(-hw,0)]
 		corners.append(corners[0])
 		result.append(corners)

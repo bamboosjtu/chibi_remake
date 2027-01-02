@@ -192,6 +192,29 @@ func palisade_depth() -> void:
 		part.free()
 	print("PALISADE DEPTH PASS C11 / shared support / transparent gaps / 1x 2x 4x")
 
+func check_ruins() -> void:
+	var center: Vector2 = battle.cam.position
+	assert(battle.world.entity_factory._spawn_unit(1,3,center.x,center.y,true))
+	var hq: Dictionary = battle.units.back()
+	battle.army_tech[3] = {"level":1}
+	battle.visibility.set_full_reveal(true)
+	battle.view.update_visual(hq)
+	var nodes: Dictionary = battle.view.unit_nodes(hq)
+	assert(nodes.frame == 2 and not nodes.rubble)
+	var intact: Texture2D = nodes.skin.texture
+	battle.world.combat._kill(hq,{})
+	for i in 19:
+		battle.view.update_visual(hq)
+		assert(nodes.rubble and nodes.skin.visible and nodes.skin.texture != intact)
+		assert(nodes.skin.texture is AtlasTexture and nodes.skin.material == null)
+		assert(nodes.frame == (1 if hq.die_t < 0.36 else 2))
+		assert(not nodes.diamond.visible and not nodes.hbar.visible)
+		battle.world.combat._die_step(hq,battle.SIM_DT)
+	battle.world.combat._die_step(hq,battle.SIM_DT)
+	assert(not hq.alive)
+	battle.world.battle_simulation._prune_dead()
+	print("HQ RUINS PASS enemy tier 2 / both debris stages / no construction frames")
+
 func run() -> void:
 	palisade_depth()
 	root.get_node("Game").current_map="chibil1"
@@ -310,6 +333,7 @@ func run() -> void:
 	for terrain in battle.view.get_children():
 		if terrain.has_method("_setup_gate_apertures"): gate_surrounds(terrain)
 	print("GATE SURROUND PASS wall and leaf alignment / undistorted stone / persistent opening")
+	check_ruins()
 	battle.free()
 	# A real coastal map already has all production buildings, including a dock.
 	# Complete the newly exposed orders, rather than only checking menu labels.

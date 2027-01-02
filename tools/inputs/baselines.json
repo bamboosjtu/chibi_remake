@@ -1,8 +1,8 @@
 {
  "schemaVersion": 3,
  "engine": "4.7.2.stable",
- "updatedAt": "2026-12-31",
- "note": "机动单位视野增加一圈。八组无操作场景仅探索记录变化，更新完整快照摘要，所有分段、整数摘要和步数保持不变。",
+ "updatedAt": "2027-01-02",
+ "note": "建筑和工地的正视野下限调至八圈。八组无操作场景仅更新完整快照摘要，步数、整数摘要与各分段摘要保持不变。",
  "selftest": {
   "maps": [
    "chibic1",
@@ -24,7 +24,7 @@
     "total": "80d5ea8e766de7d1a99475699303126fb430536c28999ecac64178a40a8df440",
     "world": "4392aeb41da6665d15029558e9aa56658b976967cb8abf25d55fae10527c1d7d"
    },
-   "full": "8eb007e29fff4b8365b8d64e4ba32e56429d774085e843e1674f1056f76f7474"
+   "full": "5277770bc68657bf403be8b0d60b753a30f4c198ff61cfa337647e63334108b8"
   },
   {
    "map": "chibic1",
@@ -39,7 +39,7 @@
     "total": "ea98ca0af9182506819ef65f57cddbd80011d3001d27694b1118cbd2be68fde8",
     "world": "5ebb172932e58140b12468e3910059a8f98d3f802abefa903a74f984d00eb4f8"
    },
-   "full": "138e84861a5ae6ecea9de94d6973fe766750ee9a660208d93f7cc4b49b99e697"
+   "full": "f20743b3005a8fdca3e3fb567a7b406433d85ccafe02781b4d95f80d70ab40ea"
   },
   {
    "map": "chibil1",
@@ -54,7 +54,7 @@
     "total": "d6eb8185872166c4540164e6a34299e064c45f46771b4d3dae95d7a1a41d2017",
     "world": "5ba87deb382f91931830365f533032fecfe3f18d71fccf67914f7c9de5d70b7b"
    },
-   "full": "93d705fe1748acf49278ea0fcbc68b761fe20c7a9f9adee3f1a0d8e4460ee970"
+   "full": "ad0a2c20fa98d9ef52696cb8440f03ba951871dd29f2e8ca25b117f15108c23c"
   },
   {
    "map": "chibil1",
@@ -69,7 +69,7 @@
     "total": "1ef4bd4aa83594e3690d1d9db6139016faf24bdaf5a3c86057525aa51fa2f92f",
     "world": "5ba87deb382f91931830365f533032fecfe3f18d71fccf67914f7c9de5d70b7b"
    },
-   "full": "d34cf497c4b20f5477e3a5422d032c0e3edbf022961d2b0370eb6ca272690eff"
+   "full": "964e26ba4485369af5e1063558e34e84fb479cd467faa31ea5994d885e7b1b6b"
   },
   {
    "map": "chibic10",
@@ -84,7 +84,7 @@
     "total": "7edddd5a9fe1ce95095cf4426f5ae4f55deb1330010c626dffc71f89b1f5ec02",
     "world": "4f75e73bfd012012b13216f7a4356dfd131cbea4c634f176e64aafc8965a549c"
    },
-   "full": "b42e90d44aaad526f43b5c88641037e118241215e50246adabadc029df39763d"
+   "full": "58b57be206663c1c0509f3a193f9e38f317b6bccacb7299f7e97af549418c53b"
   },
   {
    "map": "chibic10",
@@ -99,7 +99,7 @@
     "total": "baa99d25cb7861429fed6a9f776006b908df247b6d06f790b6b213965b57ebfd",
     "world": "8ba6a41542fcd9c53cb11cba7f2944d583967e49c3f26aa94fec6711ef38923a"
    },
-   "full": "9ccf5e5153fe332aa793ef2da8459c2af7e0da7d30cd55ecbb14406fa86a023a"
+   "full": "c1ecc754b802e31d80a5cc2f2b724e2902833ba9ce55c7e2f4a9fb2b8f25687f"
   },
   {
    "map": "chibic17",
@@ -114,7 +114,7 @@
     "total": "f86bcdb8fcc5966144ee8c21e630c6f8b3df590a5e30489022fd5ae154755d64",
     "world": "6c9a726b8bef62c5241178021164147bc8467e2378be238204c235aa1f5498e4"
    },
-   "full": "121e6702eea61806f9254ab6eaeafbbdc99de49368ed34b00698e67c0270f276"
+   "full": "ccb231e65578090ff47c771926d2c27152c0c4c74549963db3a6e2619a834f7b"
   },
   {
    "map": "chibic17",
@@ -129,7 +129,7 @@
     "total": "0ea4e82a5b1b14a9d8a553a3a429b8790ed4b3f313ea27c6d3f19938b0071288",
     "world": "0813a414b9af18b6d4a0b7f1a4112cc58fdcf6d030fbeaf1afb175d6cb4b9d3f"
    },
-   "full": "03e3721d9a9888cda62d88318ed7d29fecb40a24ef5a23f36df5a9dce70f1841"
+   "full": "5a8af35c431be2ab7095f438f482b2debffe9eeba434c9eb78f258e70c20ddb0"
   }
  ]
 }

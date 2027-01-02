@@ -215,6 +215,26 @@ func create_skin(parent: Sprite2D, unit_id: int, owner: int, frame_size: Vector2
 	update_frame(skin, 0)
 	return skin
 
+func show_ruins(skin: Sprite2D, stage: int) -> bool:
+	var kind := int(skin.get_meta("unit_id"))
+	if kind in [22,24]: return update_frame(skin,stage)
+	# The house atlas contains two uncoloured piles of broken masonry
+	# and beams. Fit them to the original footprint, anchored at its foot.
+	var debris := unit_icon(24,stage)
+	if debris == null: return false
+	var entry: Dictionary = _data.atlases[str(kind)]
+	var size := Vector2(entry.worldWidth,entry.worldHeight)
+	var k: Vector2 = skin.get_meta("parent_scale")
+	var width := minf(size.x,132.0)
+	var scale_factor := width * (0.94 if stage == 1 else 0.64) / debris.get_width()
+	skin.texture = debris
+	skin.region_enabled = false
+	skin.material = null
+	skin.scale = k * scale_factor
+	skin.position = (size - debris.get_size()*scale_factor) * Vector2(0.5,1.0) * k
+	skin.visible = true
+	return true
+
 func update_frame(skin: Sprite2D, frame: int) -> bool:
 	if not skin.has_meta("full_frames"):
 		return false

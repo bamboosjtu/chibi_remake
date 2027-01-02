@@ -36,6 +36,11 @@ func run() -> void:
 	var trees := Vector2i(74,77)
 	var crops := Vector2i(66,75)
 	assert(fuel(trees).unit == 100 and fuel(crops).unit == 102)
+	var patches := []
+	for origin in [trees,crops]:
+		var index = battle.world.harvest_orders.resource_index
+		patches.append(index.patch(battle.state,battle.nav,fuel(origin)).cells)
+	check_crown(fire)
 	for origin in [trees,crops]:
 		assert(fire.ignite(point(origin)))
 		assert(not fire.ignite(point(origin)))
@@ -79,12 +84,43 @@ func run() -> void:
 			malformed[0][key] = bad
 			assert(not fire.valid_snapshot(malformed))
 	assert(not fire.valid_snapshot([half[0],half[0]]))
+	check_patch(after,patches)
 	check_neighbours()
 	check_all_occupants()
 	battle.scene.ready_to_save=false
 	battle.free()
 	print("FIRE SPREAD PASS 34-map terrain table / half-life / fire slots / tree and grain depletion / building and unit damage / save and RNG")
 	quit()
+
+func check_crown(fire: RefCounted) -> void:
+	battle.visibility.set_full_reveal(true)
+	for resource in battle.decor_targets:
+		if resource.phase != 0: continue
+		var base := Vector2(resource.ax,resource.ay)
+		var crown := base - Vector2(0,30)
+		if battle.decor_cells.has("%d_%d" % [Grid.cell(crown).x,Grid.cell(crown).y]): continue
+		if not is_same(battle.world.harvest_orders.player_resource_at(crown),resource): continue
+		assert(fire.cast_point(crown) == base)
+		battle.visibility.set_full_reveal(false)
+		return
+	assert(false,"Fixture needs an exposed treetop")
+
+func check_patch(after: Dictionary, patches: Array) -> void:
+	assert(battle.saver.apply_snapshot(after))
+	var fire: RefCounted = battle.fire_fields
+	for tick in 12000:
+		fire.step()
+		assert(fire.active.size() <= 100 and fire.active.size() == fire.burning.size())
+		if fire.active.is_empty(): break
+		if tick % 100 == 0 and patches.all(func(cells): return cells.all(func(c):return not fuel(c).alive)): break
+	for cells: Array in patches:
+		var lost := 0
+		for cell: Vector2i in cells:
+			if not fuel(cell).alive:
+				assert(fuel(cell).stock == 0 and not battle.nav.is_solid(cell))
+				lost += 1
+		print("FIRE PATCH ",lost,"/",cells.size())
+		assert(cells.size() >= 50 and lost >= cells.size()*0.9)
 
 func check_neighbours() -> void:
 	var fire: RefCounted = battle.fire_fields

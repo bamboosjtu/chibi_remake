@@ -207,7 +207,7 @@ func disc_masks() -> void:
 
 func site_sight() -> void:
 	for row in [100,101]:
-		for spec in [[11,5,81,121],[23,6,121,169]]:
+		for spec in [[11,8,225,289],[23,8,225,289]]:
 			var point := anchor(Vector2i(30,row))
 			var site := source(15,spec[1])
 			site.merge({"unit":spec[0],"is_building":true,"site":true,"hp":0,"ax":point.x,"ay":point.y},true)
@@ -267,6 +267,10 @@ func equivalence() -> void:
 
 func mobile_sight(b: Node2D) -> void:
 	var factory = b.world.entity_factory
+	for kind in [0,1,10,12,14,18,22,24]:
+		var template: Dictionary = factory._unit_template({"unit":kind,"w":88,"h":88,"px":0,"py":0,"tail":[]})
+		assert(template.vision == (0 if kind in [22,24] else 8))
+		assert(template.atk_range == float(template.meta.get("range",1)))
 	var scout: Dictionary = factory._unit_template({"unit":32,"w":44,"h":22,"px":0,"py":0,"tail":[]})
 	assert(scout.vision == 6 and scout.atk_range == 1)
 	var soldier := source(32, int(scout.vision))

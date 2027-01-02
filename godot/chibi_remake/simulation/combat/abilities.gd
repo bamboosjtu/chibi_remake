@@ -97,6 +97,9 @@ func _cast_jimou(pos: Vector2, idx: int, caster: Dictionary, tgt: Dictionary) ->
 		_effects.feedback(invalid)
 		return false
 	var side := str(Config.JIMOU_SIDE[idx])
+	if idx == 8:
+		pos = _fire_fields.cast_point(pos)
+		tgt = jimou_target_at(pos,idx)
 	if tgt.is_empty() or bool(tgt.get("is_building", false)):
 		_effects.feedback("计谋只能用于己方或敌军部队")
 		return false
